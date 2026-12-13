@@ -66,7 +66,7 @@ erweitert werden.
 >   hat, und die Funktionsbeschreibung des Karten-Werkzeugs (3.1–3.3)
 > - Optik: drei Screenshots vom iPhone (iOS, Claude-App, Dunkelmodus) und ein
 >   Screenshot der ausgeklappten Desktop-Ansicht in `docs/vorbild/` – beschrieben
->   in 3.4. **In Bild 1 und 4 sind die Essensfotos unkenntlich verwischt**
+>   in 3.4. **In Bild 1 und 4 sind die Essensfotos durch graue Platzhalter ersetzt**
 >   (13.12.2026): Es waren fremde Fotos aus dem Internet (Abmahnrisiko); die
 >   Originale wurden auch aus dem Git-Verlauf entfernt. Regel: **keine fremden Internet-Fotos ins Repo**,
 >   auch nicht in Screenshots – stattdessen eigene Fotos, gezeichnete
@@ -174,7 +174,7 @@ Genau diese Daten hat Claude an die Karte geschickt. Sie dienen als
   (elegant, „Kochbuch-Look“), alles andere in einer **serifenlosen** Schrift
 - Sehr reduziert: keine Icons außer ✕, Play-Knopf und Pfeil `>`; viel Leerraum
 
-**Bild 1 – Rezeptkarte im Chat (`docs/vorbild/01_karte.png`, Fotos verwischt)**
+**Bild 1 – Rezeptkarte im Chat (`docs/vorbild/01_karte.png`, Fotos durch Platzhalter ersetzt)**
 Von oben nach unten, alles in einer abgerundeten dunklen Karte:
 1. **Bildercollage** über die volle Breite: links ein großes Bild (ca. 60 %
    Breite, volle Höhe), rechts zwei kleinere übereinander. Unten in jedem Bild
@@ -223,7 +223,7 @@ Vollbild, Elemente zentriert:
 - „Zurück“ jetzt **aktiv** (hellere Schrift)
 - Mitte „7 von 7“, rechts statt „Weiter“ der Knopf **„Fertig“**
 
-**Bild 4 – Rezeptkarte aufgeklappt, Desktop (`docs/vorbild/04_desktop_rezeptansicht.png`, Fotos verwischt)**
+**Bild 4 – Rezeptkarte aufgeklappt, Desktop (`docs/vorbild/04_desktop_rezeptansicht.png`, Fotos durch Platzhalter ersetzt)**
 Die ausgeklappte Vollansicht der Karte (Claude im Browser, Dunkelmodus). Zeigt,
 was auf dem iPhone hinter dem Pfeil `>` liegt. **Gefällt dem Nutzer sehr – direktes
 Vorbild für die Rezept-Übersicht (4.1).** Von oben nach unten:
@@ -729,7 +729,7 @@ Schritt gespeichert und wird in der Rezept-Übersicht angezeigt.
 - [ ] Sollen bestehende Rezepte aus Mealie/Tandoor importierbar sein?
 - [x] Screenshots der Claude-Rezeptkarte in `docs/vorbild/` ablegen
 - [x] Screenshot der ausgeklappten Ansicht mit Portionen-Regler und
-      Zutatenliste (`04_desktop_rezeptansicht.png`, 13.12.2026, Fotos verwischt)
+      Zutatenliste (`04_desktop_rezeptansicht.png`, 13.12.2026, Fotos durch Platzhalter ersetzt)
 - [ ] Optional weitere Screenshots: laufender Timer, Schritt ohne Timer im
       Kochmodus, Bildschirm nach „Fertig“
 
