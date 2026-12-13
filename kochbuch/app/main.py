@@ -323,10 +323,10 @@ async def ha_timer_helfer(request: Request, anzahl: int = 4):
 
 
 @app.post("/api/ha/test-meldung")
-async def ha_test_meldung(request: Request):
+async def ha_test_meldung(request: Request, nur: Optional[str] = None):
     k = _kochen(request)
     k.meldungen = []
-    await k._ablauf_melden({"id": 0, "name": "Test", "rezept_id": None, "schritt_id": None})
+    await k._ablauf_melden({"id": 0, "name": "Test", "rezept_id": None, "schritt_id": None}, nur=nur)
     return {"meldungen": k.meldungen}
 
 

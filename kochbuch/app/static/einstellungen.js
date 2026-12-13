@@ -65,12 +65,14 @@ export async function zeigeEinstellungen() {
         <label>Ansagetext <input name="ansage_text" value="${esc(e.ansage_text)}"></label>
         <p class="feldhinweis">{name} wird durch den Schritttitel ersetzt, z. B. „Timer Backen ist abgelaufen.“</p>
         ${schalter("push_aktiv", e.push_aktiv, "Push-Benachrichtigung aufs Handy")}
-        <div class="checkliste">${ha.notify.length ? ha.notify.map((d) => `<label class="check"><input type="checkbox" name="push_dienste" value="${esc(d)}" ${e.push_dienste.includes(d) ? "checked" : ""}> ${esc(d)}</label>`).join("")
+        <p class="feldhinweis">Handys mit der Home-Assistant-App erscheinen hier als „mobile_app_…“. Anhaken, speichern, „Push testen“.</p>
+        <div class="checkliste">${ha.notify.length ? [...ha.notify].sort((a, b) => (b.startsWith("mobile_app_") - a.startsWith("mobile_app_")) || a.localeCompare(b)).map((d) => `<label class="check"><input type="checkbox" name="push_dienste" value="${esc(d)}" ${e.push_dienste.includes(d) ? "checked" : ""}> ${d.startsWith("mobile_app_") ? `📱 ${esc(d.slice(11).replace(/_/g, " "))}` : esc(d)}</label>`).join("")
           : `<label>Benachrichtigungsdienste (durch Komma getrennt) <input name="push_dienste_text" value="${esc(e.push_dienste.join(", "))}" placeholder="mobile_app_mein_iphone"></label>`}</div>
         ${schalter("licht_aktiv", e.licht_aktiv, "Licht blinken lassen")}
         <label>Licht ${auswahl("licht_entitaet", ha.licht, e.licht_entitaet)}</label>
         ${schalter("status_sensor", e.status_sensor, "Sensor „Kochen aktiv“ in Home Assistant (sensor.kochbuch_status)")}
-        <div><button type="button" data-a="test" ${status.verbunden ? "" : "disabled"}>Test-Meldung senden</button></div>
+        <div class="knopfzeile"><button type="button" data-a="push-test" ${status.verbunden ? "" : "disabled"}>Push testen</button>
+          <button type="button" data-a="test" ${status.verbunden ? "" : "disabled"}>Alles testen (Ansage, Push, Licht)</button></div>
       </div>
 
       <div class="block">
@@ -148,6 +150,10 @@ export async function zeigeEinstellungen() {
         await speichern(true);
         const r = await api("ha/test-meldung", { method: "POST" });
         hinweis(r.meldungen.length ? `Problem: ${r.meldungen.join(" ")}` : "Test-Meldung gesendet");
+      } else if (b.dataset.a === "push-test") {
+        await speichern(true);
+        const r = await api("ha/test-meldung?nur=push", { method: "POST" });
+        hinweis(r.meldungen.length ? `Problem: ${r.meldungen.join(" ")}` : "Push gesendet – schau aufs Handy");
       } else if (b.dataset.a === "ki-test") {
         await speichern(true);
         const s = document.getElementById("ki-status");

@@ -295,3 +295,4 @@ button.breit { width: 100%; justify-content: center; padding: 14px; font-size: 1
 }
 
 .k-text.lang { font-size: clamp(17px, 2.3vw, 24px); line-height: 1.45; }
+.knopfzeile { display: flex; gap: 10px; flex-wrap: wrap; }

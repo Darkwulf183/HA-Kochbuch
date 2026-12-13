@@ -229,3 +229,20 @@ def test_testmeldung(ha_client):
     r = ha_client.post("/api/ha/test-meldung").json()
     assert r["meldungen"] == []
     assert any(d == "tts" for d, _, _ in ha_client.fake.aufrufe)
+
+
+def test_push_test_und_rezepttitel(ha_client, monkeypatch):
+    """Push-Test schickt nur die Push-Nachricht; beim Ablauf steht der Rezeptname im Titel."""
+    r = ha_client.post("/api/ha/test-meldung?nur=push").json()
+    assert r["meldungen"] == []
+    aufrufe = [(d, s) for d, s, _ in ha_client.fake.aufrufe]
+    assert ("notify", "mobile_app_ralfs_iphone") in aufrufe and ("tts", "speak") not in aufrufe
+
+    uhr = Uhr(monkeypatch)
+    rid = ha_client.get("/api/rezepte").json()[0]["id"]
+    ha_client.post("/api/timer", json={"name": "Backen", "sekunden": 60, "schritt_id": "s7", "rezept_id": rid})
+    uhr.weiter(61)
+    import asyncio
+    asyncio.run(ha_client.kochen.ablaeufe_pruefen())
+    push = [x for d, s, x in ha_client.fake.aufrufe if d == "notify"][-1]
+    assert push["title"] == "İzmir Köfte" and push["message"] == "Timer Backen ist abgelaufen."

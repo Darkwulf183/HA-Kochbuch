@@ -182,9 +182,22 @@ class Kochen:
         self.con.commit()
         return self.timer_holen(tid)
 
-    async def _ablauf_melden(self, t: dict) -> None:
+    async def _ablauf_melden(self, t: dict, nur: str | None = None) -> None:
+        """Ablauf melden. nur="push" schickt ausschließlich die Push-Nachricht (Test)."""
         e = self.einstellungen()
         text = e.ansage_text.replace("{name}", t["name"])
+        rezept = None
+        if t.get("rezept_id"):
+            row = self.con.execute("SELECT titel FROM rezepte WHERE id=?", (t["rezept_id"],)).fetchone()
+            rezept = row["titel"] if row else None
+        if nur == "push":
+            for dienst in e.push_dienste:
+                d = dienst.removeprefix("notify.")
+                await self._ha_sicher(lambda ha, d=d: ha.dienst("notify", d, {
+                    "title": "Granny's Kitchen Box", "message": "Test: So sieht die Nachricht aus, wenn ein Timer abläuft."}))
+            if not e.push_dienste:
+                self.meldungen.append("Kein Handy ausgewählt.")
+            return
 
         async def melden(ha: HomeAssistant):
             await ha.ereignis("kochbuch_timer_abgelaufen", {"name": t["name"], "timer_id": t["id"],
@@ -198,7 +211,7 @@ class Kochen:
             for dienst in e.push_dienste:
                 d = dienst.removeprefix("notify.")
                 await self._ha_sicher(lambda ha, d=d: ha.dienst("notify", d, {
-                    "title": "Granny's Kitchen Box", "message": text,
+                    "title": rezept or "Granny's Kitchen Box", "message": text,
                     "data": {"push": {"sound": "default", "interruption-level": "time-sensitive"}, "tag": f"kochbuch-timer-{t['id']}"}}))
         if e.licht_aktiv and e.licht_entitaet:
             await self._ha_sicher(lambda ha: ha.dienst("light", "turn_on", {"entity_id": e.licht_entitaet, "flash": "long"}))
