@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.4.1 (13.12.2026)
+
+- Zwei Vorbild-Screenshots aus der Dokumentation entfernt, weil darauf
+  fremde Fotos aus dem Internet zu sehen waren. An der App selbst ändert
+  sich nichts; sie enthält keine fremden Bilder.
+
 ## 1.4.0 (13.12.2026)
 
 - **Rezepte als .granny-Datei teilen**: Im Teilen-Fenster „Rezept-Datei

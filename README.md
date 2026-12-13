@@ -2,8 +2,8 @@
 
 Eigene Rezept- und Kochmodus-App für Home Assistant – und als eigenes
 Programm für Windows auch ganz ohne Home Assistant. Die vollständige
-Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
-[`docs/vorbild/`](docs/vorbild).
+Spezifikation steht in [CLAUDE.md](CLAUDE.md), Beispiel-Screenshots des
+Vorbilds in [`docs/vorbild/`](docs/vorbild).
 
 **Stand: Ausbaustufen 1–6 umgesetzt** (Grundgerüst, Kochmodus, KI-Import, Organisation, Feinschliff, Windows-Version)
 
