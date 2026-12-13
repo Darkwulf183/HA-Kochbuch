@@ -1,0 +1,10 @@
+# Für Unraid oder einen anderen Docker-Host (Alternative zum HA-Add-on)
+services:
+  kochbuch:
+    build: .
+    container_name: ha-kochbuch
+    ports:
+      - "8099:8099"
+    volumes:
+      - ./daten:/daten
+    restart: unless-stopped

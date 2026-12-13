@@ -1,0 +1,152 @@
+{
+  "titel": "İzmir Köfte",
+  "beschreibung": "Türkische Hackfleischröllchen mit Kartoffeln, Paprika und Tomaten in Tomatensoße aus dem Ofen",
+  "grund_portionen": 4,
+  "zutaten": [
+    {
+      "id": "0001",
+      "menge": 500,
+      "einheit": "g",
+      "name": "Rinderhack (oder gemischt)"
+    },
+    {
+      "id": "0002",
+      "menge": 1,
+      "name": "Zwiebel, fein gerieben"
+    },
+    {
+      "id": "0003",
+      "menge": 2,
+      "name": "Knoblauchzehen, gepresst"
+    },
+    {
+      "id": "0004",
+      "menge": 3,
+      "einheit": "EL",
+      "name": "Paniermehl oder eingeweichtes Toastbrot"
+    },
+    {
+      "id": "0005",
+      "menge": 1,
+      "name": "Ei"
+    },
+    {
+      "id": "0006",
+      "menge": 2,
+      "einheit": "EL",
+      "name": "Petersilie, gehackt"
+    },
+    {
+      "id": "0007",
+      "menge": 1,
+      "einheit": "TL",
+      "name": "Kreuzkümmel"
+    },
+    {
+      "id": "0008",
+      "menge": 1,
+      "einheit": "TL",
+      "name": "Paprikapulver edelsüß"
+    },
+    {
+      "id": "0009",
+      "menge": 1.5,
+      "einheit": "TL",
+      "name": "Salz"
+    },
+    {
+      "id": "0010",
+      "menge": 0.5,
+      "einheit": "TL",
+      "name": "Pfeffer"
+    },
+    {
+      "id": "0011",
+      "menge": 800,
+      "einheit": "g",
+      "name": "Kartoffeln, festkochend"
+    },
+    {
+      "id": "0012",
+      "menge": 4,
+      "name": "grüne Spitzpaprika (Sivri Biber)"
+    },
+    {
+      "id": "0013",
+      "menge": 2,
+      "name": "Tomaten"
+    },
+    {
+      "id": "0014",
+      "menge": 4,
+      "einheit": "EL",
+      "name": "Öl zum Braten"
+    },
+    {
+      "id": "0015",
+      "menge": 1,
+      "einheit": "EL",
+      "name": "Tomatenmark"
+    },
+    {
+      "id": "0016",
+      "menge": 1,
+      "einheit": "EL",
+      "name": "Paprikamark (Biber Salçası)"
+    },
+    {
+      "id": "0017",
+      "menge": 400,
+      "einheit": "ml",
+      "name": "heißes Wasser"
+    },
+    {
+      "id": "0018",
+      "menge": 0.5,
+      "einheit": "TL",
+      "name": "Pul Biber (Chiliflocken), optional"
+    }
+  ],
+  "schritte": [
+    {
+      "id": "s1",
+      "titel": "Köfte-Masse",
+      "timer_sekunden": 900,
+      "text": "{0001} mit {0002}, {0003}, {0004}, {0005}, {0006}, {0007}, {0008}, {0009} und {0010} gut durchkneten. 15 Minuten ruhen lassen."
+    },
+    {
+      "id": "s2",
+      "titel": "Köfte formen",
+      "text": "Aus der Masse etwa 16–20 längliche Röllchen formen, jeweils fingerlang."
+    },
+    {
+      "id": "s3",
+      "titel": "Kartoffeln vorbereiten",
+      "timer_sekunden": 480,
+      "text": "{0011} schälen und in dicke Scheiben oder Spalten schneiden. In einem Teil von {0014} rundum goldbraun anbraten (sie müssen nicht durch sein)."
+    },
+    {
+      "id": "s4",
+      "titel": "Köfte anbraten",
+      "timer_sekunden": 300,
+      "text": "Die Köfte im restlichen Öl kurz von allen Seiten anbraten, bis sie Farbe haben."
+    },
+    {
+      "id": "s5",
+      "titel": "Auflaufform füllen",
+      "text": "Ofen auf 200 °C Ober-/Unterhitze vorheizen. Kartoffeln und Köfte abwechselnd in eine Auflaufform schichten. {0012} in Stücke schneiden, {0013} vierteln und dazwischen stecken."
+    },
+    {
+      "id": "s6",
+      "titel": "Soße anrühren",
+      "text": "{0015} und {0016} in {0017} glatt rühren, mit etwas Salz und {0018} abschmecken. Gleichmäßig über den Auflauf gießen."
+    },
+    {
+      "id": "s7",
+      "titel": "Backen",
+      "timer_sekunden": 2400,
+      "text": "Abgedeckt (Alufolie) 20 Minuten backen, dann ohne Folie weitere 15–20 Minuten, bis die Kartoffeln weich sind und die Soße etwas eingedickt ist."
+    }
+  ],
+  "notizen": "Dazu passen Reis (Pilav), Fladenbrot und ein Klecks Joghurt. Paprikamark bekommst du im türkischen Supermarkt. Ersatzweise nimmst du doppelt so viel Tomatenmark plus etwas Paprikapulver. Wenn's schneller gehen soll, die Kartoffeln vorher 5 Minuten in Salzwasser vorkochen und dann nur kurz anbraten."
+}

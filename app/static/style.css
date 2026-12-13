@@ -1,0 +1,144 @@
+/* Look nach Vorbild der Claude-Rezeptkarte (CLAUDE.md 3.4): Dunkelmodus,
+   Serifenschrift für Titel, pillenförmige Knöpfe, viel Leerraum. */
+:root {
+  --bg: #1a1a1a;
+  --flaeche: #2a2a2a;
+  --flaeche-hell: #333;
+  --linie: #3a3a3a;
+  --text: #f2f2f2;
+  --grau: #a3a3a3;
+  --grau-dunkel: #6f6f6f;
+  --rot: #ff6b6b;
+  --gelb: #f2c14e;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --r-karte: 28px;
+  --r-kasten: 18px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+main { max-width: 880px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 96px; }
+a { color: inherit; }
+h1, h2, h3 { margin: 0; }
+.serif { font-family: var(--serif); }
+
+/* ---------- Knöpfe ---------- */
+button, .knopf { font: inherit; color: var(--text); background: var(--flaeche); border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+button:hover, .knopf:hover { background: var(--flaeche-hell); }
+button:disabled { opacity: .4; cursor: default; }
+.haupt { background: #ececec; color: #111; font-weight: 600; }
+.haupt:hover { background: #fff; }
+.gefahr { color: var(--rot); }
+.symbol { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 10px; background: transparent; color: var(--grau); }
+.symbol:hover { background: var(--flaeche); color: var(--text); }
+.symbol svg { width: 20px; height: 20px; }
+.klein { padding: 6px 12px; font-size: 14px; }
+
+/* ---------- Kopf / Liste ---------- */
+.kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 24px; flex-wrap: wrap; }
+.kopf h1 { font-family: var(--serif); font-size: 34px; font-weight: 600; }
+.kopf .aktionen { display: flex; gap: 8px; flex-wrap: wrap; }
+.zurueck { color: var(--grau); text-decoration: none; display: inline-block; margin-bottom: 12px; }
+.liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.kachel { background: var(--flaeche); border-radius: var(--r-kasten); overflow: hidden; text-decoration: none; display: flex; flex-direction: column; }
+.kachel img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; }
+.kachel .inhalt { padding: 14px 16px 16px; }
+.kachel h2 { font-size: 19px; font-weight: 700; }
+.kachel p { margin: 4px 0 0; color: var(--grau); font-size: 14px; }
+.leer { color: var(--grau); text-align: center; padding: 48px 0; }
+
+/* ---------- Rezept-Übersicht (Vorbild: Bild 4) ---------- */
+.karte { background: #202020; border-radius: var(--r-karte); overflow: hidden; }
+.karte .koerper { padding: 22px 22px 26px; }
+.titelbild { position: relative; }
+.titelbild img { width: 100%; max-height: 340px; object-fit: cover; display: block; }
+.titelbild .domain { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 14px 10px; font-size: 13px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.75)); }
+.karte h1 { font-size: 30px; font-weight: 700; line-height: 1.2; }
+.beschreibung { color: var(--grau); margin: 6px 0 0; }
+.infozeile { color: var(--grau-dunkel); font-size: 14px; margin-top: 4px; }
+.aktionszeile { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin: 18px 0 8px; }
+.aktionszeile .rechts { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.regler { display: flex; align-items: center; gap: 8px; color: var(--grau); }
+.regler button { width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 8px; font-size: 18px; line-height: 1; }
+.regler .zahl { color: var(--text); min-width: 1.6em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.regler-info { font-size: 13px; color: var(--grau-dunkel); }
+.regler-info button { background: none; padding: 0 0 0 6px; color: var(--grau); text-decoration: underline; font-size: 13px; }
+.umschalter { display: inline-flex; background: var(--flaeche); border-radius: 999px; padding: 3px; }
+.umschalter button { padding: 5px 12px; font-size: 13px; background: transparent; color: var(--grau); }
+.umschalter button.aktiv { background: #ececec; color: #111; }
+.abschnitt { font-size: 18px; font-weight: 700; margin: 26px 0 10px; }
+.zutaten { list-style: none; margin: 0; padding: 0; }
+.zutaten li { padding: 3px 0; }
+.zutaten li b { font-weight: 600; }
+.zutaten li.optional { color: var(--grau-dunkel); }
+.schritte { list-style: none; margin: 0; padding: 0; }
+.schritte li { display: grid; grid-template-columns: 30px 1fr; gap: 14px; padding: 9px 0; }
+.schritte .nr { width: 28px; height: 28px; border-radius: 50%; background: var(--flaeche); color: var(--grau); display: grid; place-items: center; font-size: 13px; margin-top: 1px; }
+.schritte .titel { font-weight: 700; }
+.menge { font-weight: 600; color: #fff; }
+.chip { display: inline-flex; align-items: center; gap: 4px; background: var(--flaeche); color: var(--grau); border-radius: 6px; padding: 0 7px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: 1px; }
+.notizen { background: var(--flaeche); border-radius: var(--r-kasten); padding: 16px 18px; margin-top: 24px; }
+.notizen h3 { font-size: 15px; margin-bottom: 4px; }
+.notizen p { color: var(--grau); margin: 0; white-space: pre-line; }
+.quelle { color: var(--grau-dunkel); font-size: 13px; text-align: right; margin-top: 14px; }
+
+/* ---------- Editor ---------- */
+form { display: grid; gap: 18px; }
+label { display: grid; gap: 6px; color: var(--grau); font-size: 14px; }
+input, textarea, select { font: inherit; color: var(--text); background: var(--flaeche); border: 1px solid transparent; border-radius: 12px; padding: 10px 12px; width: 100%; }
+textarea { resize: vertical; min-height: 70px; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--grau-dunkel); }
+.pflicht-fehlt { border-color: var(--rot) !important; }
+.block { background: #202020; border-radius: var(--r-kasten); padding: 16px; display: grid; gap: 12px; }
+.block h2 { font-size: 17px; }
+.portionen-block { border: 1px solid var(--linie); }
+.portionen-block .frage { color: var(--text); font-size: 16px; font-weight: 600; }
+.portionen-zeile { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.portionen-zeile input { width: 90px; text-align: center; font-size: 20px; font-weight: 600; }
+.portionen-zeile select { width: auto; }
+.portionen-zeile button { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 22px; }
+.feldhinweis { color: var(--grau-dunkel); font-size: 13px; }
+.erkannt { background: #2b2614; border: 1px solid #5c4d1f; color: var(--gelb); border-radius: 12px; padding: 10px 12px; }
+.erkannt.fehlt { background: #2d1717; border-color: #6b2b2b; color: var(--rot); }
+.check { display: flex; gap: 10px; align-items: center; color: var(--text); font-size: 15px; }
+.check input { width: 22px; height: 22px; }
+.zeile-zutat { display: grid; grid-template-columns: 56px 90px 110px 1fr 40px; gap: 8px; align-items: center; }
+.zeile-zutat .id { color: var(--grau-dunkel); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.schritt-edit { display: grid; gap: 8px; padding: 12px; background: var(--flaeche); border-radius: 14px; }
+.schritt-edit .oben { display: grid; grid-template-columns: 1fr 130px auto; gap: 8px; align-items: center; }
+.schritt-edit input, .schritt-edit textarea, .schritt-edit select { background: #222; }
+.einfuegen { display: flex; flex-wrap: wrap; gap: 6px; }
+.einfuegen button { padding: 3px 10px; font-size: 12px; background: #222; color: var(--grau); }
+.vorschau-text { color: var(--grau); font-size: 14px; }
+.warnungen { background: #2d1717; color: var(--rot); border-radius: 12px; padding: 10px 14px; margin: 0; }
+.fehler { color: var(--rot); }
+.leiste { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end; padding: 14px 0; background: linear-gradient(transparent, var(--bg) 30%); }
+.grund-aktionen { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Dialog ---------- */
+dialog { background: #222; color: var(--text); border: 0; border-radius: var(--r-karte); padding: 22px; width: min(460px, 92vw); }
+dialog::backdrop { background: rgba(0,0,0,.6); }
+dialog h2 { font-family: var(--serif); font-size: 24px; margin-bottom: 8px; }
+dialog .beispiele { background: var(--flaeche); border-radius: 12px; padding: 10px 14px; color: var(--grau); font-size: 14px; }
+dialog .knoepfe { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+#hinweis { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: #ececec; color: #111; padding: 10px 18px; border-radius: 999px; transition: transform .25s; font-size: 15px; max-width: 90vw; z-index: 10; }
+#hinweis:empty { display: none; }
+.einfuegen-box summary { color: var(--grau); font-size: 13px; cursor: pointer; margin-bottom: 6px; }
+#hinweis.sichtbar { transform: translateX(-50%) translateY(0); }
+.laedt { color: var(--grau); }
+
+@media (max-width: 620px) {
+  .karte .koerper { padding: 18px 16px 22px; }
+  .karte h1 { font-size: 26px; }
+  .zeile-zutat { grid-template-columns: 70px 1fr 40px; }
+  .zeile-zutat .id { display: none; }
+  .zeile-zutat .name { grid-column: 1 / 3; }
+  .schritt-edit .oben { grid-template-columns: 1fr; }
+}
+@media print {
+  body { background: #fff; color: #000; }
+  .aktionszeile .rechts, .zurueck, .titelbild { display: none; }
+  .karte, .notizen { background: none; }
+  .menge, .karte h1 { color: #000; }
+}
