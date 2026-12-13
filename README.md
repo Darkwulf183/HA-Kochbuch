@@ -123,3 +123,8 @@ kochbuch/             das Add-on (config.yaml, Dockerfile, App)
     static/           PWA (Vanilla JS, kein Build-Schritt)
 tests/                pytest, inkl. HA-Simulator (fake_ha.py)
 ```
+
+## Mitwirkende
+
+- **Ralf** ([@Darkwulf183](https://github.com/Darkwulf183)) – Idee, Anforderungen, Tests
+- **Claude** (Anthropic) – Spezifikation und Umsetzung
