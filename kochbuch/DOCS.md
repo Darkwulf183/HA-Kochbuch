@@ -23,6 +23,14 @@ Integration hinzufügen → **Remote Calendar**, Name „Wochenplan“, Adresse
 einfügen. Die Mahlzeiten erscheinen dann im Kalender und lassen sich in
 Automationen nutzen.
 
+## Sicherung
+
+Einstellungen → Sicherung: „Sicherung herunterladen“ erzeugt eine ZIP-Datei mit
+allen Rezepten, Bildern, Kochbüchern, Wochenplan und Kochzeiten. API-Keys und
+der HA-Token sind bewusst **nicht** enthalten. Beim Einspielen wird nur
+ergänzt; vorhandene Rezepte bleiben unverändert. Zusätzlich sichert das
+normale Home-Assistant-Backup den Add-on-Ordner `/data` mit.
+
 ## Für Automationen
 
 - Ereignis `kochbuch_timer_abgelaufen` (Daten: `name`, `rezept`, `schritt_id`)

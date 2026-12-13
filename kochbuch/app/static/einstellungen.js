@@ -98,7 +98,32 @@ export async function zeigeEinstellungen() {
       <p class="feldhinweis">Der API-Key wird nur auf deinem Server gespeichert. Fotos werden zum Auslesen an den gewählten Dienst geschickt – bei Ollama bleibt alles im Heimnetz.</p>
 
       <div class="leiste"><button class="haupt">Speichern</button></div>
-    </form>`;
+    </form>
+    <div class="block" id="sicherung">
+      <h2>Sicherung</h2>
+      <p class="feldhinweis">Alle Rezepte mit Fotos, Kochbücher, Wochenplan und deine Kochzeiten in einer Datei. Zugangsdaten (HA-Token, KI-Keys) sind nicht enthalten. Als Add-on ist alles zusätzlich in den Home-Assistant-Backups.</p>
+      <div class="knopfzeile">
+        <a class="knopf" href="api/sicherung" download>Sicherung herunterladen</a>
+        <label class="knopf datei-wahl">Sicherung einspielen<input type="file" accept=".zip,application/zip" id="sicherung-datei" hidden></label>
+      </div>
+      <p class="feldhinweis">Beim Einspielen wird nur ergänzt: Vorhandenes bleibt, doppelte Rezepte werden übersprungen.</p>
+      <p id="sicherung-status"></p>
+    </div>`;
+
+  document.getElementById("sicherung-datei").onchange = async (ev) => {
+    const datei = ev.target.files[0];
+    if (!datei) return;
+    const status = document.getElementById("sicherung-status");
+    status.className = "laedt"; status.textContent = "Spiele Sicherung ein …";
+    const form = new FormData();
+    form.append("datei", datei);
+    try {
+      const e = await api("sicherung", { method: "POST", body: form });
+      status.className = "ok";
+      status.textContent = `Fertig: ${e.rezepte} Rezepte, ${e.kochbuecher} Kochbücher, ${e.plan} Plan-Einträge und ${e.sitzungen} Kochzeiten übernommen${e.uebersprungen ? `, ${e.uebersprungen} schon vorhandene Rezepte übersprungen` : ""}.`;
+    } catch (err) { status.className = "fehler"; status.textContent = err.message; }
+    ev.target.value = "";
+  };
 
   const f = document.getElementById("f");
 

@@ -1,0 +1,152 @@
+"""Stufe 5: Sicherung (ZIP mit allen Daten und Fotos) und Rezept-Export.
+
+Die Sicherung enthält keine Zugangsdaten (HA-Token, KI-Keys). Beim
+Wiederherstellen wird **hinzugefügt**, nie überschrieben: vorhandene Rezepte
+bleiben, doppelte (gleicher Titel und gleiche Zutaten) werden übersprungen.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .dateien import NAME_RE
+from .db import Datenbank
+from .einstellungen import GEHEIM
+from .models import RezeptBasis
+
+FORMAT = "grannys-kitchen-box-sicherung"
+MAX_ZIP = 500 * 1024 * 1024
+
+
+class SicherungsFehler(ValueError):
+    pass
+
+
+def _dateinamen(rezept: dict) -> set[str]:
+    namen = set(rezept.get("originale") or [])
+    bild = rezept.get("bild") or ""
+    if bild.startswith("api/dateien/"):
+        namen.add(bild.removeprefix("api/dateien/"))
+    return {n for n in namen if NAME_RE.match(n)}
+
+
+def erstellen(db: Datenbank, dateiordner: Path, version: str) -> bytes:
+    con = db.con
+    rezepte = [r.model_dump() for r in db.alle()]
+    for r in rezepte:
+        r.pop("warnungen", None)
+    einst = json.loads((con.execute("SELECT daten FROM einstellungen WHERE id=1").fetchone() or ["{}"])[0])
+    for k in GEHEIM:
+        einst.pop(k, None)
+    daten = {
+        "format": FORMAT, "version": version,
+        "erstellt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "rezepte": rezepte,
+        "kochbuecher": [dict(x) for x in con.execute("SELECT * FROM kochbuecher")],
+        "plan": [dict(x) for x in con.execute("SELECT * FROM plan")],
+        "sitzungen": [dict(x) for x in con.execute("SELECT * FROM sitzungen WHERE status='gespeichert'")],
+        "einstellungen": einst,
+    }
+    puffer = io.BytesIO()
+    with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("sicherung.json", json.dumps(daten, ensure_ascii=False, indent=1))
+        for r in rezepte:
+            for name in sorted(_dateinamen(r)):
+                pfad = dateiordner / name
+                if pfad.exists():
+                    z.write(pfad, f"dateien/{name}")
+    return puffer.getvalue()
+
+
+def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
+    if len(inhalt) > MAX_ZIP:
+        raise SicherungsFehler("Die Datei ist zu groß.")
+    try:
+        z = zipfile.ZipFile(io.BytesIO(inhalt))
+        daten = json.loads(z.read("sicherung.json"))
+    except (zipfile.BadZipFile, KeyError, json.JSONDecodeError) as e:
+        raise SicherungsFehler("Das ist keine Sicherung von Granny's Kitchen Box.") from e
+    if daten.get("format") != FORMAT:
+        raise SicherungsFehler("Das ist keine Sicherung von Granny's Kitchen Box.")
+    con = db.con
+    zaehler = {"rezepte": 0, "uebersprungen": 0, "kochbuecher": 0, "plan": 0, "sitzungen": 0, "dateien": 0}
+
+    # Kochbücher: gleiche Namen zusammenlegen
+    kb_map: dict[int, int] = {}
+    vorhanden_kb = {r["name"].lower(): r["id"] for r in con.execute("SELECT id, name FROM kochbuecher")}
+    for k in daten.get("kochbuecher", []):
+        if k["name"].lower() in vorhanden_kb:
+            kb_map[k["id"]] = vorhanden_kb[k["name"].lower()]
+        else:
+            cur = con.execute("INSERT INTO kochbuecher (name, beschreibung) VALUES (?, ?)", (k["name"], k.get("beschreibung", "")))
+            kb_map[k["id"]] = vorhanden_kb[k["name"].lower()] = cur.lastrowid
+            zaehler["kochbuecher"] += 1
+
+    # Rezepte: doppelte (Titel + Zutaten gleich) überspringen
+    def fingerabdruck(titel: str, zutaten: list) -> str:
+        return json.dumps([titel.strip().lower(), [(z["name"], z.get("menge"), z.get("einheit")) for z in zutaten]], ensure_ascii=False)
+
+    bekannt = {fingerabdruck(r.titel, [z.model_dump() for z in r.zutaten]): r.id for r in db.alle()}
+    r_map: dict[int, int] = {}
+    namen_im_zip = set(z.namelist())
+    for r in daten.get("rezepte", []):
+        alt_id = r.pop("id")
+        for k in ("erstellt", "geaendert", "warnungen"):
+            r.pop(k, None)
+        fa = fingerabdruck(r["titel"], r.get("zutaten", []))
+        if fa in bekannt:
+            r_map[alt_id] = bekannt[fa]
+            zaehler["uebersprungen"] += 1
+            continue
+        for name in _dateinamen(r):
+            ziel = dateiordner / name
+            if f"dateien/{name}" in namen_im_zip and not ziel.exists():
+                ziel.write_bytes(z.read(f"dateien/{name}"))
+                zaehler["dateien"] += 1
+        r["kochbuch_ids"] = [kb_map[i] for i in r.get("kochbuch_ids", []) if i in kb_map]
+        neu = db.anlegen(RezeptBasis(**r))
+        r_map[alt_id] = bekannt[fa] = neu.id
+        zaehler["rezepte"] += 1
+
+    # Wochenplan
+    for p in daten.get("plan", []):
+        rid = r_map.get(p["rezept_id"]) if p.get("rezept_id") else None
+        if p.get("rezept_id") and rid is None:
+            continue
+        doppelt = con.execute("SELECT 1 FROM plan WHERE datum=? AND mahlzeit=? AND IFNULL(rezept_id,0)=? AND titel=?",
+                              (p["datum"], p["mahlzeit"], rid or 0, p.get("titel", ""))).fetchone()
+        if doppelt:
+            continue
+        con.execute("INSERT INTO plan (datum, mahlzeit, rezept_id, titel, portionen, notiz, erstellt) VALUES (?,?,?,?,?,?,?)",
+                    (p["datum"], p["mahlzeit"], rid, p.get("titel", ""), p.get("portionen"), p.get("notiz", ""), p["erstellt"]))
+        zaehler["plan"] += 1
+
+    # Kochsitzungen (Statistik)
+    for s in daten.get("sitzungen", []):
+        rid = r_map.get(s["rezept_id"])
+        if rid is None:
+            continue
+        if con.execute("SELECT 1 FROM sitzungen WHERE rezept_id=? AND start=?", (rid, s["start"])).fetchone():
+            continue
+        con.execute("""INSERT INTO sitzungen (rezept_id, portionen, start, ende, status, ereignisse, auswertung, bewertung, notiz)
+                       VALUES (?,?,?,?,?,?,?,?,?)""",
+                    (rid, s["portionen"], s["start"], s.get("ende"), "gespeichert", s.get("ereignisse", "[]"),
+                     s.get("auswertung"), s.get("bewertung"), s.get("notiz")))
+        zaehler["sitzungen"] += 1
+    con.commit()
+    return zaehler
+
+
+def rezept_export(r: dict) -> dict:
+    """Ein Rezept im Referenzformat (CLAUDE.md 3.3) plus Einordnung."""
+    felder = ("titel", "beschreibung", "grund_portionen", "portionen_einheit", "zutaten", "schritte",
+              "notizen", "tags", "quelle_url")
+    aus = {k: r[k] for k in felder if r.get(k) not in (None, "", [])}
+    aus["zutaten"] = [{k: v for k, v in z.items() if v is not None} for z in r["zutaten"]]
+    aus["schritte"] = [{k: v for k, v in s.items() if v is not None} for s in r["schritte"]]
+    aus["format"] = "grannys-kitchen-box-rezept"
+    return aus

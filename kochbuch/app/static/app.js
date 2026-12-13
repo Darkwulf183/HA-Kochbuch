@@ -269,7 +269,7 @@ async function zeigeRezept(id) {
           ${r.originale?.length ? `<section class="originale nicht-drucken"><h3>Original</h3><div>${r.originale.map((n) => n.endsWith(".pdf")
             ? `<a class="knopf klein" href="api/dateien/${esc(n)}" target="_blank" rel="noopener">PDF öffnen</a>`
             : `<a href="api/dateien/${esc(n)}" target="_blank" rel="noopener"><img src="api/dateien/${esc(n)}" alt="Originalfoto"></a>`).join("")}</div></section>` : ""}
-          <div class="quelle">${r.quelle_url ? `Quelle: <a href="${esc(r.quelle_url)}" target="_blank" rel="noopener">${esc(domain)}</a>` : ""}${bildNachweis && r.quelle_url && !istEigenesBild(r) && bildDomain(r) === domain ? "" : bildNachweis ? `<span class="nur-druck">${esc(bildNachweis)}</span>` : ""}</div>
+          <div class="quelle"><a class="nicht-drucken" href="api/rezepte/${r.id}/export" download>Als Datei speichern</a>${r.quelle_url ? `Quelle: <a href="${esc(r.quelle_url)}" target="_blank" rel="noopener">${esc(domain)}</a>` : ""}${bildNachweis && r.quelle_url && !istEigenesBild(r) && bildDomain(r) === domain ? "" : bildNachweis ? `<span class="nur-druck">${esc(bildNachweis)}</span>` : ""}</div>
         </div>
       </article>
       ${sitzungen.length ? `
@@ -362,6 +362,11 @@ function zeigeImport() {
         <div><button class="haupt" id="ki-los" disabled>Mit KI auslesen</button></div>
         <p id="ki-status"></p>
       </form>
+      <div class="block">
+        <h2>Aus einer Rezept-Datei</h2>
+        <p class="feldhinweis">Eine Datei, die mit „Als Datei speichern“ aus Granny's Kitchen Box exportiert wurde (.json).</p>
+        <label class="knopf datei-wahl">Datei wählen<input type="file" accept=".json,application/json" id="rezeptdatei" hidden></label>
+      </div>
       <form id="link" class="block">
         <h2>Aus einem Link</h2>
         <label>Link zum Rezept <input name="url" type="url" required placeholder="https://…"></label>
@@ -376,6 +381,15 @@ function zeigeImport() {
       <figure>${d.type === "application/pdf" ? '<div class="pdf">PDF</div>' : `<img src="${URL.createObjectURL(d)}" alt="">`}
         <figcaption>${esc(d.name)}</figcaption><button type="button" class="mini" data-weg="${i}" aria-label="Entfernen">✕</button></figure>`).join("");
     document.getElementById("ki-los").disabled = !dateien.length;
+  };
+  document.getElementById("rezeptdatei").onchange = async (ev) => {
+    try {
+      const d = JSON.parse(await ev.target.files[0].text());
+      if (!d.titel || !Array.isArray(d.zutaten) || !Array.isArray(d.schritte)) throw new Error();
+      delete d.format;
+      sessionStorage.setItem("entwurf", JSON.stringify({ portionen_einheit: "Personen", beschreibung: "", notizen: "", tags: [], kochbuch_ids: [], originale: [], ...d }));
+      location.hash = "#/entwurf";
+    } catch { hinweis("Das ist keine gültige Rezept-Datei."); }
   };
   document.getElementById("dateien").onchange = (ev) => { dateien.push(...ev.target.files); ev.target.value = ""; vorschau(); };
   document.getElementById("vorschau").onclick = (ev) => { const b = ev.target.closest("[data-weg]"); if (b) { dateien.splice(+b.dataset.weg, 1); vorschau(); } };

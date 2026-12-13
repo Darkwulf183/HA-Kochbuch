@@ -1,7 +1,7 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
-> Stand: 13.12.2026 – Ausbaustufen 1–4 umgesetzt, siehe Abschnitt 11
+> Stand: 13.12.2026 – Ausbaustufen 1–5 umgesetzt, siehe Abschnitt 11
 
 ---
 
@@ -745,3 +745,11 @@ werden offene Einträge der HA-Liste per `todo.get_items` gelesen und gleiche
 Zutaten per `todo.update_item` ergänzt. Suche über Titel, Beschreibung, Zutaten
 und Tags; Tags im Editor.
 
+**Stufe 5 – Feinschliff (13.12.2026, Version 1.2.0):** Suche, Tags und Bilder
+waren schon da. Neu: `app/sicherung.py` – `GET /api/sicherung` liefert eine ZIP
+(`sicherung.json` mit Format `grannys-kitchen-box-sicherung` + `dateien/`),
+Einstellungen ohne Geheimnisse (ha_token, ki_api_key, ki_ersatz_api_key).
+`POST /api/sicherung` ergänzt nur: Kochbücher nach Name zusammengeführt,
+Rezepte mit gleichem Fingerabdruck (Titel + Zutaten) übersprungen, IDs neu
+vergeben. `GET /api/rezepte/{id}/export` liefert das Format aus 3.3 (+ Einheit,
+Tags, Quelle); Import über „Aus einer Rezept-Datei“ mit Vorschau. 71 Tests.

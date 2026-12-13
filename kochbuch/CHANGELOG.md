@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.2.0 (13.12.2026)
+
+- **Sicherung**: Einstellungen → „Sicherung herunterladen“ speichert alle
+  Rezepte, Bilder, Originalfotos, Kochbücher, Wochenplan, Kochzeiten und
+  Einstellungen in einer ZIP-Datei. **API-Keys und Tokens sind nicht enthalten.**
+- **Sicherung einspielen**: ergänzt nur, überschreibt nichts – Rezepte, die
+  schon da sind, werden übersprungen
+- **Rezept als Datei speichern** (JSON) und unter „Importieren → Aus einer
+  Rezept-Datei“ wieder einlesen, z. B. zum Weitergeben an Freunde
+
 ## 1.1.0 (13.12.2026)
 
 - **Kochbücher**: Rezepte in Sammlungen ordnen (z. B. „Omas Rezepte“), in der

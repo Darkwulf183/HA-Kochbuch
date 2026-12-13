@@ -334,3 +334,4 @@ button.breit { width: 100%; justify-content: center; padding: 14px; font-size: 1
 .mehrere { display: grid; gap: 8px; }
 .mehrere .gruppe { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 code.kopierbar { background: #111; padding: 4px 8px; border-radius: 6px; word-break: break-all; }
+.quelle a.nicht-drucken { margin-right: 14px; color: var(--grau); }

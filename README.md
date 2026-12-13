@@ -4,7 +4,7 @@ Eigene Rezept- und Kochmodus-App für Home Assistant. Die vollständige
 Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
 [`docs/vorbild/`](docs/vorbild).
 
-**Stand: Ausbaustufen 1–4 umgesetzt** (Grundgerüst, Kochmodus, KI-Import, Organisation)
+**Stand: Ausbaustufen 1–5 umgesetzt** (Grundgerüst, Kochmodus, KI-Import, Organisation, Feinschliff)
 
 ## Was die App kann
 
@@ -37,6 +37,10 @@ Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
   Adresse steht im Wochenplan unter „Im Home-Assistant-Kalender anzeigen“)
 - Einkauf für die ganze Woche: Mengen gleicher Zutaten werden zusammengerechnet,
   vorhandene Einträge auf der HA-Liste ergänzt
+
+**Sicherung und Export** (Stufe 5)
+- Komplette Sicherung als ZIP (ohne API-Keys/Tokens), Einspielen ergänzt nur
+- Einzelnes Rezept als Datei speichern und wieder importieren
 
 **Einkaufen**
 - Einkaufsfenster mit Schnellwahl 1–10 Personen oder Erwachsene + Kinder

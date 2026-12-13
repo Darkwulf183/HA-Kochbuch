@@ -20,6 +20,7 @@ from .db import Datenbank
 from .einstellungen import Einstellungen, EinstellungsSpeicher
 from .ha import HAFehler, HomeAssistant
 from .organisation import Kochbuch, Organisation, PlanEintrag, zusammenfuehren
+from . import sicherung
 from .kochen import Kochen
 from .mengen import skalieren, zahl_de
 from .models import ImportAnfrage, Rezept, RezeptBasis, RezeptEingabe, Umrechnen
@@ -59,7 +60,7 @@ def _ha_aus(app: FastAPI, e: Einstellungen) -> HomeAssistant:
     return HomeAssistant(e.ha_url, e.ha_token, transport=app.state.ha_transport)
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="1.1.0", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="1.2.0", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
@@ -159,6 +160,36 @@ async def speichern(rid: int, daten: RezeptEingabe, request: Request):
 async def loeschen(rid: int, request: Request):
     if not _db(request).loeschen(rid):
         raise HTTPException(404, "Rezept nicht gefunden")
+
+
+# ====================================================================== Stufe 5: Sicherung und Export
+
+@app.get("/api/sicherung")
+async def sicherung_laden(request: Request):
+    """ZIP mit allen Rezepten, Fotos, Kochbüchern, Wochenplan und Kochzeiten (ohne Zugangsdaten)."""
+    daten = sicherung.erstellen(_db(request), request.app.state.dateien.ordner, app.version)
+    from datetime import date as _d
+    return Response(daten, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="grannys-kitchen-box-{_d.today()}.zip"'})
+
+
+@app.post("/api/sicherung")
+async def sicherung_einspielen(request: Request, datei: UploadFile = File(...)):
+    try:
+        return sicherung.wiederherstellen(_db(request), request.app.state.dateien.ordner, await datei.read())
+    except sicherung.SicherungsFehler as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.get("/api/rezepte/{rid}/export")
+async def rezept_export(rid: int, request: Request):
+    r = _rezept(request, rid)
+    import re
+    import unicodedata
+    ascii_titel = unicodedata.normalize("NFKD", r.titel.lower()).encode("ascii", "ignore").decode()
+    name = re.sub(r"[^a-z0-9]+", "-", ascii_titel).strip("-") or "rezept"
+    return JSONResponse(sicherung.rezept_export(r.model_dump()),
+                        headers={"Content-Disposition": f'attachment; filename="{name}.json"'})
 
 
 # ====================================================================== Stufe 4: Kochbücher und Wochenplan
