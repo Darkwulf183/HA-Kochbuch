@@ -92,7 +92,7 @@ def test_portionen_merken(client):
 
 
 def test_frontend_wird_ausgeliefert(client):
-    assert "Kochbuch" in client.get("/").text
+    assert "Granny's Kitchen Box" in client.get("/").text
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/sw.js").status_code == 200
     assert client.get("/manifest.webmanifest").json()["lang"] == "de"

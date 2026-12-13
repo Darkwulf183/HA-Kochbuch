@@ -61,7 +61,7 @@ async function zeigeListe() {
   const rezepte = await api("rezepte");
   app.innerHTML = `
     <div class="kopf">
-      <h1>Kochbuch</h1>
+      <h1>Granny's Kitchen Box</h1>
       <div class="aktionen">
         <a class="knopf symbol" href="#/einstellungen" title="Einstellungen" aria-label="Einstellungen">${ICON.zahnrad}</a>
         <a class="knopf" href="#/import">Importieren</a>

@@ -1,5 +1,5 @@
-name: Kochbuch
-version: "1.0.0"
+name: "Granny's Kitchen Box"
+version: "1.0.1"
 slug: ha_kochbuch
 description: Rezepte, Kochmodus mit HA-Timern, Einkaufsliste und KI-Import (Foto, Handschrift, PDF)
 url: https://github.com/Darkwulf183/HA-Kochbuch
@@ -12,7 +12,7 @@ boot: auto
 ingress: true
 ingress_port: 8099
 panel_icon: mdi:chef-hat
-panel_title: Kochbuch
+panel_title: "Granny's Kitchen Box"
 homeassistant_api: true
 backup: hot
 ports:

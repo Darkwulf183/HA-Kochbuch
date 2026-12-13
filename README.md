@@ -1,4 +1,4 @@
-# HA-Kochbuch
+# Granny's Kitchen Box
 
 Eigene Rezept- und Kochmodus-App für Home Assistant. Die vollständige
 Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
@@ -51,7 +51,7 @@ Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
 
 1. Einstellungen → Add-ons → Add-on-Store → ⋮ → Repositories →
    `https://github.com/Darkwulf183/HA-Kochbuch` hinzufügen.
-2. „Kochbuch“ installieren und starten. Es erscheint in der Seitenleiste.
+2. „Granny's Kitchen Box“ installieren und starten. Es erscheint in der Seitenleiste.
 3. Die Verbindung zu Home Assistant ist automatisch da (kein Token nötig).
    In den Einstellungen der App „Timer-Helfer anlegen“ antippen.
 

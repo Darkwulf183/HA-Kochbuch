@@ -1,11 +1,11 @@
-# Kochbuch
+# Granny's Kitchen Box
 
 Rezepte mit Kochmodus, Timern über Home Assistant, Einkaufsliste und
 KI-Import aus Fotos, Handschrift und PDFs.
 
 ## Erste Schritte
 
-1. Add-on starten und „Kochbuch“ in der Seitenleiste öffnen.
+1. Add-on starten und „Granny's Kitchen Box“ in der Seitenleiste öffnen.
 2. In der App auf das Zahnrad (Einstellungen):
    - **Timer-Helfer anlegen** – legt `timer.kochbuch_timer_1` … an.
    - Sprachansage: TTS-Entität und Lautsprecher wählen.

@@ -1,6 +1,6 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
-> Arbeitstitel: **HA-Kochbuch** (Name noch offen)
+> Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
 > Stand: 13.12.2026 – Ausbaustufen 1–3 umgesetzt, siehe Abschnitt 11
 
 ---
@@ -667,7 +667,7 @@ Schritt gespeichert und wird in der Rezept-Übersicht angezeigt.
 - [x] Welcher KI-Dienst für den PDF-Import? → **keiner fest**: gemeinsame
       Schnittstelle, Dienst (Claude, Gemini, OpenAI, Ollama …) in den
       Einstellungen wählbar (Abschnitt 6)
-- [ ] Projektname
+- [x] Projektname → **Granny's Kitchen Box** (13.12.2026)
 - [ ] Sollen bestehende Rezepte aus Mealie/Tandoor importierbar sein?
 - [x] Screenshots der Claude-Rezeptkarte in `docs/vorbild/` ablegen
 - [x] Screenshot der ausgeklappten Ansicht mit Portionen-Regler und

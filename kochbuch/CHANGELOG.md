@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.0.1 (13.12.2026)
+
+- Neuer Name: **Granny's Kitchen Box**
+- Maintainer: Ralf N
+
 ## 1.0.0 (13.12.2026)
 
 Erste Version.

@@ -198,7 +198,7 @@ class Kochen:
             for dienst in e.push_dienste:
                 d = dienst.removeprefix("notify.")
                 await self._ha_sicher(lambda ha, d=d: ha.dienst("notify", d, {
-                    "title": "Kochbuch", "message": text,
+                    "title": "Granny's Kitchen Box", "message": text,
                     "data": {"push": {"sound": "default", "interruption-level": "time-sensitive"}, "tag": f"kochbuch-timer-{t['id']}"}}))
         if e.licht_aktiv and e.licht_entitaet:
             await self._ha_sicher(lambda ha: ha.dienst("light", "turn_on", {"entity_id": e.licht_entitaet, "flash": "long"}))
@@ -407,4 +407,4 @@ class Kochen:
             return
         await self._ha_sicher(lambda ha: ha.zustand_setzen(
             "sensor.kochbuch_status", "kocht" if aktiv else "aus",
-            {"friendly_name": "Kochbuch", "icon": "mdi:chef-hat", "rezept": rezept or None, "schritt": schritt or None}))
+            {"friendly_name": "Granny's Kitchen Box", "icon": "mdi:chef-hat", "rezept": rezept or None, "schritt": schritt or None}))

@@ -1,6 +1,6 @@
 {
-  "name": "HA-Kochbuch",
-  "short_name": "Kochbuch",
+  "name": "Granny's Kitchen Box",
+  "short_name": "Granny's Kitchen",
   "description": "Rezepte und Kochmodus für Home Assistant",
   "lang": "de",
   "start_url": "./",
