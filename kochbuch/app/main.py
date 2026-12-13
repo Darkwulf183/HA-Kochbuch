@@ -60,7 +60,7 @@ def _ha_aus(app: FastAPI, e: Einstellungen) -> HomeAssistant:
     return HomeAssistant(e.ha_url, e.ha_token, transport=app.state.ha_transport)
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="1.2.0", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="1.3.0", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
@@ -394,6 +394,19 @@ async def einstellungen_speichern(daten: dict, request: Request):
 
 def _ha(request: Request) -> HomeAssistant:
     return _ha_aus(request.app, _einst(request))
+
+
+@app.get("/api/info")
+async def info(request: Request):
+    """Wie läuft die App? „addon“ (HA-Add-on), „windows“ (eigenständige
+    Windows-Version) oder „server“ (Docker/eigener Rechner)."""
+    if os.environ.get("SUPERVISOR_TOKEN"):
+        modus = "addon"
+    elif os.environ.get("KOCHBUCH_MODUS") == "windows":
+        modus = "windows"
+    else:
+        modus = "server"
+    return {"version": app.version, "modus": modus, "ha": _ha(request).eingerichtet}
 
 
 @app.get("/api/ha/status")

@@ -1,10 +1,11 @@
 # Granny's Kitchen Box
 
-Eigene Rezept- und Kochmodus-App für Home Assistant. Die vollständige
+Eigene Rezept- und Kochmodus-App für Home Assistant – und als eigenes
+Programm für Windows auch ganz ohne Home Assistant. Die vollständige
 Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
 [`docs/vorbild/`](docs/vorbild).
 
-**Stand: Ausbaustufen 1–5 umgesetzt** (Grundgerüst, Kochmodus, KI-Import, Organisation, Feinschliff)
+**Stand: Ausbaustufen 1–6 umgesetzt** (Grundgerüst, Kochmodus, KI-Import, Organisation, Feinschliff, Windows-Version)
 
 ## Was die App kann
 
@@ -68,6 +69,27 @@ Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
 
 Daten liegen unter `/data` und sind in HA-Backups enthalten.
 
+### Als Windows-Programm (ohne Home Assistant)
+
+1. Unter [Releases](https://github.com/Darkwulf183/HA-Kochbuch/releases/latest)
+   `GrannysKitchenBox-Setup-<Version>.exe` herunterladen und starten.
+   Keine Administratorrechte nötig; Startmenü-Eintrag und auf Wunsch eine
+   Desktop-Verknüpfung werden angelegt.
+2. Beim ersten Start warnt Windows evtl. mit „Der Computer wurde durch Windows
+   geschützt“ (das Programm ist nicht kostenpflichtig signiert). Dann auf
+   **„Weitere Informationen“ → „Trotzdem ausführen“** klicken.
+3. Ohne Installation: `GrannysKitchenBox-portable-<Version>.zip` entpacken und
+   `GrannysKitchenBox.exe` starten.
+
+Alles außer den HA-Funktionen ist dabei: Rezepte, KI-Import (eigener API-Key),
+Kochmodus mit Timern (klingeln am Rechner), Rezept und Einkaufsliste drucken,
+Wochenplan, Kochbücher, Sicherung. Die Rezepte liegen in
+`%APPDATA%\Granny's Kitchen Box` und bleiben bei Updates und beim
+Deinstallieren erhalten. Umzug vom Add-on: dort „Sicherung herunterladen“,
+in der Windows-Version „Sicherung einspielen“ (geht auch umgekehrt).
+Braucht die WebView2-Laufzeit (bei Windows 10/11 meist vorhanden); fehlt
+sie, öffnet sich die App im Standard-Browser.
+
 ### Als Docker-Container (z. B. Unraid)
 
 ```bash
@@ -127,6 +149,8 @@ kochbuch/             das Add-on (config.yaml, Dockerfile, App)
     dateien.py        Fotos und PDFs
     einstellungen.py  Einstellungen
     static/           PWA (Vanilla JS, kein Build-Schritt)
+windows/              Windows-Version: start.py (Startprogramm), bauen.py
+                      (PyInstaller), installer.iss (Inno Setup)
 tests/                pytest, inkl. HA-Simulator (fake_ha.py)
 ```
 

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.3.0 (13.12.2026)
+
+- **Windows-Version**: Granny's Kitchen Box läuft jetzt auch ohne Home
+  Assistant als eigenes Programm unter Windows (Installer oder portable ZIP).
+  Eigenes Fenster, Rezepte bleiben im Benutzerordner, Timer klingeln am Rechner.
+- **Einkaufsliste drucken**: im Einkaufsfenster (ein Rezept und ganze Woche)
+  – mit Kästchen zum Abhaken, zweispaltig
+- Einkaufsfenster schließt sich jetzt auch mit Esc bzw. beim Seitenwechsel
+
 ## 1.2.0 (13.12.2026)
 
 - **Sicherung**: Einstellungen → „Sicherung herunterladen“ speichert alle

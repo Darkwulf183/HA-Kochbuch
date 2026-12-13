@@ -130,3 +130,32 @@ export async function timerStarten(daten) {
 setInterval(() => hoerer.forEach((fn) => fn(timerJetzt())), 1000);
 setInterval(timerAbfragen, 4000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) timerAbfragen(); });
+
+// ---------- App-Info (Add-on, Windows oder eigener Server) ----------
+let infoCache = null;
+export async function appInfo(neu = false) {
+  if (!infoCache || neu) infoCache = await api("info").catch(() => ({ modus: "server", ha: false }));
+  return infoCache;
+}
+/** Ohne Home Assistant (Windows-Version ohne Verbindung) entfallen HA-Listen. */
+export const ohneHA = (info) => info.modus === "windows" && !info.ha;
+
+// ---------- Einkaufsliste drucken (4.8) ----------
+export function druckeEinkaufsliste({ titel, unterzeile, zeilen }) {
+  document.getElementById("druck-einkauf")?.remove();
+  const el = document.createElement("section");
+  el.id = "druck-einkauf";
+  const datum = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  el.innerHTML = `
+    <h1>Einkaufsliste</h1>
+    <p class="druck-unter"><b>${esc(titel)}</b>${unterzeile ? ` · ${esc(unterzeile)}` : ""} · ${esc(datum)}</p>
+    <ul>${zeilen.map((z) => `<li><span class="kaestchen"></span><span>${z.menge ? `<b>${esc(z.menge)}</b> ` : ""}${esc(z.name)}${z.hinweis ? `<small>${esc(z.hinweis)}</small>` : ""}</span></li>`).join("")}</ul>
+    <p class="druck-fuss">Granny's Kitchen Box</p>`;
+  document.body.appendChild(el);
+  document.body.classList.add("druck-einkauf");
+  const weg = () => { document.body.classList.remove("druck-einkauf"); el.remove(); window.removeEventListener("afterprint", weg); };
+  window.addEventListener("afterprint", weg);
+  window.print();
+  // manche Browser (z. B. iOS) melden afterprint nicht zuverlässig
+  setTimeout(() => { if (!window.matchMedia("print").matches) weg(); }, 60000);
+}

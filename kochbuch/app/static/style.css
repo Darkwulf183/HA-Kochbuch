@@ -335,3 +335,21 @@ button.breit { width: 100%; justify-content: center; padding: 14px; font-size: 1
 .mehrere .gruppe { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 code.kopierbar { background: #111; padding: 4px 8px; border-radius: 6px; word-break: break-all; }
 .quelle a.nicht-drucken { margin-right: 14px; color: var(--grau); }
+
+/* ---------- Einkaufsliste drucken (4.8) ---------- */
+#druck-einkauf { display: none; }
+@media print {
+  body.druck-einkauf > *:not(#druck-einkauf) { display: none !important; }
+  body.druck-einkauf #druck-einkauf { display: block; color: #111; }
+  #druck-einkauf h1 { font-family: var(--serif); font-size: 24pt; font-weight: 600; margin: 0 0 2mm; color: #111; }
+  #druck-einkauf .druck-unter { color: #444; font-size: 10.5pt; margin: 0 0 6mm; border-bottom: 0.4pt solid #bbb; padding-bottom: 3mm; }
+  #druck-einkauf ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 10mm; }
+  #druck-einkauf li { display: flex; gap: 3mm; align-items: flex-start; padding: 1.6mm 0; break-inside: avoid; font-size: 11.5pt; }
+  #druck-einkauf .kaestchen { flex: none; width: 4mm; height: 4mm; border: 0.6pt solid #333; border-radius: 0.8mm; margin-top: 0.8mm; }
+  #druck-einkauf small { display: block; color: #777; font-size: 8.5pt; }
+  #druck-einkauf .druck-fuss { margin-top: 8mm; color: #999; font-size: 8pt; }
+}
+.knopfzeile.zwei > button { flex: 1 1 0; }
+details.ha-optional > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+details.ha-optional[open] > summary { margin-bottom: 12px; }
+details.ha-optional .block { background: none; padding: 12px 0 0; }

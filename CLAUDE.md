@@ -1,7 +1,7 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
-> Stand: 13.12.2026 – Ausbaustufen 1–5 umgesetzt, Stufe 6 (Windows) geplant, siehe Abschnitt 11
+> Stand: 13.12.2026 – Ausbaustufen 1–6 umgesetzt, siehe Abschnitt 11
 
 ---
 
@@ -603,8 +603,8 @@ kochen wollen.
 
 **Was wegfällt**
 - HA-Timer, TTS-Ansage, Push aufs Handy, Licht-Signal
-- HA-To-do-Liste und Wochenplan als HA-Kalender (der iCal-Feed bleibt, kann
-  aber z. B. in Outlook abonniert werden)
+- HA-To-do-Liste und Wochenplan als HA-Kalender (Kalender-Hinweis wird ohne
+  HA ausgeblendet; der Feed `api/plan.ics` bleibt erreichbar)
 - HA-Bereich in den Einstellungen wird ausgeblendet, statt Fehlermeldungen
   zu zeigen
 
@@ -700,7 +700,7 @@ und Foto muss **genau dieses Format** erzeugen, inklusive Platzhalter im Text.
    wie in 4.0, unsichere Stellen in der Vorschau markiert
 4. **Organisation** – Kochbücher, Wochenplan, Einkaufsliste nach HA
 5. **Feinschliff** – Suche, Tags, Bilder, Backup/Export
-6. **Windows-Version** (geplant für das nächste Release, Abschnitt 4.8) –
+6. **Windows-Version** (Abschnitt 4.8, Version 1.3.0) –
    eigenständige .exe ohne Home Assistant, Einkaufsliste drucken, lokale Timer
    mit Ton
 
@@ -720,7 +720,8 @@ Schritt gespeichert und wird in der Rezept-Übersicht angezeigt.
       Schnittstelle, Dienst (Claude, Gemini, OpenAI, Ollama …) in den
       Einstellungen wählbar (Abschnitt 6)
 - [x] Projektname → **Granny's Kitchen Box** (13.12.2026)
-- [ ] Windows-Version: eigenes Fenster oder Browser? Signierte .exe nötig?
+- [x] Windows-Version: eigenes Fenster (pywebview), Browser als Rückfall;
+      .exe vorerst unsigniert (SmartScreen-Hinweis in der README)
 - [ ] Sollen bestehende Rezepte aus Mealie/Tandoor importierbar sein?
 - [x] Screenshots der Claude-Rezeptkarte in `docs/vorbild/` ablegen
 - [x] Screenshot der ausgeklappten Ansicht mit Portionen-Regler und
@@ -806,3 +807,19 @@ Einstellungen ohne Geheimnisse (ha_token, ki_api_key, ki_ersatz_api_key).
 Rezepte mit gleichem Fingerabdruck (Titel + Zutaten) übersprungen, IDs neu
 vergeben. `GET /api/rezepte/{id}/export` liefert das Format aus 3.3 (+ Einheit,
 Tags, Quelle); Import über „Aus einer Rezept-Datei“ mit Vorschau. 71 Tests.
+
+**Stufe 6 – Windows-Version (13.12.2026, Version 1.3.0):** `windows/start.py`
+setzt `KOCHBUCH_MODUS=windows` und `KOCHBUCH_DATEN=%APPDATA%\Granny's Kitchen Box`,
+startet uvicorn im Thread auf `127.0.0.1` (Port 8099, sonst frei) und öffnet ein
+pywebview-Fenster (Rückfall: Standard-Browser, `KOCHBUCH_OHNE_FENSTER=1`).
+Zweiter Start: `laeuft.json` + Datei `.nach-vorne` holt das Fenster nach vorn.
+Protokoll in `protokoll.txt`. `GET /api/info` liefert `modus`
+(addon/windows/server) und `ha`; das Frontend blendet ohne HA die HA-Listen,
+den Kalender-Hinweis und die HA-Einstellungen (eingeklappt) aus.
+Einkaufsliste drucken (`druckeEinkaufsliste` in `hilfen.js`) in beiden
+Einkaufsfenstern, auch im Add-on. Build: `windows/bauen.py` (PyInstaller,
+onedir; extruct/mf2py/pyRdfa brauchen `--collect-all` wegen Datendateien),
+Installer `windows/installer.iss` (Inno Setup, ohne Adminrechte). Der
+Release-Workflow baut beides auf `windows-latest`, macht eine Startprobe und
+hängt Setup + portable ZIP ans Release. Unter Linux probegebaut und gestartet;
+auf echtem Windows noch nicht getestet.

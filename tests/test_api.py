@@ -96,3 +96,10 @@ def test_frontend_wird_ausgeliefert(client):
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/sw.js").status_code == 200
     assert client.get("/manifest.webmanifest").json()["lang"] == "de"
+
+
+def test_info_modus(client, monkeypatch):
+    info = client.get("/api/info").json()
+    assert info["modus"] == "server" and info["ha"] is False and info["version"]
+    monkeypatch.setenv("KOCHBUCH_MODUS", "windows")
+    assert client.get("/api/info").json()["modus"] == "windows"

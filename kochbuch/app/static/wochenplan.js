@@ -1,6 +1,6 @@
 // Stufe 4: Wochenplan und Einkauf für mehrere Rezepte (CLAUDE.md 4.2 „Mehrere Rezepte“, 7).
 import { esc, zahlDe, einkaufRunden } from "./mengen.js";
-import { api, hinweis, einstellungen } from "./hilfen.js";
+import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste } from "./hilfen.js";
 import { istGrundvorrat } from "./einkauf.js";
 
 const app = document.getElementById("app");
@@ -15,7 +15,8 @@ const datumKurz = (d) => d.toLocaleDateString("de-DE", { day: "numeric", month: 
 export async function zeigeWochenplan(startIso) {
   const start = montag(startIso ? new Date(startIso + "T12:00") : new Date());
   const ende = plusTage(start, 6);
-  const [eintraege, rezepte] = await Promise.all([api(`plan?von=${iso(start)}&bis=${iso(ende)}`), api("rezepte")]);
+  const [eintraege, rezepte, info] = await Promise.all([api(`plan?von=${iso(start)}&bis=${iso(ende)}`), api("rezepte"), appInfo()]);
+  const ohne = ohneHA(info);
   const heute = iso(new Date());
   let offenFuer = null; // Datum, für das das Hinzufügen-Formular offen ist
 
@@ -55,8 +56,8 @@ export async function zeigeWochenplan(startIso) {
       <div class="block">
         <button class="haupt breit" data-a="einkaufen" ${mitRezept.length ? "" : "disabled"}>Für diese Woche einkaufen (${mitRezept.length} ${mitRezept.length === 1 ? "Rezept" : "Rezepte"})</button>
       </div>
-      <details class="block" id="kalender"><summary>Im Home-Assistant-Kalender anzeigen</summary><div id="kal-info"><p class="laedt">…</p></div></details>`;
-    document.getElementById("kalender").addEventListener("toggle", kalenderInfo);
+      ${ohne ? "" : `<details class="block" id="kalender"><summary>Im Home-Assistant-Kalender anzeigen</summary><div id="kal-info"><p class="laedt">…</p></div></details>`}`;
+    document.getElementById("kalender")?.addEventListener("toggle", kalenderInfo);
   }
 
   function formular(d) {
@@ -137,6 +138,7 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
     const da = posten.find((x) => x.r.id === r.id);
     if (da) da.portionen += portionen; else posten.push({ r, portionen });
   }
+  const ohne = ohneHA(await appInfo());
   const z = { aufrunden: e.einkauf_aufrunden, liste: e.einkauf_zielliste, listen: null, listenFehler: "", ab: new Set(), init: false };
 
   const huelle = document.createElement("div");
@@ -145,7 +147,8 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
   document.body.appendChild(huelle);
   const sheet = huelle.firstChild;
   requestAnimationFrame(() => huelle.classList.add("offen"));
-  api("ha/entitaeten?praefix=todo.").then((l) => { z.listen = l; if (!z.liste && l.length) z.liste = l[0].entity_id; zeichnen(); })
+  if (ohne) z.listen = [];
+  else api("ha/entitaeten?praefix=todo.").then((l) => { z.listen = l; if (!z.liste && l.length) z.liste = l[0].entity_id; zeichnen(); })
     .catch((err) => { z.listen = []; z.listenFehler = err.message; zeichnen(); });
 
   function gesamt() {
@@ -193,17 +196,24 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
             ${x.exakt ? `<small>${esc(x.exakt)}</small>` : ""}${x.rezepte.length > 1 ? `<small>${esc(x.rezepte.join(" + "))}</small>` : ""}${x.vorrat ? "<small>Grundvorrat</small>" : ""}</span>
         </label>`).join("")}</div>
       <div class="sheet-fuss">
-        ${z.listen === null ? '<p class="laedt">Lade Einkaufslisten aus Home Assistant …</p>'
+        ${ohne ? "" : z.listen === null ? '<p class="laedt">Lade Einkaufslisten aus Home Assistant …</p>'
           : z.listen.length ? `<label>Einkaufsliste <select id="liste">${z.listen.map((l) => `<option value="${esc(l.entity_id)}" ${l.entity_id === z.liste ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
             <p class="feldhinweis">Steht eine Zutat schon auf der Liste, wird die Menge ergänzt.</p>`
           : `<p class="feldhinweis">${esc(z.listenFehler || "Keine To-do-Liste in Home Assistant gefunden.")} Teilen geht trotzdem.</p>`}
-        <button class="haupt breit" data-a="senden" ${!n || !z.listen?.length ? "disabled" : ""}>${n} ${n === 1 ? "Zutat" : "Zutaten"} auf die Einkaufsliste</button>
-        <button class="breit" data-a="teilen" ${!n ? "disabled" : ""}>Als Text teilen</button>
+        ${ohne ? "" : `<button class="haupt breit" data-a="senden" ${!n || !z.listen?.length ? "disabled" : ""}>${n} ${n === 1 ? "Zutat" : "Zutaten"} auf die Einkaufsliste</button>`}
+        <div class="knopfzeile zwei"><button class="${ohne ? "haupt" : ""}" data-a="drucken" ${!n ? "disabled" : ""}>${ohne ? `${n} ${n === 1 ? "Zutat" : "Zutaten"} drucken` : "Drucken"}</button>
+          <button data-a="teilen" ${!n ? "disabled" : ""}>${ohne ? "Kopieren / teilen" : "Als Text teilen"}</button></div>
       </div>`;
   }
 
   const auswahl = () => gesamt().filter((x) => !z.ab.has(x.schluessel));
-  const schliessen = () => { huelle.classList.remove("offen"); setTimeout(() => huelle.remove(), 250); };
+  const taste = (ev) => { if (ev.key === "Escape") schliessen(); };
+  const schliessen = () => {
+    huelle.classList.remove("offen"); setTimeout(() => huelle.remove(), 250);
+    document.removeEventListener("keydown", taste); window.removeEventListener("hashchange", schliessen);
+  };
+  document.addEventListener("keydown", taste);
+  window.addEventListener("hashchange", schliessen);
 
   huelle.addEventListener("click", async (ev) => {
     if (ev.target === huelle) return schliessen();
@@ -229,6 +239,10 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
           return schliessen();
         } catch (err) { hinweis(err.message); b.disabled = false; return; }
       }
+      case "drucken":
+        druckeEinkaufsliste({ titel: anlass, unterzeile: posten.map((x) => `${x.r.titel} (${zahlDe(x.portionen)} ${x.r.portionen_einheit})`).join(", "),
+          zeilen: auswahl().map((x) => ({ menge: x.mengeText, name: x.name, hinweis: x.rezepte.length > 1 ? x.rezepte.join(" + ") : "" })) });
+        return;
       case "teilen": {
         const text = `Einkauf ${anlass} (${posten.map((x) => `${x.r.titel} ${zahlDe(x.portionen)}×`).join(", ")}):\n` + auswahl().map((x) => `- ${x.text}`).join("\n");
         if (navigator.share) { navigator.share({ title: "Einkaufsliste", text }).catch(() => {}); return; }

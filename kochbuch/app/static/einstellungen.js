@@ -1,5 +1,5 @@
 // Einstellungen: Home Assistant, Timer, Ansage, Push, Licht, Einkauf, Anzeige, KI.
-import { api, hinweis, esc, einstellungen } from "./hilfen.js";
+import { api, hinweis, esc, einstellungen, appInfo, ohneHA } from "./hilfen.js";
 
 const app = document.getElementById("app");
 const GEHEIM = "••••••••";
@@ -7,7 +7,9 @@ const GEHEIM = "••••••••";
 export async function zeigeEinstellungen() {
   app.onclick = null;
   app.innerHTML = '<p class="laedt">Lade Einstellungen …</p>';
-  const [e, status, anbieter] = await Promise.all([api("einstellungen"), api("ha/status"), api("ki/anbieter")]);
+  const [e, status, anbieter, info] = await Promise.all([api("einstellungen"), api("ha/status"), api("ki/anbieter"), appInfo()]);
+  // Windows-Version ohne HA: alles rund um Home Assistant eingeklappt statt Fehlermeldungen
+  const ohne = ohneHA(info) && !status.eingerichtet;
   const ha = { tts: [], media: [], licht: [], todo: [], notify: [] };
   if (status.verbunden) {
     const holen = (p) => api(`ha/entitaeten?praefix=${p}`).catch(() => []);
@@ -38,6 +40,8 @@ export async function zeigeEinstellungen() {
     <a class="zurueck" href="#/">‹ Alle Rezepte</a>
     <div class="kopf"><h1>Einstellungen</h1></div>
     <form id="f" class="einstellungen">
+      ${ohne ? `<details class="block ha-optional"><summary>Home Assistant verbinden (optional)</summary>
+        <p class="feldhinweis">Ohne Home Assistant läuft alles außer Sprachansage, Push und HA-Einkaufslisten. Timer klingeln hier am Rechner.</p>` : ""}
       <div class="block">
         <h2>Home Assistant</h2>
         <p class="${status.verbunden ? "ok" : "fehler"}">${status.verbunden
@@ -75,9 +79,10 @@ export async function zeigeEinstellungen() {
           <button type="button" data-a="test" ${status.verbunden ? "" : "disabled"}>Alles testen (Ansage, Push, Licht)</button></div>
       </div>
 
+      ${ohne ? "</details>" : ""}
       <div class="block">
         <h2>Einkaufen</h2>
-        <label>Standard-Einkaufsliste ${auswahl("einkauf_zielliste", ha.todo, e.einkauf_zielliste, "– zuletzt gewählte –")}</label>
+        ${ohne ? "" : `<label>Standard-Einkaufsliste ${auswahl("einkauf_zielliste", ha.todo, e.einkauf_zielliste, "– zuletzt gewählte –")}</label>`}
         ${schalter("einkauf_aufrunden", e.einkauf_aufrunden, "Einkaufsgerecht aufrunden (2,5 Zwiebeln → 3, 375 g → 400 g)")}
         <label>Grundvorrat – startet im Einkaufsfenster abgewählt (eine Zutat pro Zeile)
           <textarea name="grundvorrat" rows="6">${esc(e.grundvorrat.join("\n"))}</textarea></label>
@@ -156,6 +161,7 @@ export async function zeigeEinstellungen() {
     try {
       const d = sammeln();
       await speichern();
+      await appInfo(true);
       // neue Verbindungsdaten → Seite neu laden, damit Listen aus HA erscheinen
       if (!status.addon && (d.ha_url !== e.ha_url || d.ha_token !== GEHEIM)) zeigeEinstellungen();
     } catch (err) { hinweis(err.message); }

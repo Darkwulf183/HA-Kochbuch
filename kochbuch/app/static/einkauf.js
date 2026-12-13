@@ -1,6 +1,6 @@
 // Einkaufsfenster (CLAUDE.md 4.2): schnell für mehr oder weniger Personen umrechnen.
 import { esc, zahlDe, zutatText, einkaufRunden } from "./mengen.js";
-import { api, hinweis, einstellungen } from "./hilfen.js";
+import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste } from "./hilfen.js";
 
 const GRUPPEN = [
   ["erwachsen", "Erwachsene"], ["1-3", "Kinder 1–3 J."], ["4-6", "Kinder 4–6 J."],
@@ -19,7 +19,8 @@ export function istGrundvorrat(name, grundvorrat) {
 }
 
 export async function oeffneEinkauf(r, beiAenderung) {
-  const e = await einstellungen(true);
+  const [e, info] = await Promise.all([einstellungen(true), appInfo()]);
+  const ohne = ohneHA(info);
   const z = {
     modus: "personen",
     portionen: r.zuletzt_gewaehlte_portionen || r.grund_portionen,
@@ -40,7 +41,8 @@ export async function oeffneEinkauf(r, beiAenderung) {
   const sheet = huelle.firstChild;
   requestAnimationFrame(() => huelle.classList.add("offen"));
 
-  api("ha/entitaeten?praefix=todo.").then((l) => { z.listen = l; if (!z.liste && l.length) z.liste = l[0].entity_id; zeichnen(); })
+  if (ohne) z.listen = [];
+  else api("ha/entitaeten?praefix=todo.").then((l) => { z.listen = l; if (!z.liste && l.length) z.liste = l[0].entity_id; zeichnen(); })
     .catch((err) => { z.listen = []; z.listenFehler = err.message; zeichnen(); });
 
   const gruppenSumme = () => Object.entries(z.gruppen).reduce((s, [g, n]) => s + n * (e.altersfaktoren[g] ?? 1), 0);
@@ -108,32 +110,39 @@ export async function oeffneEinkauf(r, beiAenderung) {
       <label class="check"><input type="checkbox" data-a="aufrunden" ${z.aufrunden ? "checked" : ""}> Einkaufsgerecht aufrunden</label>
       <div class="e-liste">${r.zutaten.map(zeile).join("")}</div>
       <div class="sheet-fuss">
-        ${z.listen === null ? '<p class="laedt">Lade Einkaufslisten aus Home Assistant …</p>'
+        ${ohne ? "" : z.listen === null ? '<p class="laedt">Lade Einkaufslisten aus Home Assistant …</p>'
           : z.listen.length ? `<label>Einkaufsliste <select id="liste">${z.listen.map((l) => `<option value="${esc(l.entity_id)}" ${l.entity_id === z.liste ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>`
           : `<p class="feldhinweis">${esc(z.listenFehler || "Keine To-do-Liste in Home Assistant gefunden.")} Teilen geht trotzdem.</p>`}
-        <button class="haupt breit" data-a="senden" ${!n || !z.listen?.length ? "disabled" : ""}>${n} ${n === 1 ? "Zutat" : "Zutaten"} auf die Einkaufsliste</button>
-        <button class="breit" data-a="teilen" ${!n ? "disabled" : ""}>Als Text teilen</button>
+        ${ohne ? "" : `<button class="haupt breit" data-a="senden" ${!n || !z.listen?.length ? "disabled" : ""}>${n} ${n === 1 ? "Zutat" : "Zutaten"} auf die Einkaufsliste</button>`}
+        <div class="knopfzeile zwei"><button class="${ohne ? "haupt" : ""}" data-a="drucken" ${!n ? "disabled" : ""}>${ohne ? `${n} ${n === 1 ? "Zutat" : "Zutaten"} drucken` : "Drucken"}</button>
+          <button data-a="teilen" ${!n ? "disabled" : ""}>${ohne ? "Kopieren / teilen" : "Als Text teilen"}</button></div>
       </div>`;
+  }
+
+  function ausgewaehlt() {
+    return r.zutaten.filter((x) => z.auswahl.has(x.id)).map((x) => {
+      let menge;
+      if (z.aufrunden) { const g = einkaufRunden(x, faktor(), "metrisch"); menge = g.menge === null ? "" : `${zahlDe(g.menge)}${g.einheit ? " " + g.einheit : ""}`; }
+      else menge = zutatText(x, faktor(), "metrisch").menge;
+      return { menge, name: x.name };
+    });
   }
 
   function eintraege() {
     const p = portionen();
     const beschreibung = `für ${r.titel}, ${zahlDe(Math.round(p * 2) / 2)} ${r.portionen_einheit}`;
-    return r.zutaten.filter((x) => z.auswahl.has(x.id)).map((x) => {
-      let menge;
-      if (z.aufrunden) { const g = einkaufRunden(x, faktor(), "metrisch"); menge = g.menge === null ? "" : `${zahlDe(g.menge)}${g.einheit ? " " + g.einheit : ""}`; }
-      else menge = zutatText(x, faktor(), "metrisch").menge;
-      return { text: `${menge ? menge + " " : ""}${x.name}`, beschreibung };
-    });
+    return ausgewaehlt().map(({ menge, name }) => ({ text: `${menge ? menge + " " : ""}${name}`, beschreibung }));
   }
 
   function schliessen() {
     huelle.classList.remove("offen");
     setTimeout(() => huelle.remove(), 250);
     document.removeEventListener("keydown", esc_);
+    window.removeEventListener("hashchange", schliessen);
   }
   const esc_ = (ev) => { if (ev.key === "Escape") schliessen(); };
   document.addEventListener("keydown", esc_);
+  window.addEventListener("hashchange", schliessen);
 
   huelle.addEventListener("click", async (ev) => {
     if (ev.target === huelle) return schliessen();
@@ -176,6 +185,14 @@ export async function oeffneEinkauf(r, beiAenderung) {
           beiAenderung?.(portionen());
           return schliessen();
         } catch (err) { hinweis(err.message); b.disabled = false; return; }
+      }
+      case "drucken": {
+        api(`rezepte/${r.id}/portionen-merken?portionen=${portionen()}`, { method: "POST" }).catch(() => {});
+        beiAenderung?.(portionen());
+        const p = portionen();
+        druckeEinkaufsliste({ titel: r.titel, unterzeile: `${zahlDe(Math.round(p * 2) / 2)} ${r.portionen_einheit}`,
+          zeilen: ausgewaehlt() });
+        return;
       }
       case "teilen": {
         const text = `Einkauf für ${r.titel} (${zahlDe(Math.round(portionen() * 2) / 2)} ${r.portionen_einheit}):\n` + eintraege().map((x) => `- ${x.text}`).join("\n");
