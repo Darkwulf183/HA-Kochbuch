@@ -1,0 +1,171 @@
+// Einstellungen: Home Assistant, Timer, Ansage, Push, Licht, Einkauf, Anzeige, KI.
+import { api, hinweis, esc, einstellungen } from "./hilfen.js";
+
+const app = document.getElementById("app");
+const GEHEIM = "••••••••";
+
+export async function zeigeEinstellungen() {
+  app.onclick = null;
+  app.innerHTML = '<p class="laedt">Lade Einstellungen …</p>';
+  const [e, status, anbieter] = await Promise.all([api("einstellungen"), api("ha/status"), api("ki/anbieter")]);
+  const ha = { tts: [], media: [], licht: [], todo: [], notify: [] };
+  if (status.verbunden) {
+    const holen = (p) => api(`ha/entitaeten?praefix=${p}`).catch(() => []);
+    [ha.tts, ha.media, ha.licht, ha.todo, ha.notify] = await Promise.all([
+      holen("tts."), holen("media_player."), holen("light."), holen("todo."), api("ha/notify-dienste").catch(() => [])]);
+  }
+
+  const auswahl = (name, liste, wert, leer = "– keine –") => `
+    <select name="${name}"><option value="">${leer}</option>
+      ${liste.map((x) => `<option value="${esc(x.entity_id)}" ${x.entity_id === wert ? "selected" : ""}>${esc(x.name)} (${esc(x.entity_id)})</option>`).join("")}
+      ${wert && !liste.some((x) => x.entity_id === wert) ? `<option value="${esc(wert)}" selected>${esc(wert)}</option>` : ""}
+    </select>`;
+  const schalter = (name, an, text) => `<label class="check"><input type="checkbox" name="${name}" ${an ? "checked" : ""}> ${text}</label>`;
+  const kiBlock = (praefix, titel) => {
+    const a = e[`${praefix}anbieter`];
+    return `
+      <div class="block">
+        <h2>${titel}</h2>
+        <label>Dienst <select name="${praefix}anbieter" data-a="ki-wechsel"><option value="">– keiner –</option>
+          ${Object.entries(anbieter).map(([k, v]) => `<option value="${k}" ${k === a ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
+        <label>Modell <input name="${praefix}modell" value="${esc(e[`${praefix}modell`])}" placeholder="${esc(anbieter[a]?.modell || "")}"></label>
+        <label>API-Key <input name="${praefix}api_key" type="password" autocomplete="off" value="${esc(e[`${praefix}api_key`])}" placeholder="${anbieter[a]?.key === false ? "bei lokalen Modellen meist leer" : ""}"></label>
+        <label>Server-Adresse (nur Ollama/eigener Server) <input name="${praefix}basis_url" value="${esc(e[`${praefix}basis_url`])}" placeholder="${esc(anbieter[a]?.url || "Standard des Dienstes")}"></label>
+      </div>`;
+  };
+
+  app.innerHTML = `
+    <a class="zurueck" href="#/">‹ Alle Rezepte</a>
+    <div class="kopf"><h1>Einstellungen</h1></div>
+    <form id="f" class="einstellungen">
+      <div class="block">
+        <h2>Home Assistant</h2>
+        <p class="${status.verbunden ? "ok" : "fehler"}">${status.verbunden
+          ? `Verbunden mit ${esc(status.ort || "Home Assistant")} (Version ${esc(status.version)})${status.addon ? " – als Add-on, keine Einrichtung nötig" : ""}.`
+          : esc(status.fehler || "Nicht verbunden.")}</p>
+        ${status.addon ? "" : `
+          <label>Adresse <input name="ha_url" value="${esc(e.ha_url)}" placeholder="http://homeassistant.local:8123"></label>
+          <label>Langlebiger Zugriffstoken <input name="ha_token" type="password" autocomplete="off" value="${esc(e.ha_token)}"></label>
+          <p class="feldhinweis">Token erstellen: in Home Assistant unten links auf dein Profil → Sicherheit → Langlebige Zugriffstoken.</p>`}
+        ${(status.meldungen || []).length ? `<p class="warnungen">Letzte Probleme: ${status.meldungen.map(esc).join("<br>")}</p>` : ""}
+      </div>
+
+      <div class="block">
+        <h2>Timer</h2>
+        <p class="feldhinweis">Laufende Timer werden zusätzlich auf diese Timer-Helfer gespiegelt, damit sie auf Dashboards sichtbar sind. Die App zählt selbst weiter, auch ohne Helfer.</p>
+        <label>Timer-Helfer (durch Komma getrennt) <input name="timer_entitaeten" value="${esc(e.timer_entitaeten.join(", "))}" placeholder="timer.kochbuch_timer_1, timer.kochbuch_timer_2"></label>
+        <div><button type="button" data-a="helfer" ${status.verbunden ? "" : "disabled"}>4 Timer-Helfer automatisch anlegen</button></div>
+      </div>
+
+      <div class="block">
+        <h2>Bei Ablauf eines Timers</h2>
+        ${schalter("tts_aktiv", e.tts_aktiv, "Sprachansage")}
+        <label>Sprachdienst ${auswahl("tts_entitaet", ha.tts, e.tts_entitaet)}</label>
+        <label>Lautsprecher ${auswahl("tts_media_player", ha.media, e.tts_media_player)}</label>
+        <label>Ansagetext <input name="ansage_text" value="${esc(e.ansage_text)}"></label>
+        <p class="feldhinweis">{name} wird durch den Schritttitel ersetzt, z. B. „Timer Backen ist abgelaufen.“</p>
+        ${schalter("push_aktiv", e.push_aktiv, "Push-Benachrichtigung aufs Handy")}
+        <div class="checkliste">${ha.notify.length ? ha.notify.map((d) => `<label class="check"><input type="checkbox" name="push_dienste" value="${esc(d)}" ${e.push_dienste.includes(d) ? "checked" : ""}> ${esc(d)}</label>`).join("")
+          : `<label>Benachrichtigungsdienste (durch Komma getrennt) <input name="push_dienste_text" value="${esc(e.push_dienste.join(", "))}" placeholder="mobile_app_mein_iphone"></label>`}</div>
+        ${schalter("licht_aktiv", e.licht_aktiv, "Licht blinken lassen")}
+        <label>Licht ${auswahl("licht_entitaet", ha.licht, e.licht_entitaet)}</label>
+        ${schalter("status_sensor", e.status_sensor, "Sensor „Kochen aktiv“ in Home Assistant (sensor.kochbuch_status)")}
+        <div><button type="button" data-a="test" ${status.verbunden ? "" : "disabled"}>Test-Meldung senden</button></div>
+      </div>
+
+      <div class="block">
+        <h2>Einkaufen</h2>
+        <label>Standard-Einkaufsliste ${auswahl("einkauf_zielliste", ha.todo, e.einkauf_zielliste, "– zuletzt gewählte –")}</label>
+        ${schalter("einkauf_aufrunden", e.einkauf_aufrunden, "Einkaufsgerecht aufrunden (2,5 Zwiebeln → 3, 375 g → 400 g)")}
+        <label>Grundvorrat – startet im Einkaufsfenster abgewählt (eine Zutat pro Zeile)
+          <textarea name="grundvorrat" rows="6">${esc(e.grundvorrat.join("\n"))}</textarea></label>
+        <h3>Faktoren Erwachsene + Kinder</h3>
+        <div class="faktoren">${[["erwachsen", "Erwachsene"], ["1-3", "1–3 Jahre"], ["4-6", "4–6 Jahre"], ["7-9", "7–9 Jahre"], ["10-12", "10–12 Jahre"], ["13+", "13+ Jahre"]]
+          .map(([k, n]) => `<label>${n}<input type="number" step="0.05" min="0" max="3" name="faktor_${k}" value="${e.altersfaktoren[k] ?? 1}"></label>`).join("")}</div>
+        ${e.haushalt_profile.length ? `<p class="feldhinweis">Gespeicherte Haushalte: ${e.haushalt_profile.map((p) => `${esc(p.name)} <button type="button" class="klein" data-a="profil-weg" data-name="${esc(p.name)}">entfernen</button>`).join(" · ")}</p>` : ""}
+      </div>
+
+      <div class="block">
+        <h2>Anzeige</h2>
+        ${schalter("brueche", e.brueche, "Brüche statt Dezimalzahlen (½ TL statt 0,5 TL)")}
+      </div>
+
+      ${kiBlock("ki_", "KI-Import (Fotos, Handschrift, PDF)")}
+      ${kiBlock("ki_ersatz_", "Ersatz-Dienst, falls der erste scheitert (optional)")}
+      <div><button type="button" data-a="ki-test">KI-Verbindung testen</button> <span id="ki-status" class="feldhinweis"></span></div>
+      <p class="feldhinweis">Der API-Key wird nur auf deinem Server gespeichert. Fotos werden zum Auslesen an den gewählten Dienst geschickt – bei Ollama bleibt alles im Heimnetz.</p>
+
+      <div class="leiste"><button class="haupt">Speichern</button></div>
+    </form>`;
+
+  const f = document.getElementById("f");
+
+  function sammeln() {
+    const d = {};
+    const text = (n) => (f[n] ? f[n].value.trim() : undefined);
+    for (const n of ["ha_url", "ha_token", "tts_entitaet", "tts_media_player", "ansage_text", "licht_entitaet", "einkauf_zielliste",
+      "ki_anbieter", "ki_modell", "ki_api_key", "ki_basis_url", "ki_ersatz_anbieter", "ki_ersatz_modell", "ki_ersatz_api_key", "ki_ersatz_basis_url"]) {
+      if (f[n]) d[n] = text(n);
+    }
+    for (const n of ["tts_aktiv", "push_aktiv", "licht_aktiv", "status_sensor", "einkauf_aufrunden", "brueche"]) d[n] = f[n].checked;
+    d.timer_entitaeten = text("timer_entitaeten").split(/[,\s]+/).filter(Boolean);
+    d.push_dienste = f.push_dienste_text ? text("push_dienste_text").split(/[,\s]+/).filter(Boolean)
+      : [...f.querySelectorAll("input[name=push_dienste]:checked")].map((x) => x.value);
+    d.grundvorrat = f.grundvorrat.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    d.altersfaktoren = {};
+    for (const k of ["erwachsen", "1-3", "4-6", "7-9", "10-12", "13+"]) d.altersfaktoren[k] = parseFloat(f[`faktor_${k}`].value.replace(",", ".")) || 0;
+    return d;
+  }
+
+  async function speichern(still = false) {
+    const neu = await api("einstellungen", { method: "PUT", body: sammeln() });
+    await einstellungen(true);
+    if (!still) hinweis("Einstellungen gespeichert");
+    return neu;
+  }
+
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      const d = sammeln();
+      await speichern();
+      // neue Verbindungsdaten → Seite neu laden, damit Listen aus HA erscheinen
+      if (!status.addon && (d.ha_url !== e.ha_url || d.ha_token !== GEHEIM)) zeigeEinstellungen();
+    } catch (err) { hinweis(err.message); }
+  };
+
+  f.onclick = async (ev) => {
+    const b = ev.target.closest("button[data-a]");
+    if (!b) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.a === "helfer") {
+        await speichern(true);
+        const neu = await api("ha/timer-helfer", { method: "POST" });
+        f.timer_entitaeten.value = neu.timer_entitaeten.join(", ");
+        hinweis("Timer-Helfer angelegt");
+      } else if (b.dataset.a === "test") {
+        await speichern(true);
+        const r = await api("ha/test-meldung", { method: "POST" });
+        hinweis(r.meldungen.length ? `Problem: ${r.meldungen.join(" ")}` : "Test-Meldung gesendet");
+      } else if (b.dataset.a === "ki-test") {
+        await speichern(true);
+        const s = document.getElementById("ki-status");
+        s.textContent = "Teste … (kann bis zu einer Minute dauern)";
+        try { s.textContent = (await api("ki/test", { method: "POST" })).meldung; s.className = "ok"; }
+        catch (err) { s.textContent = err.message; s.className = "fehler"; }
+      } else if (b.dataset.a === "profil-weg") {
+        await api("einstellungen", { method: "PUT", body: { haushalt_profile: e.haushalt_profile.filter((p) => p.name !== b.dataset.name) } });
+        return zeigeEinstellungen();
+      }
+    } catch (err) { hinweis(err.message); }
+    b.disabled = false;
+  };
+  f.onchange = (ev) => {
+    if (ev.target.dataset.a === "ki-wechsel") {
+      const p = ev.target.name.replace("anbieter", "");
+      f[`${p}modell`].placeholder = anbieter[ev.target.value]?.modell || "";
+      f[`${p}basis_url`].placeholder = anbieter[ev.target.value]?.url || "Standard des Dienstes";
+    }
+  };
+}

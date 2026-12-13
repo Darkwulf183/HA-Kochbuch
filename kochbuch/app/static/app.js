@@ -1,0 +1,629 @@
+// HA-Kochbuch – Frontend. Einfacher Hash-Router, kein Build-Schritt.
+import { esc, zutatText, textAufloesen, dauerText, dauerWort, zahlDe } from "./mengen.js";
+import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten } from "./hilfen.js";
+import { zeigeKochmodus } from "./kochmodus.js";
+import { oeffneEinkauf } from "./einkauf.js";
+import { zeigeEinstellungen } from "./einstellungen.js";
+
+const app = document.getElementById("app");
+const EINHEITEN = ["", "g", "kg", "ml", "l", "TL", "EL", "Tasse", "fl oz", "oz", "lb", "Prise"];
+const PORTIONS_EINHEITEN = ["Personen", "Portionen", "Stück", "Blech", "Glas", "Laib"];
+
+const wartezeit = (r) => r.schritte.reduce((s, x) => s + (x.timer_sekunden || 0), 0);
+// Eigenes Foto = lokal gespeichert und ohne Web-Herkunft (bild_quelle).
+const istEigenesBild = (r) => !!r.bild && r.bild.startsWith("api/dateien/") && !r.bild_quelle;
+const bildDomain = (r) => domainVon(r.bild_quelle || r.quelle_url || "");
+const domainVon = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+// ---------- Router ----------
+async function route() {
+  const teile = location.hash.replace(/^#\/?/, "").split("/");
+  document.body.classList.toggle("im-kochmodus", teile[0] === "kochen");
+  window.scrollTo(0, 0);
+  app.onclick = null;
+  try {
+    await einstellungen();
+    if (teile[0] === "rezept" && teile[1]) return await zeigeRezept(+teile[1]);
+    if (teile[0] === "kochen" && teile[1]) return await zeigeKochmodus(+teile[1], teile[2] !== undefined ? +teile[2] : undefined);
+    if (teile[0] === "bearbeiten" && teile[1]) return zeigeEditor(await api(`rezepte/${teile[1]}`));
+    if (teile[0] === "neu") return zeigeEditor(null);
+    if (teile[0] === "import") return zeigeImport();
+    if (teile[0] === "einstellungen") return await zeigeEinstellungen();
+    if (teile[0] === "entwurf") return zeigeEditor(JSON.parse(sessionStorage.getItem("entwurf") || "null"), true);
+    return await zeigeListe();
+  } catch (e) {
+    app.innerHTML = `<a class="zurueck" href="#/">‹ Alle Rezepte</a><p class="fehler">${esc(e.message)}</p>`;
+  }
+}
+window.addEventListener("hashchange", route);
+
+// ---------- Leiste laufender Timer (außerhalb des Kochmodus) ----------
+const leiste = document.getElementById("timerleiste");
+timerAbonnieren((liste) => {
+  const sichtbar = liste.filter((t) => t.status !== "abgelaufen" || !t.quittiert);
+  if (location.hash.startsWith("#/kochen") || !sichtbar.length) { leiste.innerHTML = ""; leiste.hidden = true; return; }
+  leiste.hidden = false;
+  leiste.innerHTML = sichtbar.map((t) => `
+    <span class="k-chip ${t.status}">
+      ${t.status === "abgelaufen" ? "⏰" : t.status === "pausiert" ? "⏸" : "⏱"} ${esc(t.name)}
+      <b>${t.status === "abgelaufen" ? "fertig" : dauerText(t.rest)}</b>
+      <button class="mini" data-tid="${t.id}" data-ta="${t.status === "abgelaufen" ? "quittieren" : "stopp"}" aria-label="${t.status === "abgelaufen" ? "OK" : "Timer stoppen"}">✕</button>
+    </span>`).join("");
+});
+leiste.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-tid]");
+  if (b) timerAktion(+b.dataset.tid, b.dataset.ta).catch((e) => hinweis(e.message));
+});
+
+// ---------- Liste ----------
+async function zeigeListe() {
+  app.innerHTML = '<p class="laedt">Lade Rezepte …</p>';
+  const rezepte = await api("rezepte");
+  app.innerHTML = `
+    <div class="kopf">
+      <h1>Kochbuch</h1>
+      <div class="aktionen">
+        <a class="knopf symbol" href="#/einstellungen" title="Einstellungen" aria-label="Einstellungen">${ICON.zahnrad}</a>
+        <a class="knopf" href="#/import">Importieren</a>
+        <a class="knopf haupt" href="#/neu">+ Neues Rezept</a>
+      </div>
+    </div>
+    ${rezepte.length ? '<input class="suche" id="suche" type="search" placeholder="Rezept suchen …" aria-label="Rezept suchen">' : '<p class="leer">Noch keine Rezepte. Leg eins an oder importiere es aus einem Link oder Foto.</p>'}
+    <div class="liste" id="liste">
+      ${rezepte.map((r) => `
+        <a class="kachel" href="#/rezept/${r.id}" data-titel="${esc(r.titel.toLowerCase())}">
+          ${r.bild ? `<img src="${esc(r.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
+          <div class="inhalt">
+            <h2>${esc(r.titel)}</h2>
+            <p>Für ${esc(einheitText(r.grund_portionen, r.portionen_einheit))} · ${r.schritte.length} Schritte</p>
+          </div>
+        </a>`).join("")}
+    </div>`;
+  document.getElementById("suche")?.addEventListener("input", (ev) => {
+    const q = ev.target.value.trim().toLowerCase();
+    document.querySelectorAll("#liste .kachel").forEach((k) => { k.hidden = q && !k.dataset.titel.includes(q); });
+  });
+}
+
+// ---------- Rezept-Übersicht (Abschnitt 4.1, Vorbild Bild 4) ----------
+async function zeigeRezept(id) {
+  const [r, statistik, sitzungen] = await Promise.all([api(`rezepte/${id}`), api(`rezepte/${id}/statistik`), api(`rezepte/${id}/sitzungen`)]);
+  const zustand = {
+    portionen: r.zuletzt_gewaehlte_portionen || r.grund_portionen,
+    system: localStorage.getItem("einheiten") || "metrisch",
+    abgehakt: new Set(),
+  };
+  const laufend = localStorage.getItem(`kochsitzung:${r.id}`);
+
+  function statistikZeile() {
+    if (!statistik.anzahl) return "";
+    const anders = statistik.portionen.length === 1 && statistik.portionen[0] !== zustand.portionen
+      ? ` · gemessen bei ${zahlDe(statistik.portionen[0])} ${esc(r.portionen_einheit)}` : "";
+    return `<div class="statistik">
+        <span>Bei dir: <b>ø ${dauerKurz(statistik.durchschnitt)}</b> (${statistik.anzahl}× gekocht)${anders}</span>
+        <span class="feldhinweis">aktiv ${dauerKurz(statistik.aktiv_durchschnitt)} · Warten ${dauerKurz(statistik.warte_durchschnitt)} · zuletzt ${dauerKurz(statistik.zuletzt)} · schnellste ${dauerKurz(statistik.schnellste)} · langsamste ${dauerKurz(statistik.langsamste)}</span>
+      </div>`;
+  }
+
+  function zeichnen() {
+    const faktor = zustand.portionen / r.grund_portionen;
+    const anders = zustand.portionen !== r.grund_portionen;
+    const domain = r.quelle_url ? domainVon(r.quelle_url) : "";
+    const warten = wartezeit(r);
+    const bildNachweis = r.bild ? (istEigenesBild(r) ? "Foto: eigenes Bild" : bildDomain(r) ? `Bild: ${bildDomain(r)}` : "") : "";
+    app.innerHTML = `
+      <a class="zurueck" href="#/">‹ Alle Rezepte</a>
+      ${laufend ? `<a class="weiterkochen" href="#/kochen/${r.id}">Du kochst das gerade – zurück zum Kochmodus ›</a>` : ""}
+      <article class="karte druck-rezept">
+        ${r.bild ? `<div class="titelbild"><img src="${esc(r.bild)}" alt="${esc(r.titel)}" referrerpolicy="no-referrer">${bildNachweis && !istEigenesBild(r) ? `<div class="domain">${esc(bildNachweis.replace(/^Bild: |^Foto: /, ""))}</div>` : ""}</div>` : ""}
+        <div class="koerper">
+          <h1>${esc(r.titel)}</h1>
+          ${r.beschreibung ? `<p class="beschreibung">${esc(r.beschreibung)}</p>` : ""}
+          <div class="infozeile">Für ${esc(einheitText(zustand.portionen, r.portionen_einheit))} · ${r.schritte.length} Schritte${warten ? ` · Rezept: ca. ${dauerKurz(warten)} Wartezeit` : ""}${anders ? ` <span class="nur-druck">(Grundrezept: ${esc(einheitText(r.grund_portionen, r.portionen_einheit))})</span>` : ""}</div>
+          ${statistikZeile()}
+
+          <div class="aktionszeile">
+            <div>
+              <div class="regler">
+                <button data-a="minus" aria-label="Weniger" ${zustand.portionen <= 1 ? "disabled" : ""}>−</button>
+                <span class="zahl">${zahlDe(zustand.portionen)}</span>
+                <button data-a="plus" aria-label="Mehr">+</button>
+                <span>${esc(r.portionen_einheit)}</span>
+              </div>
+              ${anders ? `<div class="regler-info">Grundrezept: ${esc(einheitText(r.grund_portionen, r.portionen_einheit))}<button data-a="reset">zurücksetzen</button></div>` : ""}
+            </div>
+            <div class="rechts">
+              <div class="umschalter" role="group" aria-label="Einheiten">
+                <button data-sys="metrisch" class="${zustand.system === "metrisch" ? "aktiv" : ""}">metrisch</button>
+                <button data-sys="us" class="${zustand.system === "us" ? "aktiv" : ""}">US</button>
+              </div>
+              <a class="knopf symbol" href="#/bearbeiten/${r.id}" title="Bearbeiten" aria-label="Bearbeiten">${ICON.stift}</a>
+              <button class="symbol" data-a="teilen" title="Teilen" aria-label="Teilen">${ICON.teilen}</button>
+              <button class="symbol" data-a="drucken" title="Drucken" aria-label="Drucken">${ICON.drucken}</button>
+              <button class="symbol" data-a="kopieren" title="Als Text kopieren" aria-label="Als Text kopieren">${ICON.kopieren}</button>
+              <button class="klein" data-a="einkaufen">${ICON.korb} Einkaufen</button>
+              <a class="knopf haupt klein" href="#/kochen/${r.id}">Mit dem Kochen beginnen</a>
+            </div>
+          </div>
+
+          <div class="druck-spalten">
+            <section>
+              <h2 class="abschnitt">Zutaten</h2>
+              <ul class="zutaten">
+                ${r.zutaten.map((z) => {
+                  const t = zutatText(z, faktor, zustand.system);
+                  const klassen = [/optional/i.test(z.name) ? "optional" : "", zustand.abgehakt.has(z.id) ? "abgehakt" : ""].join(" ");
+                  return `<li class="${klassen}"><label><input type="checkbox" data-z="${esc(z.id)}" ${zustand.abgehakt.has(z.id) ? "checked" : ""}><span>${t.menge ? `<b>${esc(t.menge)}</b> ` : ""}${esc(t.name)}</span></label></li>`;
+                }).join("")}
+              </ul>
+            </section>
+            <section>
+              <h2 class="abschnitt">Schritte</h2>
+              <ol class="schritte">
+                ${r.schritte.map((s, i) => `
+                  <li>
+                    <span class="nr">${i + 1}</span>
+                    <div><span class="titel">${esc(s.titel)}:</span> ${textAufloesen(s.text, r.zutaten, faktor, zustand.system)}${
+                      s.timer_sekunden ? ` <button class="chip" data-a="timer" data-i="${i}" title="Timer ${esc(dauerWort(s.timer_sekunden))} starten">▶ ${dauerText(s.timer_sekunden)}</button>` : ""}</div>
+                  </li>`).join("")}
+              </ol>
+            </section>
+          </div>
+
+          ${r.notizen ? `<section class="notizen"><h3>Notizen</h3><p>${esc(r.notizen)}</p></section>` : ""}
+          ${r.originale?.length ? `<section class="originale nicht-drucken"><h3>Original</h3><div>${r.originale.map((n) => n.endsWith(".pdf")
+            ? `<a class="knopf klein" href="api/dateien/${esc(n)}" target="_blank" rel="noopener">PDF öffnen</a>`
+            : `<a href="api/dateien/${esc(n)}" target="_blank" rel="noopener"><img src="api/dateien/${esc(n)}" alt="Originalfoto"></a>`).join("")}</div></section>` : ""}
+          <div class="quelle">${r.quelle_url ? `Quelle: <a href="${esc(r.quelle_url)}" target="_blank" rel="noopener">${esc(domain)}</a>` : ""}${bildNachweis && r.quelle_url && !istEigenesBild(r) && bildDomain(r) === domain ? "" : bildNachweis ? `<span class="nur-druck">${esc(bildNachweis)}</span>` : ""}</div>
+        </div>
+      </article>
+      ${sitzungen.length ? `
+        <details class="verlauf nicht-drucken"><summary>Gekocht: ${sitzungen.length}×</summary>
+          <ul>${sitzungen.map((s) => `<li>
+            <span>${new Date(s.start * 1000).toLocaleDateString("de-DE")} · ${zahlDe(s.portionen)} ${esc(r.portionen_einheit)} · <b>${dauerKurz(s.auswertung?.gesamt_sekunden)}</b>
+            ${s.bewertung ? ` · ${"★".repeat(s.bewertung)}` : ""}${s.notiz ? ` · „${esc(s.notiz)}“` : ""}</span>
+            <button class="klein" data-a="sitzung-weg" data-sid="${s.id}">löschen</button></li>`).join("")}</ul>
+        </details>` : ""}`;
+  }
+
+  function alsText() {
+    const faktor = zustand.portionen / r.grund_portionen;
+    const div = document.createElement("div");
+    const zeilen = [r.titel, `Für ${einheitText(zustand.portionen, r.portionen_einheit)}`, "", "Zutaten:"];
+    r.zutaten.forEach((z) => { const t = zutatText(z, faktor, zustand.system); zeilen.push(`- ${t.menge ? t.menge + " " : ""}${t.name}`); });
+    zeilen.push("", "Schritte:");
+    r.schritte.forEach((s, i) => { div.innerHTML = textAufloesen(s.text, r.zutaten, faktor, zustand.system); zeilen.push(`${i + 1}. ${s.titel}: ${div.textContent}`); });
+    if (r.notizen) zeilen.push("", r.notizen);
+    if (r.quelle_url) zeilen.push("", `Quelle: ${r.quelle_url}`);
+    return zeilen.join("\n");
+  }
+
+  const merken = () => api(`rezepte/${r.id}/portionen-merken?portionen=${zustand.portionen}`, { method: "POST" }).catch(() => {});
+
+  app.onclick = async (ev) => {
+    const cb = ev.target.closest("input[data-z]");
+    if (cb) { cb.checked ? zustand.abgehakt.add(cb.dataset.z) : zustand.abgehakt.delete(cb.dataset.z); cb.closest("li").classList.toggle("abgehakt", cb.checked); return; }
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.sys) { zustand.system = b.dataset.sys; localStorage.setItem("einheiten", zustand.system); return zeichnen(); }
+    switch (b.dataset.a) {
+      case "minus": zustand.portionen = Math.max(1, Math.ceil(zustand.portionen) - 1); break;
+      case "plus": zustand.portionen = Math.floor(zustand.portionen) + 1; break;
+      case "reset": zustand.portionen = r.grund_portionen; break;
+      case "drucken": return window.print();
+      case "kopieren":
+        await navigator.clipboard.writeText(alsText()).then(() => hinweis("Rezept kopiert"), () => hinweis("Kopieren nicht möglich"));
+        return;
+      case "teilen":
+        if (navigator.share) return navigator.share({ title: r.titel, text: alsText() }).catch(() => {});
+        await navigator.clipboard.writeText(alsText()).then(() => hinweis("Teilen nicht verfügbar – Text kopiert"));
+        return;
+      case "einkaufen":
+        return oeffneEinkauf(r, (p) => { zustand.portionen = p; r.zuletzt_gewaehlte_portionen = p; zeichnen(); });
+      case "timer": {
+        const s = r.schritte[+b.dataset.i];
+        try { await timerStarten({ name: s.titel, sekunden: s.timer_sekunden, rezept_id: r.id, schritt_id: s.id }); hinweis(`Timer „${s.titel}“ läuft`); }
+        catch (e) { hinweis(e.message); }
+        return;
+      }
+      case "sitzung-weg":
+        await api(`sitzungen/${b.dataset.sid}`, { method: "DELETE" });
+        return zeigeRezept(r.id);
+      default: return;
+    }
+    zeichnen();
+    merken();
+  };
+  zeichnen();
+}
+
+// ---------- Import (Link und KI, Abschnitt 4.0 „Beim Import“) ----------
+function zeigeImport() {
+  const dateien = [];
+  app.innerHTML = `
+    <a class="zurueck" href="#/">‹ Alle Rezepte</a>
+    <div class="kopf"><h1>Importieren</h1></div>
+    <div class="import-raster">
+      <form id="ki" class="block">
+        <h2>Foto, Handschrift oder PDF</h2>
+        <p class="feldhinweis">Omas Rezeptkarte, eine Kochbuchseite, eine HelloFresh-Karte oder ein Screenshot. Mehrere Bilder gehören zu einem Rezept (z. B. Vorder- und Rückseite).</p>
+        <label class="datei-wahl knopf">Fotos oder PDF wählen
+          <input id="dateien" type="file" accept="image/*,application/pdf" multiple hidden>
+        </label>
+        <div id="vorschau" class="vorschau-bilder"></div>
+        <label>Hinweis an die KI (optional) <input name="wunsch" placeholder="z. B. nimm die Spalte für 2 Personen"></label>
+        <div><button class="haupt" id="ki-los" disabled>Mit KI auslesen</button></div>
+        <p id="ki-status"></p>
+      </form>
+      <form id="link" class="block">
+        <h2>Aus einem Link</h2>
+        <label>Link zum Rezept <input name="url" type="url" required placeholder="https://…"></label>
+        <p class="feldhinweis">Funktioniert mit den meisten Rezeptseiten (schema.org/Recipe).</p>
+        <div><button class="haupt">Rezept laden</button></div>
+        <p id="link-status"></p>
+      </form>
+    </div>`;
+
+  const vorschau = () => {
+    document.getElementById("vorschau").innerHTML = dateien.map((d, i) => `
+      <figure>${d.type === "application/pdf" ? '<div class="pdf">PDF</div>' : `<img src="${URL.createObjectURL(d)}" alt="">`}
+        <figcaption>${esc(d.name)}</figcaption><button type="button" class="mini" data-weg="${i}" aria-label="Entfernen">✕</button></figure>`).join("");
+    document.getElementById("ki-los").disabled = !dateien.length;
+  };
+  document.getElementById("dateien").onchange = (ev) => { dateien.push(...ev.target.files); ev.target.value = ""; vorschau(); };
+  document.getElementById("vorschau").onclick = (ev) => { const b = ev.target.closest("[data-weg]"); if (b) { dateien.splice(+b.dataset.weg, 1); vorschau(); } };
+
+  document.getElementById("ki").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const status = document.getElementById("ki-status");
+    const knopf = document.getElementById("ki-los");
+    knopf.disabled = true;
+    status.className = "laedt";
+    status.textContent = "Die KI liest das Rezept … das kann bis zu einer Minute dauern.";
+    const form = new FormData();
+    dateien.forEach((d) => form.append("dateien", d, d.name));
+    form.append("wunsch", ev.target.wunsch.value);
+    try {
+      const entwurf = await api("import/ki", { method: "POST", body: form });
+      sessionStorage.setItem("entwurf", JSON.stringify(entwurf));
+      location.hash = "#/entwurf";
+    } catch (e) {
+      status.className = "fehler";
+      status.innerHTML = `${esc(e.message)}${/Einstellungen|API-Key|KI-Dienst/.test(e.message) ? ' <a href="#/einstellungen">Zu den Einstellungen</a>' : ""}`;
+      knopf.disabled = false;
+    }
+  };
+
+  document.getElementById("link").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const status = document.getElementById("link-status");
+    const knopf = ev.target.querySelector("button");
+    knopf.disabled = true;
+    status.className = "laedt";
+    status.textContent = "Lade und lese das Rezept aus …";
+    try {
+      const entwurf = await api("import/link", { method: "POST", body: { url: ev.target.url.value } });
+      sessionStorage.setItem("entwurf", JSON.stringify(entwurf));
+      location.hash = "#/entwurf";
+    } catch (e) {
+      status.className = "fehler";
+      status.textContent = e.message;
+      knopf.disabled = false;
+    }
+  };
+}
+
+// ---------- Editor ----------
+function zeigeEditor(vorlage, ausImport = false) {
+  if (ausImport && !vorlage) { location.hash = "#/import"; return; }
+  const neu = !vorlage || !vorlage.id;
+  const r = structuredClone(vorlage || {
+    titel: "", beschreibung: "", notizen: "", grund_portionen: null, portionen_einheit: "Personen",
+    bild: null, quelle_url: null, tags: [], zutaten: [], schritte: [], originale: [],
+  });
+  r.originale = r.originale || [];
+  if (!r.zutaten.length && !ausImport) r.zutaten.push({ id: "0001", menge: null, einheit: null, name: "" });
+  if (!r.schritte.length && !ausImport) r.schritte.push({ id: "s1", titel: "", text: "" });
+  const erkannt = ausImport ? r.grund_portionen : null;
+  let bestaetigt = !ausImport;
+
+  const naechsteZutatId = () => String(Math.max(0, ...r.zutaten.map((z) => +z.id || 0)) + 1).padStart(4, "0");
+  const naechsteSchrittId = () => `s${Math.max(0, ...r.schritte.map((s) => +String(s.id).replace(/\D/g, "") || 0)) + 1}`;
+  const einheitenAuswahl = (aktuell) => PORTIONS_EINHEITEN.map((e) => `<option ${e === aktuell ? "selected" : ""}>${e}</option>`).join("");
+
+  function portionenBlock() {
+    if (!neu) {
+      return `
+        <div class="block portionen-block">
+          <div class="frage">Grundrezept: für ${esc(einheitText(r.grund_portionen, r.portionen_einheit))}</div>
+          <div class="grund-aktionen">
+            <button type="button" data-a="korrigieren">Grundportionen korrigieren</button>
+            <button type="button" data-a="umrechnen">Rezept auf neue Grundmenge umrechnen</button>
+          </div>
+          <label>Bezeichnung <select name="portionen_einheit">${einheitenAuswahl(r.portionen_einheit)}</select></label>
+        </div>`;
+    }
+    let banner = "";
+    if (ausImport) {
+      banner = erkannt
+        ? `<div class="erkannt">Erkannt: <b>für ${esc(einheitText(erkannt, r.portionen_einheit))}</b>${r.portionen_quelle ? ` (${esc(r.portionen_quelle)})` : ""} – stimmt das?</div>`
+        : `<div class="erkannt fehlt">Keine Portionsangabe gefunden${r.portionen_quelle ? ` (${esc(r.portionen_quelle)})` : ""}. Bitte eintragen, für wie viele Personen die Mengen gedacht sind.</div>`;
+    }
+    return `
+      <div class="block portionen-block">
+        <div class="frage">Für wie viele ${esc(r.portionen_einheit)} ist dieses Rezept?</div>
+        ${banner}
+        <div class="portionen-zeile">
+          <button type="button" data-a="p-minus" aria-label="Weniger">−</button>
+          <input name="grund_portionen" type="number" min="1" step="1" inputmode="numeric" required aria-label="Grundportionen"
+                 value="${r.grund_portionen ?? ""}" class="${r.grund_portionen ? "" : "pflicht-fehlt"}">
+          <button type="button" data-a="p-plus" aria-label="Mehr">+</button>
+          <select name="portionen_einheit" aria-label="Bezeichnung">${einheitenAuswahl(r.portionen_einheit)}</select>
+        </div>
+        <p class="feldhinweis">Gib die Mengen der Zutaten genau für diese Anzahl ein.</p>
+        ${ausImport ? `<label class="check"><input type="checkbox" name="bestaetigt" ${bestaetigt ? "checked" : ""}> Ja, die Mengen sind für diese Anzahl.</label>` : ""}
+      </div>`;
+  }
+
+  function zutatZeile(z) {
+    return `
+      <div class="zeile-zutat" data-zid="${esc(z.id)}">
+        <span class="id">{${esc(z.id)}}</span>
+        <input data-f="menge" type="text" inputmode="decimal" placeholder="Menge" aria-label="Menge" value="${z.menge ?? ""}">
+        <select data-f="einheit" aria-label="Einheit">${EINHEITEN.map((e) => `<option value="${e}" ${e === (z.einheit || "") ? "selected" : ""}>${e || "Stück"}</option>`).join("")}</select>
+        <input class="name" data-f="name" placeholder="Name, z. B. Zwiebel, fein gerieben" aria-label="Name" value="${esc(z.name)}">
+        <button type="button" class="symbol" data-a="z-weg" title="Zutat entfernen" aria-label="Zutat entfernen">✕</button>
+      </div>`;
+  }
+
+  function schrittBlock(s, i) {
+    return `
+      <div class="schritt-edit" data-sid="${esc(s.id)}">
+        <div class="oben">
+          <input data-f="titel" placeholder="Kurzer Titel, z. B. Köfte-Masse" aria-label="Schritttitel" value="${esc(s.titel)}">
+          <input data-f="timer" type="number" min="0" step="1" placeholder="Timer (Min.)" aria-label="Timer in Minuten" value="${s.timer_sekunden ? Math.round(s.timer_sekunden / 60) : ""}" title="Timer in Minuten (leer = kein Timer)">
+          <div>
+            <button type="button" class="symbol" data-a="s-hoch" title="Nach oben" aria-label="Nach oben" ${i === 0 ? "disabled" : ""}>↑</button>
+            <button type="button" class="symbol" data-a="s-weg" title="Schritt entfernen" aria-label="Schritt entfernen">✕</button>
+          </div>
+        </div>
+        <textarea data-f="text" aria-label="Anleitung" placeholder="Anleitung. Mengen über „Menge einfügen“ einsetzen.">${esc(s.text)}</textarea>
+        <details class="einfuegen-box"><summary>Menge einer Zutat einfügen</summary><div class="einfuegen">${r.zutaten.filter((z) => z.name).map((z) => `<button type="button" data-a="einfuegen" data-zid="${esc(z.id)}">+ ${esc(z.name.split(",")[0])}</button>`).join("")}</div></details>
+        <div class="vorschau-text">${textAufloesen(s.text, r.zutaten, 1, "metrisch")}</div>
+      </div>`;
+  }
+
+  function bildBlock() {
+    const domain = r.quelle_url ? domainVon(r.quelle_url) : "";
+    return `
+      <div class="block">
+        <h2>Bild</h2>
+        ${r.bild ? `<img class="bild-vorschau" src="${esc(r.bild)}" alt="" referrerpolicy="no-referrer">
+          <p class="feldhinweis">${istEigenesBild(r) ? "Eigenes Foto" : `Bild aus dem Netz${bildDomain(r) ? ` (${esc(bildDomain(r))})` : ""} – wird mit Quellenangabe gezeigt und gedruckt.`}</p>` : '<p class="feldhinweis">Noch kein Bild. Ein Foto vom fertigen Gericht macht auch den Ausdruck schöner.</p>'}
+        <div class="grund-aktionen">
+          <label class="knopf datei-wahl">${r.bild ? "Anderes Foto wählen" : "Foto wählen"}<input type="file" accept="image/*" data-a="bild" hidden></label>
+          ${r.bild ? '<button type="button" data-a="bild-weg">Bild entfernen</button>' : ""}
+        </div>
+        <details><summary class="feldhinweis">Bild-Adresse aus dem Netz eintragen</summary>
+          <label>Adresse <input name="bild_url" value="${istEigenesBild(r) ? "" : esc(r.bild_quelle || r.bild || "")}" placeholder="https://… (nur Bilder, die du verwenden darfst)"></label></details>
+      </div>`;
+  }
+
+  function einlesen() {
+    const f = document.getElementById("f");
+    if (!f) return;
+    r.titel = f.titel.value.trim();
+    r.beschreibung = f.beschreibung.value.trim();
+    r.notizen = f.notizen.value.trim();
+    r.quelle_url = f.quelle_url.value.trim() || null;
+    const bildUrl = f.bild_url.value.trim();
+    if (bildUrl && bildUrl !== r.bild_quelle && bildUrl !== r.bild) { r.bild = bildUrl; r.bild_quelle = null; }
+    else if (!bildUrl && !istEigenesBild(r)) { r.bild = null; r.bild_quelle = null; }
+    r.portionen_einheit = f.portionen_einheit.value;
+    if (f.grund_portionen) r.grund_portionen = f.grund_portionen.value ? parseInt(f.grund_portionen.value, 10) : null;
+    if (f.bestaetigt) bestaetigt = f.bestaetigt.checked;
+    f.querySelectorAll(".zeile-zutat").forEach((row) => {
+      const z = r.zutaten.find((x) => x.id === row.dataset.zid);
+      const m = row.querySelector('[data-f="menge"]').value.trim().replace(",", ".");
+      z.menge = m === "" || isNaN(Number(m)) ? null : Number(m);
+      z.einheit = row.querySelector('[data-f="einheit"]').value || null;
+      z.name = row.querySelector('[data-f="name"]').value.trim();
+    });
+    f.querySelectorAll(".schritt-edit").forEach((row) => {
+      const s = r.schritte.find((x) => x.id === row.dataset.sid);
+      s.titel = row.querySelector('[data-f="titel"]').value.trim();
+      s.text = row.querySelector('[data-f="text"]').value;
+      const t = parseInt(row.querySelector('[data-f="timer"]').value, 10);
+      s.timer_sekunden = t > 0 ? t * 60 : null;
+    });
+  }
+
+  function zeichnen(fehler = "") {
+    const unbekannt = [];
+    const ids = new Set(r.zutaten.map((z) => z.id));
+    r.schritte.forEach((s) => (s.text.match(/\{(\d{4})\}/g) || []).forEach((p) => { if (!ids.has(p.slice(1, 5))) unbekannt.push(`„${s.titel || "ohne Titel"}“: ${p}`); }));
+    app.innerHTML = `
+      <a class="zurueck" href="${neu ? "#/" : `#/rezept/${r.id}`}">‹ ${neu ? "Abbrechen" : "Zurück zum Rezept"}</a>
+      <div class="kopf"><h1>${ausImport ? "Import prüfen" : neu ? "Neues Rezept" : "Rezept bearbeiten"}</h1></div>
+      ${r.ki_dienst ? `<p class="feldhinweis">Ausgelesen mit ${esc(r.ki_dienst)}. Bitte alles kurz prüfen.</p>` : ""}
+      ${r.unsicher?.length ? `<div class="unsicher"><b>Bitte prüfen – hier war sich die KI nicht sicher:</b><ul>${r.unsicher.map((u) => `<li><b>${esc(u.stelle)}:</b> ${esc(u.hinweis)}</li>`).join("")}</ul></div>` : ""}
+      ${r.originale.length ? `<div class="originale"><span class="feldhinweis">Original:</span> ${r.originale.map((n) => n.endsWith(".pdf")
+        ? `<a class="knopf klein" href="api/dateien/${esc(n)}" target="_blank" rel="noopener">PDF</a>`
+        : `<a href="api/dateien/${esc(n)}" target="_blank" rel="noopener"><img src="api/dateien/${esc(n)}" alt="Originalfoto"></a>`).join("")}</div>` : ""}
+      <form id="f" novalidate>
+        <label>Titel <input name="titel" required value="${esc(r.titel)}" placeholder="z. B. İzmir Köfte"></label>
+        ${portionenBlock()}
+        <label>Beschreibung (ein Satz) <input name="beschreibung" value="${esc(r.beschreibung)}"></label>
+
+        <div class="block">
+          <h2>Zutaten</h2>
+          ${r.zutaten.map(zutatZeile).join("")}
+          <div><button type="button" data-a="z-neu">+ Zutat</button></div>
+          <p class="feldhinweis">Stückzutaten ohne Einheit, Zählwort in den Namen („2 | Knoblauchzehen, gepresst“). Zusatzinfos nach Komma.</p>
+        </div>
+
+        <div class="block">
+          <h2>Schritte</h2>
+          ${r.schritte.map(schrittBlock).join("")}
+          <div><button type="button" data-a="s-neu">+ Schritt</button></div>
+        </div>
+
+        <label>Notizen <textarea name="notizen" rows="3">${esc(r.notizen)}</textarea></label>
+        ${bildBlock()}
+        <label>Quelle (optional) <input name="quelle_url" value="${esc(r.quelle_url || "")}"></label>
+
+        ${unbekannt.length ? `<p class="warnungen">Platzhalter ohne passende Zutat: ${esc(unbekannt.join(", "))}</p>` : ""}
+        ${fehler ? `<p class="warnungen">${esc(fehler).replace(/\n/g, "<br>")}</p>` : ""}
+        <div class="leiste">
+          ${!neu ? '<button type="button" class="gefahr" data-a="loeschen">Löschen</button>' : ""}
+          <button class="haupt">Speichern</button>
+        </div>
+      </form>
+      <dialog id="dlg"></dialog>`;
+
+    const f = document.getElementById("f");
+    f.onclick = klick;
+    f.onsubmit = speichern;
+    f.addEventListener("input", (ev) => {
+      if (ev.target.name === "grund_portionen") ev.target.classList.toggle("pflicht-fehlt", !(+ev.target.value >= 1));
+      if (ev.target.dataset.f === "text") {
+        einlesen();
+        const s = r.schritte.find((x) => x.id === ev.target.closest(".schritt-edit").dataset.sid);
+        ev.target.closest(".schritt-edit").querySelector(".vorschau-text").innerHTML = textAufloesen(s.text, r.zutaten, 1, "metrisch");
+      }
+    });
+    f.addEventListener("change", async (ev) => {
+      if (ev.target.dataset.f === "name") { einlesen(); zeichnen(); }
+      if (ev.target.dataset.a === "bild" && ev.target.files[0]) {
+        einlesen();
+        const form = new FormData();
+        form.append("datei", ev.target.files[0]);
+        try {
+          const d = await api("dateien", { method: "POST", body: form });
+          r.bild = d.url; r.bild_quelle = null;
+          zeichnen();
+          hinweis("Foto hochgeladen – Speichern nicht vergessen");
+        } catch (e) { hinweis(e.message); }
+      }
+    });
+  }
+
+  async function klick(ev) {
+    const b = ev.target.closest("button[data-a]");
+    if (!b) return;
+    einlesen();
+    const zrow = b.closest(".zeile-zutat"), srow = b.closest(".schritt-edit");
+    switch (b.dataset.a) {
+      case "p-minus": r.grund_portionen = Math.max(1, (r.grund_portionen || 2) - 1); break;
+      case "p-plus": r.grund_portionen = (r.grund_portionen || 0) + 1; break;
+      case "z-neu": r.zutaten.push({ id: naechsteZutatId(), menge: null, einheit: null, name: "" }); break;
+      case "z-weg": r.zutaten = r.zutaten.filter((z) => z.id !== zrow.dataset.zid); break;
+      case "s-neu": r.schritte.push({ id: naechsteSchrittId(), titel: "", text: "" }); break;
+      case "s-weg": r.schritte = r.schritte.filter((s) => s.id !== srow.dataset.sid); break;
+      case "s-hoch": {
+        const i = r.schritte.findIndex((s) => s.id === srow.dataset.sid);
+        [r.schritte[i - 1], r.schritte[i]] = [r.schritte[i], r.schritte[i - 1]];
+        break;
+      }
+      case "einfuegen": {
+        const ta = srow.querySelector("textarea");
+        const pos = ta.selectionStart ?? ta.value.length;
+        const s = r.schritte.find((x) => x.id === srow.dataset.sid);
+        s.text = ta.value.slice(0, pos) + `{${b.dataset.zid}}` + ta.value.slice(ta.selectionEnd ?? pos);
+        break;
+      }
+      case "bild-weg": r.bild = null; r.bild_quelle = null; document.getElementById("f").bild_url.value = ""; break;
+      case "korrigieren": return grundDialog(false);
+      case "umrechnen": return grundDialog(true);
+      case "loeschen": return loeschDialog();
+      default: return;
+    }
+    zeichnen();
+  }
+
+  function loeschDialog() {
+    const dlg = document.getElementById("dlg");
+    dlg.innerHTML = `<h2>Rezept löschen?</h2><p>„${esc(r.titel)}“ wird mit allen Kochzeiten gelöscht.</p>
+      <div class="knoepfe"><button type="button" id="abbr">Abbrechen</button><button type="button" class="haupt gefahr-hell" id="ok">Löschen</button></div>`;
+    dlg.querySelector("#abbr").onclick = () => dlg.close();
+    dlg.querySelector("#ok").onclick = async () => {
+      await api(`rezepte/${r.id}`, { method: "DELETE" });
+      dlg.close();
+      hinweis("Rezept gelöscht");
+      location.hash = "#/";
+    };
+    dlg.showModal();
+  }
+
+  // Abschnitt 4.0, „Nachträglich ändern“: zwei klar getrennte Aktionen
+  function grundDialog(mengen) {
+    const dlg = document.getElementById("dlg");
+    dlg.innerHTML = `
+      <h2>${mengen ? "Auf neue Grundmenge umrechnen" : "Grundportionen korrigieren"}</h2>
+      <p class="feldhinweis">${mengen
+        ? "Die Zahl <b>und alle gespeicherten Mengen</b> werden umgerechnet – z. B. ein Familienrezept dauerhaft von 4 auf 6 Personen."
+        : "Nur die Zahl ändert sich, die Zutatenmengen bleiben, wie sie sind. Für den Fall, dass die Angabe beim Anlegen falsch war."}</p>
+      <div class="portionen-zeile" style="margin:12px 0">
+        <input id="neuP" type="number" min="1" step="1" value="${r.grund_portionen}" aria-label="Neue Grundportionen"> <span>${esc(r.portionen_einheit)}</span>
+      </div>
+      <div class="beispiele" id="bsp">Bisher: für ${esc(einheitText(r.grund_portionen, r.portionen_einheit))}</div>
+      <div class="knoepfe"><button type="button" id="abbr">Abbrechen</button><button type="button" class="haupt" id="ok">Übernehmen</button></div>`;
+    const feld = dlg.querySelector("#neuP"), bsp = dlg.querySelector("#bsp");
+    const vorschau = async () => {
+      const n = parseInt(feld.value, 10);
+      if (!(n >= 1)) { bsp.textContent = "Bitte eine ganze Zahl ab 1 eingeben."; return; }
+      let text = `${esc(einheitText(r.grund_portionen, r.portionen_einheit))} → ${esc(einheitText(n, r.portionen_einheit))}`;
+      if (mengen) {
+        const v = await api(`rezepte/${r.id}/grundportionen?vorschau=1`, { method: "POST", body: { neue_portionen: n, mengen_umrechnen: true } });
+        text += "<br>" + v.beispiele.map(esc).join("<br>");
+      } else {
+        text += "<br>Mengen bleiben unverändert.";
+      }
+      bsp.innerHTML = text;
+    };
+    feld.oninput = vorschau;
+    dlg.querySelector("#abbr").onclick = () => dlg.close();
+    dlg.querySelector("#ok").onclick = async () => {
+      const n = parseInt(feld.value, 10);
+      if (!(n >= 1)) return;
+      const neuR = await api(`rezepte/${r.id}/grundportionen`, { method: "POST", body: { neue_portionen: n, mengen_umrechnen: mengen } });
+      dlg.close();
+      hinweis(mengen ? "Rezept umgerechnet" : "Grundportionen korrigiert");
+      zeigeEditor(neuR);
+    };
+    dlg.showModal();
+    vorschau();
+  }
+
+  async function speichern(ev) {
+    ev.preventDefault();
+    einlesen();
+    if (!r.titel) return zeichnen("Bitte einen Titel eingeben.");
+    if (!(r.grund_portionen >= 1)) return zeichnen(`Bitte angeben, für wie viele ${r.portionen_einheit} das Rezept gedacht ist.`);
+    if (ausImport && !bestaetigt) return zeichnen(`Bitte bestätige, dass die Mengen für ${einheitText(r.grund_portionen, r.portionen_einheit)} gedacht sind.`);
+    const daten = {
+      ...r,
+      portionen_bestaetigt: true,
+      zutaten: r.zutaten.filter((z) => z.name),
+      schritte: r.schritte.filter((s) => s.titel || s.text).map((s, i) => ({ ...s, titel: s.titel || `Schritt ${i + 1}` })),
+    };
+    for (const k of ["portionen_quelle", "quelle_domain", "unsicher", "ki_dienst", "ki_versuche"]) delete daten[k];
+    try {
+      const gespeichert = neu
+        ? await api("rezepte", { method: "POST", body: daten })
+        : await api(`rezepte/${r.id}`, { method: "PUT", body: daten });
+      sessionStorage.removeItem("entwurf");
+      hinweis("Gespeichert");
+      location.hash = `#/rezept/${gespeichert.id}`;
+    } catch (e) {
+      zeichnen(e.message);
+    }
+  }
+
+  zeichnen();
+}
+
+// ---------- PWA ----------
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+timerAbfragen();
+route();

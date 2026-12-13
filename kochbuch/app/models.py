@@ -43,11 +43,14 @@ class RezeptBasis(BaseModel):
     portionen_einheit: str = "Personen"
     portionen_bestaetigt: bool = False
     bild: Optional[str] = None
+    bild_quelle: Optional[str] = None  # Herkunft eines Web-Bilds (für die Quellenangabe)
     quelle_url: Optional[str] = None
     tags: list[str] = []
     zutaten: list[Zutat] = []
     schritte: list[Schritt] = []
     zuletzt_gewaehlte_portionen: Optional[float] = None
+    # Originalfotos/PDFs aus dem KI-Import (Erinnerungswert, Abschnitt 2.2)
+    originale: list[str] = []
 
     @model_validator(mode="after")
     def ids_eindeutig(self):

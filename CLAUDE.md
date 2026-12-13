@@ -1,7 +1,7 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
 > Arbeitstitel: **HA-Kochbuch** (Name noch offen)
-> Stand: 13.12.2026 – Ausbaustufe 1 (Grundgerüst) in Arbeit, siehe Abschnitt 11
+> Stand: 13.12.2026 – Ausbaustufen 1–3 umgesetzt, siehe Abschnitt 11
 
 ---
 
@@ -55,6 +55,7 @@ erweitert werden.
 - **Timer als echte HA-Timer-Entitäten**: Sprachansage (TTS), Push-Benachrichtigung,
   optional Licht-Signal
 - Läuft als Web-App (PWA) auf Tablet/Handy **und** in der HA-Seitenleiste (Ingress)
+- **Schöner Ausdruck mit Rezeptbild** (Nutzerwunsch 13.12.2026): siehe 4.1a
 
 ---
 
@@ -350,6 +351,21 @@ Reihenfolge von oben nach unten:
 8. **Notizen**
 9. Großer Knopf **„Kochmodus starten“**
 
+### 4.1a Rezeptbild und Ausdruck (Nutzerwunsch 13.12.2026)
+- Jedes Rezept kann ein **Bild** haben – entweder
+  - **eigenes Foto** (Upload im Editor, z. B. vom fertigen Gericht), oder
+  - **Bild aus dem Netz**: beim Link-Import das Bild der Quelle, oder eine
+    Bild-Adresse im Editor einfügen (nur Bilder, die man verwenden darf).
+    Web-Bilder werden beim Speichern **einmal lokal gespeichert** (bleibt
+    erhalten, Druck ohne Internet); die Herkunft steht in `bild_quelle` und
+    wird **immer als Quellenangabe** gezeigt und mitgedruckt.
+- **Druckansicht** (Drucken-Knopf oder Browser-Druck, auch als PDF):
+  heller Hintergrund, Bild oben (max. ca. 85 mm hoch), Titel in Serifenschrift,
+  Beschreibung, Infozeile, Zutaten und Schritte in **zwei Spalten**
+  (Zutaten schmal links), Notizen im Kasten, unten Quelle und Bildnachweis.
+  Gedruckt wird die gerade gewählte Portionenzahl. Bedienelemente, Timer-Leiste
+  und Statistik werden ausgeblendet.
+
 ### 4.2 Einkaufsfenster – schnell für mehr oder weniger Personen umrechnen
 
 **Zweck:** Vor dem Einkauf in Sekunden festlegen, für wie viele Personen gekocht
@@ -564,7 +580,9 @@ Rezept
   grund_portionen (Pflicht, ganze Zahl ≥ 1),
   portionen_einheit (Standard "Personen"; z. B. "Stück", "Blech"),
   portionen_bestaetigt (ja/nein – beim Import erst nach Bestätigung "ja"),
-  bild (optional), quelle_url (optional), tags[], kochbuch_ids[],
+  bild (optional), bild_quelle (Herkunft eines Web-Bilds, optional),
+  quelle_url (optional), originale[] (Fotos/PDFs aus dem KI-Import),
+  tags[], kochbuch_ids[],
   zuletzt_gewaehlte_portionen (aus dem Einkaufsfenster, für den Kochmodus)
 
 Einstellungen
@@ -686,3 +704,32 @@ angelegt (Quellen liefern keine), Platzhalter werden an der ersten Erwähnung
 der Zutat gesetzt und können sprachlich holpern („Die 1 Zwiebel …“) – im
 Editor nachbessern. Der KI-Import (Stufe 3) soll Titel und Platzhalter
 sauberer setzen.
+
+**Stufe 2 – Kochmodus (13.12.2026, umgesetzt):** Kochmodus nach 4.3 (Wischen,
+Wake Lock, Punkte zum Springen, Portionen-Menü, Pause, Abschlussbildschirm mit
+Bewertung/Notiz, Speichern/Verwerfen). Timer laufen **auf dem App-Server**
+(Tabelle `timer`, Prüfschleife jede Sekunde) und werden auf die HA-Timer-Helfer
+`timer.kochbuch_timer_1…n` gespiegelt (per WebSocket `timer/create` aus der App
+anlegbar). Bei Ablauf: Ereignis `kochbuch_timer_abgelaufen`, `tts.speak`,
+`notify.*` (Push, time-sensitive), optional `light.turn_on` mit `flash`;
+Sensor `sensor.kochbuch_status`. Kochsitzungen nach 4.5 inkl. Statistik in der
+Übersicht und „Bei dir meist …“ im Kochmodus. Einkaufsfenster nach 4.2 mit
+Erwachsene + Kinder, Profilen, Grundvorrat, Aufrunden und `todo.add_item`.
+Rezeptbild und Druckansicht nach 4.1a.
+
+**Stufe 3 – KI-Import (13.12.2026, umgesetzt):** `app/ki.py` mit einer
+Schnittstelle und Adaptern für Claude (offizielles `anthropic`-SDK, strukturierte
+Ausgabe), OpenAI, Gemini, Ollama und OpenAI-kompatible Server. Prüfung gegen das
+Datenmodell (IDs, Platzhalter, Einheiten), bis zu 3 Versuche mit
+Fehlerrückmeldung, danach Ersatz-Dienst. PDFs gehen bei Ollama als Seitenbilder
+raus. Fotos werden gedreht (EXIF), verkleinert und als JPEG gespeichert (HEIC
+vom iPhone wird gelesen).
+
+**Bereitstellung:** `kochbuch/` ist zugleich HA-Add-on (`config.yaml`, Ingress,
+Seitenleiste, `homeassistant_api`, Daten in `/data`) und Docker-Image
+(`docker-compose.yml`, Daten in `/daten`, HA-Adresse + Token in den
+Einstellungen). Docker-Build und beide Startarten getestet.
+
+**Geprüft:** 61 automatische Tests (inkl. HA-Simulator `tests/fake_ha.py`) und
+ein kompletter Durchlauf im Browser (Tablet und Handy). **Noch nicht mit echtem
+Home Assistant und echten KI-Keys getestet.**

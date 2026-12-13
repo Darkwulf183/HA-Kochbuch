@@ -1,0 +1,420 @@
+"""KI-Import aus Fotos, Handschrift und PDF (CLAUDE.md 2.2, 6, Stufe 3).
+
+Eine gemeinsame Schnittstelle für alle KI-Dienste: Jeder Anbieter bekommt
+dieselbe Vorgabe (Datenmodell + Regeln) und liefert JSON nach demselben
+Schema. Das Ergebnis wird streng geprüft; bei Fehlern wird der Dienst mit
+einer Fehlerbeschreibung erneut gefragt, danach ggf. der Ersatz-Dienst.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import re
+from dataclasses import dataclass
+from typing import Optional
+
+import httpx
+
+from .dateien import PDF, pdf_seiten_als_bilder
+from .einstellungen import Einstellungen
+from .importer import EINHEIT_ALIAS
+from .models import EINHEITEN, PLATZHALTER
+
+log = logging.getLogger("kochbuch.ki")
+
+ANBIETER = {
+    "claude": {"name": "Claude (Anthropic)", "modell": "claude-opus-5-5", "key": True},
+    "openai": {"name": "OpenAI", "modell": "gpt-6-sol", "key": True},
+    "gemini": {"name": "Google Gemini", "modell": "gemini-3.8-flash", "key": True},
+    "ollama": {"name": "Ollama (lokal)", "modell": "qwen3-vl", "key": False, "url": "http://localhost:11434"},
+    "openai_kompatibel": {"name": "OpenAI-kompatibler Server", "modell": "", "key": False, "url": "http://localhost:8000/v1"},
+}
+
+SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["titel", "beschreibung", "grund_portionen", "portionen_einheit", "portionen_hinweis",
+                 "zutaten", "schritte", "notizen", "unsicher"],
+    "properties": {
+        "titel": {"type": "string"},
+        "beschreibung": {"type": "string", "description": "Ein kurzer Satz über das Gericht."},
+        "grund_portionen": {"type": ["integer", "null"],
+                            "description": "Für wie viele Personen/Stück die Mengen gelten; null, wenn nicht erkennbar."},
+        "portionen_einheit": {"type": "string", "description": "Personen, Stück, Blech, Glas, Laib oder Portionen"},
+        "portionen_hinweis": {"type": "string",
+                              "description": "Wörtliche Fundstelle der Portionsangabe oder Erklärung, warum keine gefunden wurde; bei mehreren Mengenspalten (z. B. HelloFresh 2/4 Personen) hier nennen, welche übernommen wurde."},
+        "zutaten": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["id", "menge", "einheit", "name"],
+            "properties": {
+                "id": {"type": "string", "description": "4-stellig: 0001, 0002, …"},
+                "menge": {"type": ["number", "null"]},
+                "einheit": {"type": "string", "description": "g, kg, ml, l, TL, EL, Tasse, fl oz, oz, lb, Prise oder leer"},
+                "name": {"type": "string"},
+            }}},
+        "schritte": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["id", "titel", "text", "timer_sekunden"],
+            "properties": {
+                "id": {"type": "string", "description": "s1, s2, …"},
+                "titel": {"type": "string", "description": "2–3 Wörter, z. B. „Teig kneten“"},
+                "text": {"type": "string", "description": "Anleitung mit Platzhaltern {0001} für Zutatenmengen"},
+                "timer_sekunden": {"type": ["integer", "null"]},
+            }}},
+        "notizen": {"type": "string"},
+        "unsicher": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["stelle", "hinweis"],
+            "properties": {"stelle": {"type": "string"}, "hinweis": {"type": "string"}}}},
+    },
+}
+
+ANWEISUNG = """Du liest Rezepte aus Fotos, Scans, Screenshots und PDFs aus – auch handschriftliche Rezepte (z. B. Omas Rezeptkarten). Gib das Rezept als JSON nach dem vorgegebenen Schema zurück, auf Deutsch.
+
+Regeln:
+- Übernimm nur, was in der Vorlage steht. Erfinde keine Zutaten, Mengen oder Schritte. Ergänze höchstens Selbstverständliches (z. B. einen Schritttitel).
+- Jede Zutat bekommt eine 4-stellige ID („0001“, „0002“ …). Im Schritttext wird die Zutat über den Platzhalter {0001} referenziert – der Platzhalter wird später als „Menge Einheit Name“ angezeigt, also nicht Menge oder Name zusätzlich daneben schreiben. Beispiel: „{0001} mit {0002} verkneten.“
+- Zutaten, die in keinem Schritt vorkommen, sind erlaubt (z. B. Beilagen).
+- Stückzutaten (Zwiebel, Ei, Knoblauchzehen, Paprika, Tomaten) haben keine Einheit; das Zählwort steckt im Namen („Knoblauchzehen, gepresst“).
+- Zusatzinfos stehen im Namen nach einem Komma: „Zwiebel, fein gerieben“, „Pul Biber, optional“.
+- Erlaubte Einheiten: g, kg, ml, l, TL, EL, Tasse, fl oz, oz, lb, Prise – sonst leer lassen. Rechne nicht um. Andere Maße (Dose, Becher, Päckchen, Bund) gehören in den Namen („1“ + „Dose Tomaten“).
+- Brüche als Dezimalzahl: ½ → 0.5, 1½ → 1.5.
+- „Etwas“, „nach Geschmack“: menge null, Name behalten, und in „unsicher“ vermerken.
+- Schritte: kurze Titel (2–3 Wörter). timer_sekunden nur, wenn im Schritt gewartet, gegart, gebacken oder geruht wird (bei Spannen „15–20 Minuten“ den höheren Wert); sonst null.
+- grund_portionen: Suche nach „für 4 Personen“, „4 Portionen“, „ergibt 12 Stück“, „1 Blech“. Nichts gefunden → null. Nicht raten.
+- Enthält die Vorlage Mengen für mehrere Personenzahlen nebeneinander (z. B. HelloFresh: 2 und 4 Personen), übernimm genau eine Spalte (bevorzugt die kleinere, wenn nichts anderes gewünscht ist), setze grund_portionen auf diese Zahl und erkläre es in portionen_hinweis.
+- Handschrift: Lies sorgfältig. Wo ein Wort oder eine Zahl nicht sicher lesbar ist, nimm die wahrscheinlichste Lesart und trage die Stelle in „unsicher“ ein (z. B. stelle „Zutat 0003 Menge“, hinweis „250 oder 350 g?“). Lieber markieren als raten.
+- Notizen: Tipps, Beilagen, Herkunft („Rezept von Oma Erna“), alles was nicht Zutat oder Schritt ist.
+- Gibt es mehrere Bilder, gehören sie zu einem Rezept (z. B. Vorder- und Rückseite)."""
+
+
+class KIFehler(Exception):
+    pass
+
+
+@dataclass
+class Datei:
+    daten: bytes
+    mime: str
+
+
+# ---------------------------------------------------------------- Anbieter
+
+class Anbieter:
+    def __init__(self, modell: str, api_key: str = "", basis_url: str = "",
+                 transport: Optional[httpx.AsyncBaseTransport] = None):
+        self.modell = modell
+        self.api_key = api_key
+        self.basis_url = basis_url.rstrip("/")
+        self.transport = transport
+
+    def _http(self, **kw) -> httpx.AsyncClient:
+        return httpx.AsyncClient(timeout=300, transport=self.transport, **kw)
+
+    async def anfragen(self, dateien: list[Datei], nachrichten: list[str]) -> str:
+        raise NotImplementedError
+
+    @staticmethod
+    def _b64(d: bytes) -> str:
+        return base64.standard_b64encode(d).decode()
+
+
+class Claude(Anbieter):
+    """Offizielles Anthropic-SDK, strukturierte Ausgabe per JSON-Schema."""
+
+    async def anfragen(self, dateien, nachrichten):
+        import anthropic
+
+        client = anthropic.AsyncAnthropic(api_key=self.api_key or None, **({"base_url": self.basis_url} if self.basis_url else {}))
+        inhalt = []
+        for d in dateien:
+            if d.mime == PDF:
+                inhalt.append({"type": "document", "source": {"type": "base64", "media_type": PDF, "data": self._b64(d.daten)}})
+            else:
+                inhalt.append({"type": "image", "source": {"type": "base64", "media_type": d.mime, "data": self._b64(d.daten)}})
+        inhalt.append({"type": "text", "text": nachrichten[0]})
+        messages = [{"role": "user", "content": inhalt}]
+        for i, n in enumerate(nachrichten[1:]):
+            messages.append({"role": "assistant", "content": n} if i % 2 == 0 else {"role": "user", "content": n})
+        try:
+            antwort = await client.beta.messages.create(
+                model=self.modell,
+                max_tokens=16000,
+                system=ANWEISUNG,
+                messages=messages,
+                output_config={"effort": "high", "format": {"type": "json_schema", "schema": SCHEMA}},
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+            )
+        except anthropic.AuthenticationError as e:
+            raise KIFehler("Claude: API-Key ungültig.") from e
+        except anthropic.RateLimitError as e:
+            raise KIFehler("Claude: Anfragelimit erreicht, bitte später erneut versuchen.") from e
+        except anthropic.APIStatusError as e:
+            raise KIFehler(f"Claude: Fehler {e.status_code}: {e.message}") from e
+        except anthropic.APIConnectionError as e:
+            raise KIFehler("Claude: keine Verbindung.") from e
+        if antwort.stop_reason == "refusal":
+            raise KIFehler("Claude hat die Anfrage abgelehnt.")
+        if antwort.stop_reason == "max_tokens":
+            raise KIFehler("Claude: Antwort wurde abgeschnitten.")
+        return next((b.text for b in antwort.content if b.type == "text"), "")
+
+
+class OpenAI(Anbieter):
+    """OpenAI und OpenAI-kompatible Server (Chat Completions + json_schema)."""
+
+    async def anfragen(self, dateien, nachrichten):
+        basis = self.basis_url or "https://api.openai.com/v1"
+        teile = []
+        for i, d in enumerate(dateien):
+            if d.mime == PDF:
+                teile.append({"type": "file", "file": {"filename": f"rezept{i + 1}.pdf",
+                                                       "file_data": f"data:{PDF};base64,{self._b64(d.daten)}"}})
+            else:
+                teile.append({"type": "image_url", "image_url": {"url": f"data:{d.mime};base64,{self._b64(d.daten)}", "detail": "high"}})
+        teile.append({"type": "text", "text": nachrichten[0]})
+        messages = [{"role": "system", "content": ANWEISUNG}, {"role": "user", "content": teile}]
+        for i, n in enumerate(nachrichten[1:]):
+            messages.append({"role": "assistant" if i % 2 == 0 else "user", "content": n})
+        body = {"model": self.modell, "messages": messages,
+                "response_format": {"type": "json_schema", "json_schema": {"name": "rezept", "strict": True, "schema": SCHEMA}}}
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        try:
+            async with self._http(headers=headers) as c:
+                r = await c.post(f"{basis}/chat/completions", json=body)
+        except httpx.HTTPError as e:
+            raise KIFehler(f"OpenAI: keine Verbindung ({e}).") from e
+        if r.status_code == 401:
+            raise KIFehler("OpenAI: API-Key ungültig.")
+        if r.status_code >= 400:
+            raise KIFehler(f"OpenAI: Fehler {r.status_code}: {r.text[:300]}")
+        wahl = r.json()["choices"][0]
+        if wahl["message"].get("refusal"):
+            raise KIFehler(f"OpenAI hat abgelehnt: {wahl['message']['refusal']}")
+        return wahl["message"].get("content") or ""
+
+
+class Gemini(Anbieter):
+    async def anfragen(self, dateien, nachrichten):
+        basis = self.basis_url or "https://generativelanguage.googleapis.com/v1beta"
+        teile = [{"inline_data": {"mime_type": d.mime, "data": self._b64(d.daten)}} for d in dateien]
+        teile.append({"text": nachrichten[0]})
+        contents = [{"role": "user", "parts": teile}]
+        for i, n in enumerate(nachrichten[1:]):
+            contents.append({"role": "model" if i % 2 == 0 else "user", "parts": [{"text": n}]})
+        body = {"systemInstruction": {"parts": [{"text": ANWEISUNG}]}, "contents": contents,
+                "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": SCHEMA}}
+        try:
+            async with self._http(headers={"x-goog-api-key": self.api_key}) as c:
+                r = await c.post(f"{basis}/models/{self.modell}:generateContent", json=body)
+        except httpx.HTTPError as e:
+            raise KIFehler(f"Gemini: keine Verbindung ({e}).") from e
+        if r.status_code in (400, 403) and "API key" in r.text:
+            raise KIFehler("Gemini: API-Key ungültig.")
+        if r.status_code >= 400:
+            raise KIFehler(f"Gemini: Fehler {r.status_code}: {r.text[:300]}")
+        d = r.json()
+        kandidaten = d.get("candidates") or []
+        if not kandidaten:
+            raise KIFehler(f"Gemini hat nichts geliefert ({d.get('promptFeedback', {}).get('blockReason', 'unbekannt')}).")
+        return "".join(p.get("text", "") for p in kandidaten[0].get("content", {}).get("parts", []))
+
+
+class Ollama(Anbieter):
+    """Lokale Modelle. PDFs werden vorher in Bilder umgewandelt."""
+
+    async def anfragen(self, dateien, nachrichten):
+        basis = self.basis_url or ANBIETER["ollama"]["url"]
+        bilder: list[str] = []
+        for d in dateien:
+            if d.mime == PDF:
+                bilder += [self._b64(b) for b in pdf_seiten_als_bilder(d.daten)]
+            else:
+                bilder.append(self._b64(d.daten))
+        messages = [{"role": "system", "content": ANWEISUNG},
+                    {"role": "user", "content": nachrichten[0], "images": bilder}]
+        for i, n in enumerate(nachrichten[1:]):
+            messages.append({"role": "assistant" if i % 2 == 0 else "user", "content": n})
+        try:
+            async with self._http() as c:
+                r = await c.post(f"{basis}/api/chat", json={"model": self.modell, "messages": messages,
+                                                             "format": SCHEMA, "stream": False,
+                                                             "options": {"temperature": 0}})
+        except httpx.HTTPError as e:
+            raise KIFehler(f"Ollama: keine Verbindung zu {basis} ({e}).") from e
+        if r.status_code >= 400:
+            raise KIFehler(f"Ollama: Fehler {r.status_code}: {r.text[:300]}")
+        return r.json().get("message", {}).get("content", "")
+
+
+KLASSEN = {"claude": Claude, "openai": OpenAI, "openai_kompatibel": OpenAI, "gemini": Gemini, "ollama": Ollama}
+
+
+def anbieter_erzeugen(name: str, modell: str, key: str, url: str, transport=None) -> Anbieter:
+    if name not in KLASSEN:
+        raise KIFehler("Kein KI-Dienst eingerichtet. Bitte in den Einstellungen auswählen.")
+    info = ANBIETER[name]
+    if info["key"] and not key:
+        raise KIFehler(f"Für {info['name']} fehlt der API-Key (Einstellungen).")
+    modell = modell or info["modell"]
+    if not modell:
+        raise KIFehler(f"Für {info['name']} bitte ein Modell angeben.")
+    return KLASSEN[name](modell, key, url, transport)
+
+
+# ---------------------------------------------------------------- Prüfung
+
+def json_lesen(text: str) -> dict:
+    text = text.strip()
+    m = re.search(r"```(?:json)?\s*(.*?)```", text, re.S)
+    if m:
+        text = m.group(1)
+    start, ende = text.find("{"), text.rfind("}")
+    if start < 0 or ende < 0:
+        raise ValueError("Keine JSON-Antwort erhalten.")
+    return json.loads(text[start:ende + 1])
+
+
+def pruefen(roh: dict) -> tuple[dict, list[str]]:
+    """Prüft und bereinigt das KI-Ergebnis. Gibt (Entwurf, Fehler) zurück.
+    Fehler führen zu einer Nachfrage beim Dienst; kleine Mängel werden still
+    korrigiert und als „unsicher“ markiert."""
+    fehler: list[str] = []
+    unsicher = [u for u in roh.get("unsicher") or [] if isinstance(u, dict)]
+    titel = str(roh.get("titel") or "").strip()
+    if not titel:
+        fehler.append("Der Titel fehlt.")
+    zutaten_roh = roh.get("zutaten") or []
+    schritte_roh = roh.get("schritte") or []
+    if not zutaten_roh:
+        fehler.append("Es wurden keine Zutaten gefunden.")
+    if not schritte_roh:
+        fehler.append("Es wurden keine Schritte gefunden.")
+
+    # IDs normalisieren: alles auf 0001… umnummerieren, Platzhalter mitziehen
+    umbenennen: dict[str, str] = {}
+    zutaten = []
+    for i, z in enumerate(zutaten_roh, start=1):
+        alt = str(z.get("id") or "")
+        neu = f"{i:04d}"
+        umbenennen[alt] = neu
+        if alt.isdigit():
+            umbenennen.setdefault(f"{int(alt):04d}", neu)
+        menge = z.get("menge")
+        if isinstance(menge, str):
+            try:
+                menge = float(menge.replace(",", "."))
+            except ValueError:
+                menge = None
+        if menge is not None and menge < 0:
+            menge = None
+        einheit = (z.get("einheit") or "").strip()
+        name = str(z.get("name") or "").strip()
+        if einheit and einheit not in EINHEITEN:
+            kanon = EINHEIT_ALIAS.get(einheit.lower())
+            if kanon:
+                einheit = kanon
+            else:
+                name = f"{einheit} {name}".strip()
+                einheit = ""
+        if not name:
+            fehler.append(f"Zutat {neu} hat keinen Namen.")
+        zutaten.append({"id": neu, "menge": menge, "einheit": einheit or None, "name": name})
+
+    ids = {z["id"] for z in zutaten}
+    schritte = []
+    for i, s in enumerate(schritte_roh, start=1):
+        text = str(s.get("text") or "")
+
+        def ersetzen(m):
+            alt = m.group(1)
+            return "{" + umbenennen.get(alt, alt) + "}"
+
+        text = re.sub(r"\{(\d{1,4})\}", ersetzen, text)
+        for pid in PLATZHALTER.findall(text):
+            if pid not in ids:
+                fehler.append(f"Schritt {i} verweist auf {{{pid}}}, diese Zutat gibt es nicht.")
+        timer = s.get("timer_sekunden")
+        timer = int(timer) if isinstance(timer, (int, float)) and timer > 0 else None
+        schritte.append({"id": f"s{i}", "titel": str(s.get("titel") or f"Schritt {i}").strip(), "text": text.strip(),
+                         "timer_sekunden": timer})
+
+    gp = roh.get("grund_portionen")
+    gp = int(gp) if isinstance(gp, (int, float)) and gp >= 1 else None
+    entwurf = {
+        "titel": titel,
+        "beschreibung": str(roh.get("beschreibung") or "").strip(),
+        "notizen": str(roh.get("notizen") or "").strip(),
+        "grund_portionen": gp,
+        "portionen_einheit": (roh.get("portionen_einheit") or "Personen").strip() or "Personen",
+        "portionen_bestaetigt": False,
+        "portionen_quelle": str(roh.get("portionen_hinweis") or ""),
+        "zutaten": zutaten,
+        "schritte": schritte,
+        "tags": [],
+        "unsicher": unsicher,
+    }
+    if entwurf["portionen_einheit"] not in ("Personen", "Portionen", "Stück", "Blech", "Glas", "Laib"):
+        entwurf["portionen_einheit"] = "Personen"
+    return entwurf, fehler
+
+
+# ---------------------------------------------------------------- Ablauf
+
+async def auslesen(e: Einstellungen, dateien: list[Datei], wunsch: str = "", transport=None) -> dict:
+    if not dateien:
+        raise KIFehler("Bitte mindestens ein Foto oder PDF hochladen.")
+    dienste = [(e.ki_anbieter, e.ki_modell, e.ki_api_key, e.ki_basis_url)]
+    if e.ki_ersatz_anbieter:
+        dienste.append((e.ki_ersatz_anbieter, e.ki_ersatz_modell, e.ki_ersatz_api_key, e.ki_ersatz_basis_url))
+    start = "Lies dieses Rezept aus und gib es als JSON nach dem Schema zurück."
+    if wunsch:
+        start += f"\nHinweis des Nutzers: {wunsch}"
+    letzte_fehler: list[str] = []
+    for name, modell, key, url in dienste:
+        try:
+            anbieter = anbieter_erzeugen(name, modell, key, url, transport)
+        except KIFehler as fehler:
+            letzte_fehler.append(str(fehler))
+            continue
+        nachrichten = [start]
+        for versuch in range(3):
+            try:
+                text = await anbieter.anfragen(dateien, nachrichten)
+            except KIFehler as fehler:
+                letzte_fehler.append(str(fehler))
+                break  # zum Ersatz-Dienst
+            try:
+                roh = json_lesen(text)
+            except (ValueError, json.JSONDecodeError) as fehler:
+                probleme = [f"Die Antwort war kein gültiges JSON ({fehler})."]
+            else:
+                entwurf, probleme = pruefen(roh)
+                if not probleme:
+                    entwurf["ki_dienst"] = f"{ANBIETER[name]['name']} · {anbieter.modell}"
+                    entwurf["ki_versuche"] = versuch + 1
+                    return entwurf
+            log.info("KI-Antwort ungültig (%s, Versuch %d): %s", name, versuch + 1, probleme)
+            letzte_fehler = probleme
+            nachrichten += [text, "Bitte korrigiere diese Probleme und gib das vollständige JSON erneut zurück:\n- "
+                            + "\n- ".join(probleme)]
+    raise KIFehler("Das Rezept konnte nicht zuverlässig ausgelesen werden: " + " ".join(letzte_fehler[-3:]))
+
+
+async def verbindung_testen(e: Einstellungen, transport=None) -> str:
+    """Kleiner Test mit einem erzeugten Bild, damit Key, Modell und Bildeingang geprüft sind."""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    im = Image.new("RGB", (640, 320), "white")
+    d = ImageDraw.Draw(im)
+    d.text((20, 20), "Testrezept Pfannkuchen\nfuer 2 Personen\n200 g Mehl\n2 Eier\n300 ml Milch\n"
+                     "1. Mehl, Eier und Milch verruehren. 10 Minuten ruhen lassen.\n2. In der Pfanne ausbacken.", fill="black")
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    entwurf = await auslesen(e, [Datei(buf.getvalue(), "image/png")], transport=transport)
+    return f"Verbindung klappt ({entwurf['ki_dienst']}): „{entwurf['titel']}“ mit {len(entwurf['zutaten'])} Zutaten erkannt."

@@ -1,3 +1,3 @@
--r requirements.txt
+-r kochbuch/requirements.txt
 pytest>=8
 httpx2

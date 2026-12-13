@@ -24,17 +24,19 @@ CREATE TABLE IF NOT EXISTS rezepte (
     portionen_einheit TEXT NOT NULL DEFAULT 'Personen',
     portionen_bestaetigt INTEGER NOT NULL DEFAULT 0,
     bild TEXT,
+    bild_quelle TEXT,
     quelle_url TEXT,
     tags TEXT NOT NULL DEFAULT '[]',
     zutaten TEXT NOT NULL DEFAULT '[]',
     schritte TEXT NOT NULL DEFAULT '[]',
     zuletzt_gewaehlte_portionen REAL,
+    originale TEXT NOT NULL DEFAULT '[]',
     erstellt TEXT NOT NULL,
     geaendert TEXT NOT NULL
 );
 """
 
-JSON_FELDER = ("tags", "zutaten", "schritte")
+JSON_FELDER = ("tags", "zutaten", "schritte", "originale")
 
 
 def _jetzt() -> str:
@@ -47,6 +49,11 @@ class Datenbank:
         self.con = sqlite3.connect(str(pfad), check_same_thread=False)
         self.con.row_factory = sqlite3.Row
         self.con.executescript(SCHEMA)
+        spalten = {r[1] for r in self.con.execute("PRAGMA table_info(rezepte)")}
+        if "originale" not in spalten:  # Datenbank aus Stufe 1 nachrüsten
+            self.con.execute("ALTER TABLE rezepte ADD COLUMN originale TEXT NOT NULL DEFAULT '[]'")
+        if "bild_quelle" not in spalten:
+            self.con.execute("ALTER TABLE rezepte ADD COLUMN bild_quelle TEXT")
         self.con.commit()
 
     def testrezept_anlegen(self) -> None:

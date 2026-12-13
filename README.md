@@ -4,63 +4,122 @@ Eigene Rezept- und Kochmodus-App für Home Assistant. Die vollständige
 Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
 [`docs/vorbild/`](docs/vorbild).
 
-**Stand: Ausbaustufe 1 (Grundgerüst)**
+**Stand: Ausbaustufen 1–3 umgesetzt** (Grundgerüst, Kochmodus, KI-Import)
 
-- Rezepte anlegen, ansehen, bearbeiten, löschen
-- Rezept-Übersicht nach Vorbild der Claude-Rezeptkarte (Desktop-Ansicht):
-  Portionen-Regler, Umschalter metrisch/US, Zutaten und Schritte mit
-  eingebetteten, live umgerechneten Mengen, Timer-Anzeige, Notizen,
-  Teilen/Drucken/Kopieren
-- Grundportionen als Pflichtfeld (erstes Feld nach dem Titel), getrennte
-  Aktionen „Grundportionen korrigieren“ und „Rezept auf neue Grundmenge
-  umrechnen“ mit Vorher/Nachher-Vorschau
-- Import aus Links (schema.org/Recipe): Zutaten werden in Menge/Einheit/Name
-  zerlegt, Platzhalter `{0001}` in die Schritte gesetzt, Timer aus
-  Zeitangaben vorgeschlagen; die erkannte Portionenzahl muss vor dem
-  Speichern bestätigt werden
-- İzmir Köfte (CLAUDE.md 3.3) wird beim ersten Start als Testrezept angelegt
-- PWA: auf dem iPhone/Tablet über „Zum Home-Bildschirm“ installierbar;
-  relative Pfade, damit die App später auch hinter HA-Ingress läuft
+## Was die App kann
 
-Noch nicht enthalten (folgende Stufen): Kochmodus, HA-Timer, Einkaufsfenster,
-Kochzeiten-Aufzeichnung (Stufe 2), KI-Import aus Foto/PDF/Handschrift (Stufe 3).
+**Rezepte**
+- Anlegen, ansehen, bearbeiten, löschen; Übersicht nach Vorbild der
+  Claude-Rezeptkarte: Portionen-Regler, metrisch/US, Mengen live in Zutaten
+  und Schritttexten, Timer-Chips, Notizen
+- Grundportionen als Pflichtfeld, „korrigieren“ und „umrechnen“ getrennt
+- Rezeptbild: eigenes Foto hochladen oder Bild aus dem Netz (Adresse
+  einfügen, beim Link-Import automatisch). Web-Bilder werden einmal lokal
+  gespeichert und immer mit Quellenangabe gezeigt und gedruckt
+- **Druckansicht**: hell, mit Bild, Zutaten und Schritte in zwei Spalten,
+  Notizen-Kasten, Quellenangabe – im Browser einfach „Drucken“ oder als PDF
 
-## Starten
+**Kochmodus** (Stufe 2)
+- Ein Schritt pro Bildschirm, Punkte-Fortschritt, Wischen, Bildschirm bleibt an
+- Mengen im Text hervorgehoben, Einheiten ausgeschrieben, Portionen im
+  Kochmodus änderbar
+- Timer mit Start/Pause/±1 min/Stopp, mehrere gleichzeitig, Leiste mit allen
+  laufenden Timern. Die Timer laufen **auf dem Server** weiter, auch wenn das
+  Tablet gesperrt ist, und werden als HA-Timer gespiegelt
+- Bei Ablauf: Ton + Vibration, HA-Sprachansage, Push aufs Handy, Licht
+  blinken (in den Einstellungen wählbar)
+- Kochzeiten werden automatisch aufgezeichnet (pro Schritt, aktiv/Warten,
+  Pausen). Anzeige „Bei dir: ø 1 h 35 min (3× gekocht)“, Vorschläge für Timer
 
-### Mit Docker (z. B. Unraid)
+**Einkaufen**
+- Einkaufsfenster mit Schnellwahl 1–10 Personen oder Erwachsene + Kinder
+  (Altersfaktoren, Haushalts-Profile), Grundvorrat abgewählt,
+  einkaufsgerechtes Aufrunden, direkt auf eine HA-To-do-Liste oder als Text teilen
+
+**KI-Import** (Stufe 3)
+- Fotos (auch mehrere Seiten, iPhone-HEIC), Handschrift wie Omas
+  Rezeptkarten, PDFs, Screenshots
+- Eine Schnittstelle für alle Dienste: **Claude, OpenAI, Gemini, Ollama**
+  (lokal) oder jeder OpenAI-kompatible Server; Ersatz-Dienst, falls der erste
+  scheitert. Ergebnis wird gegen das Datenmodell geprüft und bei Fehlern
+  automatisch neu angefragt; Unsicheres wird markiert statt geraten
+- Vorschau mit Grundportionen-Bestätigung, Originalfotos bleiben am Rezept
+
+## Installation
+
+### Als Home-Assistant-Add-on (Home Assistant OS / Supervised)
+
+1. Einstellungen → Add-ons → Add-on-Store → ⋮ → Repositories →
+   `https://github.com/Darkwulf183/HA-Kochbuch` hinzufügen.
+   **Hinweis:** Das Repository ist privat. Der Supervisor kann private
+   Repositories nur mit Zugangsdaten in der URL laden
+   (`https://<benutzer>:<token>@github.com/...`). Alternativ den Ordner
+   `kochbuch/` per Samba/SSH nach `/addons/kochbuch` kopieren – er erscheint
+   dann unter „Lokale Add-ons“.
+2. „Kochbuch“ installieren und starten. Es erscheint in der Seitenleiste.
+3. Die Verbindung zu Home Assistant ist automatisch da (kein Token nötig).
+   In den Einstellungen der App „Timer-Helfer anlegen“ antippen.
+
+Daten liegen unter `/data` und sind in HA-Backups enthalten.
+
+### Als Docker-Container (z. B. Unraid)
 
 ```bash
 docker compose up -d --build
 ```
 
-Dann im Browser `http://<server>:8099` öffnen. Die Datenbank liegt in `./daten`.
+`http://<server>:8099` öffnen. In den Einstellungen der App die
+HA-Adresse und einen langlebigen Zugangs-Token (HA → Profil → Sicherheit)
+eintragen. Daten liegen in `./daten`.
 
 ### Lokal zum Entwickeln
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-uvicorn app.main:app --reload --port 8099
-pytest
+cd kochbuch && uvicorn app.main:app --reload --port 8099
+pytest            # aus dem Hauptordner
 ```
 
-Umgebungsvariablen:
+Zum Ausprobieren ohne echtes Home Assistant gibt es einen Simulator:
+`uvicorn tests.fake_ha:app --port 8123` (Token `test-token`).
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `KOCHBUCH_DATEN` | `daten` | Ordner für die SQLite-Datenbank |
+| `KOCHBUCH_DATEN` | `daten` | Ordner für Datenbank und Fotos (im Add-on immer `/data`) |
 | `KOCHBUCH_TESTREZEPT` | `1` | Köfte-Testrezept bei leerer Datenbank anlegen |
+| `KOCHBUCH_TIMER_SCHLEIFE` | `1` | Timer-Überwachung (für Tests `0`) |
+
+## KI-Dienst einrichten
+
+In der App unter Einstellungen → KI-Import: Dienst wählen, API-Key
+eintragen, „Verbindung testen“. Der Key wird nur auf dem Server gespeichert
+und nie wieder angezeigt.
+
+| Dienst | Standard-Modell | Key von |
+|---|---|---|
+| Claude | `claude-opus-5-5` | console.anthropic.com |
+| OpenAI | `gpt-6-sol` | platform.openai.com |
+| Gemini | `gemini-3.8-flash` | aistudio.google.com |
+| Ollama (lokal) | `qwen3-vl` | kein Key, Server-Adresse z. B. `http://unraid:11434` |
 
 ## Aufbau
 
 ```
-app/
-  main.py       FastAPI: REST-API unter /api, liefert das Frontend aus
-  models.py     Datenmodell (CLAUDE.md Abschnitt 5) mit Prüfregeln
-  db.py         SQLite-Speicher
-  importer.py   Link-Import (recipe-scrapers) und Zutaten-Zerlegung
-  mengen.py     Skalieren und Runden (Abschnitt 4.6)
-  seed/         Testrezept
-  static/       PWA (Vanilla JS, kein Build-Schritt)
-tests/          pytest
+repository.yaml       HA-Add-on-Repository
+docker-compose.yml    Docker-Variante
+kochbuch/             das Add-on (config.yaml, Dockerfile, App)
+  app/
+    main.py           FastAPI: REST-API unter /api, liefert das Frontend aus
+    models.py         Datenmodell (CLAUDE.md Abschnitt 5) mit Prüfregeln
+    db.py             SQLite-Speicher
+    importer.py       Link-Import und Zutaten-Zerlegung
+    mengen.py         Skalieren und Runden (Abschnitt 4.6)
+    kochen.py         Timer und Kochsitzungen
+    ha.py             Home-Assistant-Anbindung (REST + WebSocket)
+    ki.py             KI-Schnittstelle mit Adaptern je Dienst
+    dateien.py        Fotos und PDFs
+    einstellungen.py  Einstellungen
+    static/           PWA (Vanilla JS, kein Build-Schritt)
+tests/                pytest, inkl. HA-Simulator (fake_ha.py)
 ```

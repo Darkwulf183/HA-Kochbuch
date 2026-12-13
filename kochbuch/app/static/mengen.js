@@ -15,9 +15,30 @@ export function runden(menge, einheit) {
   return auf(menge, 0.25) || 0.25; // TL, EL, Tasse, Stück
 }
 
-export function zahlDe(wert) {
+// Brüche (½, ¼, ¾) statt Dezimalkomma – Option in den Einstellungen (4.6)
+let brueche = false;
+export function setBrueche(an) { brueche = !!an; }
+const BRUCH = { 0.25: "¼", 0.5: "½", 0.75: "¾" };
+
+export function zahlDe(wert, bruchErlaubt = true) {
   if (Number.isInteger(wert)) return String(wert);
+  if (brueche && bruchErlaubt) {
+    const ganz = Math.floor(wert), rest = Math.round((wert - ganz) * 100) / 100;
+    if (BRUCH[rest]) return (ganz ? String(ganz) : "") + BRUCH[rest];
+  }
   return wert.toFixed(2).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
+}
+
+// Ausgeschriebene Einheiten für den Kochmodus („500 Gramm“, „3 Esslöffel“)
+const LANG = {
+  g: ["Gramm", "Gramm"], kg: ["Kilogramm", "Kilogramm"], ml: ["Milliliter", "Milliliter"], l: ["Liter", "Liter"],
+  TL: ["Teelöffel", "Teelöffel"], EL: ["Esslöffel", "Esslöffel"], Tasse: ["Tasse", "Tassen"], cup: ["Tasse", "Tassen"],
+  Prise: ["Prise", "Prisen"], oz: ["Unze", "Unzen"], lb: ["Pfund", "Pfund"], "fl oz": ["Flüssigunze", "Flüssigunzen"],
+};
+export function einheitLang(einheit, menge) {
+  const l = LANG[einheit];
+  if (!l) return einheit;
+  return menge !== null && menge <= 1 ? l[0] : l[1];
 }
 
 // US-Umrechnung: g → oz/lb, ml → fl oz/cup; TL/EL/Stück bleiben
@@ -43,24 +64,36 @@ export function anzeigeMenge(zutat, faktor, system = "metrisch") {
   return { menge: runden(m, e), einheit: e };
 }
 
-export function zutatText(zutat, faktor, system) {
+export function zutatText(zutat, faktor, system, lang = false) {
   const { menge, einheit } = anzeigeMenge(zutat, faktor, system);
   const teile = [];
-  if (menge !== null) teile.push(zahlDe(menge));
-  if (einheit) teile.push(einheit);
+  if (menge !== null) teile.push(zahlDe(menge, !["g", "ml", "kg", "l"].includes(einheit)));
+  if (einheit) teile.push(lang ? einheitLang(einheit, menge) : einheit);
   return { menge: teile.join(" "), name: zutat.name };
+}
+
+/** Einkaufsgerechtes Aufrunden (4.2): Stück ganz, kleine Mengen auf Packungsgrößen. */
+export function einkaufRunden(zutat, faktor, system) {
+  const a = anzeigeMenge(zutat, faktor, system);
+  if (a.menge === null) return a;
+  const e = a.einheit;
+  let m = a.menge;
+  if (!e) m = Math.ceil(m - 1e-9);
+  else if (e === "g" || e === "ml") m = m < 100 ? Math.ceil(m / 10) * 10 : m < 1000 ? Math.ceil(m / 50) * 50 : Math.ceil(m / 100) * 100;
+  else if (e === "kg" || e === "l") m = Math.ceil(m * 4 - 1e-9) / 4;
+  return { menge: m, einheit: e, exakt: a.menge };
 }
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export { esc };
 
 /** Platzhalter {0001} im Schritttext durch aktuelle Menge + Zutat ersetzen (HTML). */
-export function textAufloesen(text, zutaten, faktor, system) {
+export function textAufloesen(text, zutaten, faktor, system, lang = false) {
   const nachId = Object.fromEntries(zutaten.map((z) => [z.id, z]));
   return esc(text).replace(/\{(\d{4})\}/g, (roh, id) => {
     const z = nachId[id];
     if (!z) return roh; // unbekannte ID bleibt als Klartext stehen (4.7)
-    const { menge, name } = zutatText(z, faktor, system);
+    const { menge, name } = zutatText(z, faktor, system, lang);
     return `<span class="menge">${esc(menge ? `${menge} ${name}` : name)}</span>`;
   });
 }

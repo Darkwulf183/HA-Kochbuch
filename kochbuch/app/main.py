@@ -1,0 +1,495 @@
+"""HA-Kochbuch – FastAPI-Anwendung."""
+from __future__ import annotations
+import logging
+import httpx
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import importer, ki
+from .dateien import Dateiablage, DateiFehler
+from .db import Datenbank
+from .einstellungen import Einstellungen, EinstellungsSpeicher
+from .ha import HAFehler, HomeAssistant
+from .kochen import Kochen
+from .mengen import skalieren, zahl_de
+from .models import ImportAnfrage, Rezept, RezeptBasis, RezeptEingabe, Umrechnen
+
+logging.basicConfig(level=os.environ.get("KOCHBUCH_LOG", "INFO"))
+STATIC = Path(__file__).parent / "static"
+
+
+def daten_ordner() -> Path:
+    if os.environ.get("SUPERVISOR_TOKEN"):  # als HA-Add-on: /data wird vom Supervisor gesichert
+        return Path("/data")
+    return Path(os.environ.get("KOCHBUCH_DATEN", "daten"))
+
+
+@asynccontextmanager
+async def lebenszyklus(app: FastAPI):
+    ordner = daten_ordner()
+    db = Datenbank(ordner / "kochbuch.db")
+    if os.environ.get("KOCHBUCH_TESTREZEPT", "1") == "1":
+        db.testrezept_anlegen()
+    app.state.db = db
+    app.state.einst = EinstellungsSpeicher(db.con)
+    app.state.dateien = Dateiablage(ordner / "dateien")
+    app.state.ha_transport = getattr(app.state, "ha_transport", None)
+    app.state.ki_transport = getattr(app.state, "ki_transport", None)
+    app.state.bild_transport = getattr(app.state, "bild_transport", None)
+    app.state.kochen = Kochen(db.con, app.state.einst.laden, lambda e: _ha_aus(app, e))
+    if os.environ.get("KOCHBUCH_TIMER_SCHLEIFE", "1") == "1":
+        app.state.kochen.starten()
+    yield
+    await app.state.kochen.stoppen()
+    db.con.close()
+
+
+def _ha_aus(app: FastAPI, e: Einstellungen) -> HomeAssistant:
+    return HomeAssistant(e.ha_url, e.ha_token, transport=app.state.ha_transport)
+
+
+app = FastAPI(title="HA-Kochbuch", lifespan=lebenszyklus)
+
+
+# Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
+# nur aus dem Event-Loop-Thread benutzt wird (keine parallelen Thread-Zugriffe).
+
+
+def _db(request: Request) -> Datenbank:
+    return request.app.state.db
+
+
+def _einst(request: Request) -> Einstellungen:
+    return request.app.state.einst.laden()
+
+
+def _kochen(request: Request) -> Kochen:
+    return request.app.state.kochen
+
+
+def _rezept(request: Request, rid: int) -> Rezept:
+    r = _db(request).holen(rid)
+    if not r:
+        raise HTTPException(404, "Rezept nicht gefunden")
+    return r
+
+
+def _basis(r: Rezept) -> RezeptBasis:
+    return RezeptBasis(**r.model_dump(exclude={"id", "erstellt", "geaendert", "warnungen"}))
+
+
+@app.exception_handler(RequestValidationError)
+async def validierungsfehler(request: Request, exc: RequestValidationError):
+    """Fehlermeldungen auf Deutsch und lesbar für das Frontend."""
+    meldungen = []
+    for f in exc.errors():
+        ort = ".".join(str(x) for x in f["loc"] if x != "body")
+        text = f["msg"].removeprefix("Value error, ")
+        if f["type"] in ("missing", "int_type", "int_parsing") and "grund_portionen" in ort:
+            text = "Bitte angeben, für wie viele Personen das Rezept gedacht ist."
+        meldungen.append(f"{ort}: {text}" if ort and "grund_portionen" not in ort else text)
+    return JSONResponse(status_code=422, content={"detail": meldungen})
+
+
+# ====================================================================== Rezepte
+
+@app.get("/api/rezepte", response_model=list[Rezept])
+async def rezepte(request: Request):
+    return _db(request).alle()
+
+
+@app.get("/api/rezepte/{rid}", response_model=Rezept)
+async def rezept(rid: int, request: Request):
+    return _rezept(request, rid)
+
+
+MAX_WEBBILD = 10 * 1024 * 1024
+
+
+async def _bild_lokal(request: Request, daten: RezeptEingabe) -> None:
+    """Web-Bild einmalig herunterladen und lokal ablegen: so bleibt es erhalten,
+    auch wenn die Quelle verschwindet, und der Ausdruck braucht kein Internet.
+    Die Herkunft wandert nach bild_quelle (Quellenangabe). Klappt der Download
+    nicht, bleibt die Adresse einfach stehen."""
+    url = daten.bild or ""
+    if not url.startswith(("http://", "https://")):
+        return
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True,
+                                     transport=request.app.state.bild_transport,
+                                     headers={"User-Agent": "HA-Kochbuch/1.0"}) as c:
+            antwort = await c.get(url)
+        typ = antwort.headers.get("content-type", "").split(";")[0].strip()
+        if antwort.status_code != 200 or not typ.startswith("image/") or len(antwort.content) > MAX_WEBBILD:
+            return
+        name, _, _ = request.app.state.dateien.speichern(antwort.content, typ)
+    except (httpx.HTTPError, DateiFehler, OSError, ValueError):
+        return
+    daten.bild = f"api/dateien/{name}"
+    daten.bild_quelle = daten.bild_quelle or url
+
+
+@app.post("/api/rezepte", response_model=Rezept, status_code=201)
+async def anlegen(daten: RezeptEingabe, request: Request):
+    await _bild_lokal(request, daten)
+    return _db(request).anlegen(daten)
+
+
+@app.put("/api/rezepte/{rid}", response_model=Rezept)
+async def speichern(rid: int, daten: RezeptEingabe, request: Request):
+    await _bild_lokal(request, daten)
+    r = _db(request).speichern(rid, daten)
+    if not r:
+        raise HTTPException(404, "Rezept nicht gefunden")
+    return r
+
+
+@app.delete("/api/rezepte/{rid}", status_code=204)
+async def loeschen(rid: int, request: Request):
+    if not _db(request).loeschen(rid):
+        raise HTTPException(404, "Rezept nicht gefunden")
+
+
+@app.post("/api/rezepte/{rid}/grundportionen")
+async def grundportionen(rid: int, u: Umrechnen, request: Request, vorschau: bool = False):
+    """Abschnitt 4.0: „Grundportionen korrigieren“ (mengen_umrechnen = false)
+    oder „Rezept auf neue Grundmenge umrechnen“ (true). Mit ?vorschau=1 wird
+    nur das Vorher/Nachher-Beispiel geliefert."""
+    r = _rezept(request, rid)
+    faktor = u.neue_portionen / r.grund_portionen
+    neu = r.model_copy(deep=True)
+    neu.grund_portionen = u.neue_portionen
+    neu.zuletzt_gewaehlte_portionen = None
+    beispiele = []
+    if u.mengen_umrechnen:
+        for z in neu.zutaten:
+            alt = z.menge
+            z.menge = skalieren(z.menge, z.einheit, faktor)
+            if alt is not None and len(beispiele) < 3:
+                e = f" {z.einheit}" if z.einheit else ""
+                beispiele.append(f"{zahl_de(alt)}{e} {z.name} → {zahl_de(z.menge)}{e}")
+    if vorschau:
+        return {"beispiele": beispiele, "faktor": faktor}
+    return _db(request).speichern(rid, _basis(neu))
+
+
+@app.post("/api/rezepte/{rid}/portionen-merken", response_model=Rezept)
+async def portionen_merken(rid: int, request: Request, portionen: float):
+    r = _rezept(request, rid)
+    if portionen <= 0:
+        raise HTTPException(422, "Portionen müssen größer als 0 sein")
+    r.zuletzt_gewaehlte_portionen = portionen
+    return _db(request).speichern(rid, _basis(r))
+
+
+@app.post("/api/pruefen")
+async def pruefen(daten: RezeptBasis):
+    """Warnungen für den Editor (z. B. unbekannte Platzhalter, 4.7)."""
+    return {"warnungen": daten.pruefen()}
+
+
+# ====================================================================== Import
+
+@app.post("/api/import/link")
+async def import_link(a: ImportAnfrage):
+    try:
+        return await importer.entwurf_aus_url(a.url.strip())
+    except importer.ImportFehler as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@app.post("/api/import/ki")
+async def import_ki(request: Request, dateien: list[UploadFile] = File(...), wunsch: str = Form("")):
+    ablage: Dateiablage = request.app.state.dateien
+    eingaben, namen = [], []
+    for f in dateien:
+        try:
+            name, inhalt, mime = ablage.speichern(await f.read(), f.content_type or "")
+        except DateiFehler as e:
+            raise HTTPException(422, f"{f.filename}: {e}") from e
+        namen.append(name)
+        eingaben.append(ki.Datei(inhalt, mime))
+    try:
+        entwurf = await ki.auslesen(_einst(request), eingaben, wunsch, transport=request.app.state.ki_transport)
+    except ki.KIFehler as e:
+        raise HTTPException(422, str(e)) from e
+    entwurf["originale"] = namen
+    erstes_bild = next((n for n in namen if n.endswith(".jpg")), None)
+    entwurf["bild"] = f"api/dateien/{erstes_bild}" if erstes_bild else None
+    return entwurf
+
+
+@app.get("/api/ki/anbieter")
+async def ki_anbieter():
+    return ki.ANBIETER
+
+
+@app.post("/api/ki/test")
+async def ki_test(request: Request):
+    try:
+        return {"meldung": await ki.verbindung_testen(_einst(request), transport=request.app.state.ki_transport)}
+    except ki.KIFehler as e:
+        raise HTTPException(422, str(e)) from e
+
+
+# ====================================================================== Dateien
+
+@app.post("/api/dateien")
+async def datei_hochladen(request: Request, datei: UploadFile = File(...)):
+    try:
+        name, _, mime = request.app.state.dateien.speichern(await datei.read(), datei.content_type or "")
+    except DateiFehler as e:
+        raise HTTPException(422, str(e)) from e
+    return {"name": name, "url": f"api/dateien/{name}", "typ": mime}
+
+
+@app.get("/api/dateien/{name}", include_in_schema=False)
+async def datei(name: str, request: Request):
+    try:
+        return FileResponse(request.app.state.dateien.pfad(name), headers={"Cache-Control": "max-age=31536000, immutable"})
+    except DateiFehler as e:
+        raise HTTPException(404, str(e)) from e
+
+
+# ====================================================================== Einstellungen
+
+@app.get("/api/einstellungen")
+async def einstellungen_lesen(request: Request):
+    return _einst(request).oeffentlich()
+
+
+@app.put("/api/einstellungen")
+async def einstellungen_speichern(daten: dict, request: Request):
+    try:
+        return request.app.state.einst.speichern(daten).oeffentlich()
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+# ====================================================================== Home Assistant
+
+def _ha(request: Request) -> HomeAssistant:
+    return _ha_aus(request.app, _einst(request))
+
+
+@app.get("/api/ha/status")
+async def ha_status(request: Request):
+    ha = _ha(request)
+    antwort = {"addon": ha.addon, "eingerichtet": ha.eingerichtet, "verbunden": False,
+               "meldungen": _kochen(request).meldungen}
+    if ha.eingerichtet:
+        try:
+            antwort.update(await ha.pruefen(), verbunden=True)
+        except HAFehler as e:
+            antwort["fehler"] = str(e)
+    return antwort
+
+
+@app.get("/api/ha/entitaeten")
+async def ha_entitaeten(request: Request, praefix: str):
+    try:
+        liste = await _ha(request).zustaende(praefix)
+    except HAFehler as e:
+        raise HTTPException(502, str(e)) from e
+    return [{"entity_id": z["entity_id"], "name": z.get("attributes", {}).get("friendly_name") or z["entity_id"]}
+            for z in sorted(liste, key=lambda z: z["entity_id"])]
+
+
+@app.get("/api/ha/notify-dienste")
+async def ha_notify(request: Request):
+    try:
+        dienste = await _ha(request)._anfrage("GET", "/api/services")
+    except HAFehler as e:
+        raise HTTPException(502, str(e)) from e
+    notify = next((d for d in dienste if d["domain"] == "notify"), {"services": {}})
+    return sorted(k for k in notify["services"] if k not in ("send_message", "persistent_notification"))
+
+
+@app.post("/api/ha/timer-helfer")
+async def ha_timer_helfer(request: Request, anzahl: int = 4):
+    try:
+        entitaeten = await _ha(request).timer_helfer_anlegen(anzahl)
+    except HAFehler as e:
+        raise HTTPException(502, str(e)) from e
+    return request.app.state.einst.speichern({"timer_entitaeten": entitaeten}).oeffentlich()
+
+
+@app.post("/api/ha/test-meldung")
+async def ha_test_meldung(request: Request):
+    k = _kochen(request)
+    k.meldungen = []
+    await k._ablauf_melden({"id": 0, "name": "Test", "rezept_id": None, "schritt_id": None})
+    return {"meldungen": k.meldungen}
+
+
+class EinkaufEintrag(BaseModel):
+    text: str = Field(min_length=1)
+    beschreibung: str = ""
+
+
+class Einkauf(BaseModel):
+    liste: str = Field(pattern=r"^todo\.")
+    eintraege: list[EinkaufEintrag]
+    rezept_id: Optional[int] = None
+    portionen: Optional[float] = None
+
+
+@app.post("/api/einkauf")
+async def einkauf(e: Einkauf, request: Request):
+    """Zutaten als Einträge auf eine HA-To-do-Liste setzen (Abschnitt 4.2)."""
+    ha = _ha(request)
+    try:
+        for eintrag in e.eintraege:
+            daten = {"entity_id": e.liste, "item": eintrag.text}
+            if eintrag.beschreibung:
+                daten["description"] = eintrag.beschreibung
+            await ha.dienst("todo", "add_item", daten)
+    except HAFehler as fehler:
+        raise HTTPException(502, str(fehler)) from fehler
+    request.app.state.einst.speichern({"einkauf_zielliste": e.liste})
+    if e.rezept_id and e.portionen:
+        r = _db(request).holen(e.rezept_id)
+        if r:
+            r.zuletzt_gewaehlte_portionen = e.portionen
+            _db(request).speichern(r.id, _basis(r))
+    return {"anzahl": len(e.eintraege)}
+
+
+# ====================================================================== Timer
+
+class TimerStart(BaseModel):
+    name: str = Field(min_length=1)
+    sekunden: int = Field(gt=0)
+    sitzung_id: Optional[int] = None
+    rezept_id: Optional[int] = None
+    schritt_id: Optional[str] = None
+
+
+@app.get("/api/timer")
+async def timer_liste(request: Request, sitzung_id: Optional[int] = None):
+    return _kochen(request).timer_liste(sitzung_id)
+
+
+@app.post("/api/timer", status_code=201)
+async def timer_start(t: TimerStart, request: Request):
+    return await _kochen(request).timer_starten(t.name, t.sekunden, t.sitzung_id, t.rezept_id, t.schritt_id)
+
+
+@app.post("/api/timer/{tid}/{aktion}")
+async def timer_aktion(tid: int, aktion: str, request: Request, sekunden: int = 60):
+    if aktion not in ("pause", "fortsetzen", "plus", "minus", "stopp", "quittieren"):
+        raise HTTPException(404, "Unbekannte Aktion")
+    t = await _kochen(request).timer_aktion(tid, aktion, sekunden)
+    if not t:
+        raise HTTPException(404, "Timer nicht gefunden")
+    return t
+
+
+# ====================================================================== Kochsitzungen
+
+class SitzungStart(BaseModel):
+    rezept_id: int
+    portionen: float = Field(gt=0)
+    schritt_id: Optional[str] = None
+
+
+class SitzungEreignis(BaseModel):
+    typ: str = Field(pattern=r"^(schritt|pause_start|pause_ende|portionen)$")
+    schritt_id: Optional[str] = None
+    portionen: Optional[float] = None
+
+
+class SitzungAbschluss(BaseModel):
+    speichern: bool
+    bewertung: Optional[int] = Field(default=None, ge=1, le=5)
+    notiz: Optional[str] = None
+
+
+@app.post("/api/sitzungen", status_code=201)
+async def sitzung_start(s: SitzungStart, request: Request):
+    r = _rezept(request, s.rezept_id)
+    schritt = s.schritt_id or (r.schritte[0].id if r.schritte else None)
+    return await _kochen(request).sitzung_starten(r.id, s.portionen, schritt, r.titel)
+
+
+@app.get("/api/sitzungen/{sid}")
+async def sitzung(sid: int, request: Request):
+    s = _kochen(request).sitzung_holen(sid)
+    if not s:
+        raise HTTPException(404, "Sitzung nicht gefunden")
+    return s
+
+
+@app.post("/api/sitzungen/{sid}/ereignis")
+async def sitzung_ereignis(sid: int, e: SitzungEreignis, request: Request):
+    k = _kochen(request)
+    s = k.sitzung_holen(sid)
+    if not s:
+        raise HTTPException(404, "Sitzung nicht gefunden")
+    r = _db(request).holen(s["rezept_id"])
+    schritt_titel = next((x.titel for x in r.schritte if x.id == e.schritt_id), "") if r else ""
+    neu = await k.sitzung_ereignis(sid, e.typ, e.schritt_id, e.portionen, r.titel if r else "", schritt_titel)
+    if not neu:
+        raise HTTPException(409, "Sitzung ist bereits beendet")
+    return neu
+
+
+@app.post("/api/sitzungen/{sid}/abschluss")
+async def sitzung_abschluss(sid: int, a: SitzungAbschluss, request: Request):
+    s = await _kochen(request).sitzung_beenden(sid, a.speichern, a.bewertung, a.notiz)
+    if not s:
+        raise HTTPException(404, "Sitzung nicht gefunden")
+    return s
+
+
+@app.patch("/api/sitzungen/{sid}")
+async def sitzung_aendern(sid: int, daten: dict, request: Request):
+    s = _kochen(request).sitzung_aendern(sid, daten)
+    if not s:
+        raise HTTPException(404, "Sitzung nicht gefunden")
+    return s
+
+
+@app.delete("/api/sitzungen/{sid}", status_code=204)
+async def sitzung_loeschen(sid: int, request: Request):
+    if not _kochen(request).sitzung_loeschen(sid):
+        raise HTTPException(404, "Sitzung nicht gefunden")
+
+
+@app.get("/api/rezepte/{rid}/sitzungen")
+async def rezept_sitzungen(rid: int, request: Request):
+    return _kochen(request).sitzungen(rid)
+
+
+@app.get("/api/rezepte/{rid}/statistik")
+async def rezept_statistik(rid: int, request: Request):
+    return _kochen(request).statistik(rid)
+
+
+# ====================================================================== Frontend (PWA)
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    # Service Worker muss vom Wurzelpfad kommen, damit er die ganze App abdeckt
+    return FileResponse(STATIC / "sw.js", media_type="application/javascript")
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+async def manifest():
+    return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/", include_in_schema=False)
+async def startseite():
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})

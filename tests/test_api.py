@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-SEED = json.loads((Path(__file__).parents[1] / "app/seed/izmir_koefte.json").read_text(encoding="utf-8"))
+SEED = json.loads((Path(__file__).parents[1] / "kochbuch/app/seed/izmir_koefte.json").read_text(encoding="utf-8"))
 
 
 def neues_rezept(**extra):
