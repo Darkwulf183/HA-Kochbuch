@@ -1,5 +1,6 @@
 // Gemeinsame Hilfen für alle Ansichten.
 import { esc, zahlDe, setBrueche } from "./mengen.js";
+import { themaSetzen } from "./thema.js";
 
 export { esc };
 
@@ -32,6 +33,7 @@ export async function einstellungen(neu = false) {
   if (!einstellungenCache || neu) {
     einstellungenCache = await api("einstellungen");
     setBrueche(einstellungenCache.brueche);
+    themaSetzen(einstellungenCache.thema);
   }
   return einstellungenCache;
 }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -48,6 +48,7 @@ class Einstellungen(BaseModel):
 
     # --- Anzeige (4.6) ---
     brueche: bool = False
+    thema: Literal["auto", "hell", "dunkel"] = "auto"                       # auto | hell | dunkel (auto: HA-Design bzw. System)
 
     # --- KI-Import (Abschnitt 6) ---
     ki_anbieter: str = ""                     # claude | openai | gemini | ollama | openai_kompatibel

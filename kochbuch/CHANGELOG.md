@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.5.0 (13.12.2026)
+
+- **Heller Modus**: Unter Einstellungen → Anzeige → Farbschema „Automatisch“,
+  „Hell“ oder „Dunkel“ wählen.
+- Im Home-Assistant-Add-on richtet sich „Automatisch“ nach dem Design, das in
+  Home Assistant eingestellt ist (Profil → Design), und wechselt mit.
+- In der Windows-Version folgt „Automatisch“ der Windows-Einstellung; mit dem
+  Schalter lässt es sich fest auf Hell oder Dunkel stellen.
+
 ## 1.4.1 (13.12.2026)
 
 - In zwei Vorbild-Screenshots der Dokumentation die fremden Essensfotos aus

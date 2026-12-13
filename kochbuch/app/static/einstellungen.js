@@ -1,5 +1,6 @@
 // Einstellungen: Home Assistant, Timer, Ansage, Push, Licht, Einkauf, Anzeige, KI.
 import { api, hinweis, esc, einstellungen, appInfo, ohneHA } from "./hilfen.js";
+import { themaSetzen } from "./thema.js";
 
 const app = document.getElementById("app");
 const GEHEIM = "••••••••";
@@ -94,6 +95,11 @@ export async function zeigeEinstellungen() {
 
       <div class="block">
         <h2>Anzeige</h2>
+        <label>Farbschema <select name="thema">
+          <option value="auto" ${e.thema === "auto" ? "selected" : ""}>Automatisch (${status.addon ? "wie Home Assistant" : "wie das System"})</option>
+          <option value="hell" ${e.thema === "hell" ? "selected" : ""}>Hell</option>
+          <option value="dunkel" ${e.thema === "dunkel" ? "selected" : ""}>Dunkel</option>
+        </select></label>
         ${schalter("brueche", e.brueche, "Brüche statt Dezimalzahlen (½ TL statt 0,5 TL)")}
       </div>
 
@@ -136,7 +142,7 @@ export async function zeigeEinstellungen() {
     const d = {};
     const text = (n) => (f[n] ? f[n].value.trim() : undefined);
     for (const n of ["ha_url", "ha_token", "tts_entitaet", "tts_media_player", "ansage_text", "licht_entitaet", "einkauf_zielliste",
-      "ki_anbieter", "ki_modell", "ki_api_key", "ki_basis_url", "ki_ersatz_anbieter", "ki_ersatz_modell", "ki_ersatz_api_key", "ki_ersatz_basis_url"]) {
+      "thema", "ki_anbieter", "ki_modell", "ki_api_key", "ki_basis_url", "ki_ersatz_anbieter", "ki_ersatz_modell", "ki_ersatz_api_key", "ki_ersatz_basis_url"]) {
       if (f[n]) d[n] = text(n);
     }
     for (const n of ["tts_aktiv", "push_aktiv", "licht_aktiv", "status_sensor", "einkauf_aufrunden", "brueche"]) d[n] = f[n].checked;
@@ -198,7 +204,14 @@ export async function zeigeEinstellungen() {
     } catch (err) { hinweis(err.message); }
     b.disabled = false;
   };
-  f.onchange = (ev) => {
+  f.onchange = async (ev) => {
+    if (ev.target.name === "thema") {
+      // sofort umschalten und merken, ohne auf „Speichern“ zu warten
+      themaSetzen(ev.target.value);
+      try { await api("einstellungen", { method: "PUT", body: { thema: ev.target.value } }); await einstellungen(true); }
+      catch (err) { hinweis(err.message); }
+      return;
+    }
     if (ev.target.dataset.a === "ki-wechsel") {
       const p = ev.target.name.replace("anbieter", "");
       f[`${p}modell`].placeholder = anbieter[ev.target.value]?.modell || "";

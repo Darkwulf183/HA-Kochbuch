@@ -103,3 +103,12 @@ def test_info_modus(client, monkeypatch):
     assert info["modus"] == "server" and info["ha"] is False and info["version"]
     monkeypatch.setenv("KOCHBUCH_MODUS", "windows")
     assert client.get("/api/info").json()["modus"] == "windows"
+
+
+def test_thema_einstellung(client):
+    assert client.get("/api/einstellungen").json()["thema"] == "auto"
+    assert client.put("/api/einstellungen", json={"thema": "hell"}).status_code == 200
+    assert client.get("/api/einstellungen").json()["thema"] == "hell"
+    # Unsinn wird abgelehnt, alter Wert bleibt
+    assert client.put("/api/einstellungen", json={"thema": "lila"}).status_code >= 400
+    assert client.get("/api/einstellungen").json()["thema"] == "hell"

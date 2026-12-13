@@ -14,6 +14,61 @@
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --r-karte: 28px;
   --r-kasten: 18px;
+  --karte: #202020;
+  --sheet: #222;
+  --haupt-bg: #ececec;
+  --haupt-fg: #111;
+  --haupt-hover: #fff;
+  --haupt-klein: #555;
+  --stark: #fff;
+  --gelb-bg: #2b2614;
+  --gelb-rand: #5c4d1f;
+  --rot-bg: #2d1717;
+  --rot-rand: #6b2b2b;
+  --gefahr-bg: #ff8a8a;
+  --gefahr-fg: #111;
+  --ok: #7bd88f;
+  --leiste: rgba(26,26,26,.92);
+  --pause-bg: rgba(15,15,15,.94);
+  --kachel-a: #2f2f2f;
+  --kachel-b: #242424;
+  --plan: #232323;
+  --code-bg: #111;
+  color-scheme: dark;
+}
+/* Heller Modus (CLAUDE.md 4.9): im Add-on nach dem HA-Design, sonst Schalter
+   in den Einstellungen bzw. Systemeinstellung. Gesetzt über html[data-thema]. */
+html[data-thema="hell"] {
+  --bg: #f6f4f0;
+  --flaeche: #e9e6e0;
+  --flaeche-hell: #dedad2;
+  --linie: #d9d4cb;
+  --text: #1d1b18;
+  --grau: #5c574f;
+  --grau-dunkel: #8a847a;
+  --rot: #c0392b;
+  --gelb: #7a5700;
+  --karte: #ffffff;
+  --sheet: #ffffff;
+  --haupt-bg: #1d1b18;
+  --haupt-fg: #ffffff;
+  --haupt-hover: #000;
+  --haupt-klein: #ccc;
+  --stark: #000;
+  --gelb-bg: #fbf3dc;
+  --gelb-rand: #e6d29a;
+  --rot-bg: #fbe4e1;
+  --rot-rand: #e8b4ad;
+  --gefahr-bg: #c0392b;
+  --gefahr-fg: #fff;
+  --ok: #2e7d32;
+  --leiste: rgba(246,244,240,.92);
+  --pause-bg: rgba(246,244,240,.96);
+  --kachel-a: #e6e2da;
+  --kachel-b: #efece6;
+  --plan: #f1eee8;
+  --code-bg: #ece8e1;
+  color-scheme: light;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
@@ -26,8 +81,8 @@ h1, h2, h3 { margin: 0; }
 button, .knopf { font: inherit; color: var(--text); background: var(--flaeche); border: 0; border-radius: 999px; padding: 10px 18px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 button:hover, .knopf:hover { background: var(--flaeche-hell); }
 button:disabled { opacity: .4; cursor: default; }
-.haupt { background: #ececec; color: #111; font-weight: 600; }
-.haupt:hover { background: #fff; }
+.haupt { background: var(--haupt-bg); color: var(--haupt-fg); font-weight: 600; }
+.haupt:hover { background: var(--haupt-hover); }
 .gefahr { color: var(--rot); }
 .symbol { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 10px; background: transparent; color: var(--grau); }
 .symbol:hover { background: var(--flaeche); color: var(--text); }
@@ -48,7 +103,7 @@ button:disabled { opacity: .4; cursor: default; }
 .leer { color: var(--grau); text-align: center; padding: 48px 0; }
 
 /* ---------- Rezept-Übersicht (Vorbild: Bild 4) ---------- */
-.karte { background: #202020; border-radius: var(--r-karte); overflow: hidden; }
+.karte { background: var(--karte); border-radius: var(--r-karte); overflow: hidden; }
 .karte .koerper { padding: 22px 22px 26px; }
 .titelbild { position: relative; }
 .titelbild img { width: 100%; max-height: 340px; object-fit: cover; display: block; }
@@ -65,7 +120,7 @@ button:disabled { opacity: .4; cursor: default; }
 .regler-info button { background: none; padding: 0 0 0 6px; color: var(--grau); text-decoration: underline; font-size: 13px; }
 .umschalter { display: inline-flex; background: var(--flaeche); border-radius: 999px; padding: 3px; }
 .umschalter button { padding: 5px 12px; font-size: 13px; background: transparent; color: var(--grau); }
-.umschalter button.aktiv { background: #ececec; color: #111; }
+.umschalter button.aktiv { background: var(--haupt-bg); color: var(--haupt-fg); }
 .abschnitt { font-size: 18px; font-weight: 700; margin: 26px 0 10px; }
 .zutaten { list-style: none; margin: 0; padding: 0; }
 .zutaten li { padding: 3px 0; }
@@ -75,7 +130,7 @@ button:disabled { opacity: .4; cursor: default; }
 .schritte li { display: grid; grid-template-columns: 30px 1fr; gap: 14px; padding: 9px 0; }
 .schritte .nr { width: 28px; height: 28px; border-radius: 50%; background: var(--flaeche); color: var(--grau); display: grid; place-items: center; font-size: 13px; margin-top: 1px; }
 .schritte .titel { font-weight: 700; }
-.menge { font-weight: 600; color: #fff; }
+.menge { font-weight: 600; color: var(--stark); }
 .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--flaeche); color: var(--grau); border-radius: 6px; padding: 0 7px; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: 1px; }
 .notizen { background: var(--flaeche); border-radius: var(--r-kasten); padding: 16px 18px; margin-top: 24px; }
 .notizen h3 { font-size: 15px; margin-bottom: 4px; }
@@ -89,7 +144,7 @@ input, textarea, select { font: inherit; color: var(--text); background: var(--f
 textarea { resize: vertical; min-height: 70px; }
 input:focus, textarea:focus, select:focus { outline: none; border-color: var(--grau-dunkel); }
 .pflicht-fehlt { border-color: var(--rot) !important; }
-.block { background: #202020; border-radius: var(--r-kasten); padding: 16px; display: grid; gap: 12px; }
+.block { background: var(--karte); border-radius: var(--r-kasten); padding: 16px; display: grid; gap: 12px; }
 .block h2 { font-size: 17px; }
 .portionen-block { border: 1px solid var(--linie); }
 .portionen-block .frage { color: var(--text); font-size: 16px; font-weight: 600; }
@@ -98,31 +153,31 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--g
 .portionen-zeile select { width: auto; }
 .portionen-zeile button { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 22px; }
 .feldhinweis { color: var(--grau-dunkel); font-size: 13px; }
-.erkannt { background: #2b2614; border: 1px solid #5c4d1f; color: var(--gelb); border-radius: 12px; padding: 10px 12px; }
-.erkannt.fehlt { background: #2d1717; border-color: #6b2b2b; color: var(--rot); }
+.erkannt { background: var(--gelb-bg); border: 1px solid var(--gelb-rand); color: var(--gelb); border-radius: 12px; padding: 10px 12px; }
+.erkannt.fehlt { background: var(--rot-bg); border-color: var(--rot-rand); color: var(--rot); }
 .check { display: flex; gap: 10px; align-items: center; color: var(--text); font-size: 15px; }
 .check input { width: 22px; height: 22px; }
 .zeile-zutat { display: grid; grid-template-columns: 56px 90px 110px 1fr 40px; gap: 8px; align-items: center; }
 .zeile-zutat .id { color: var(--grau-dunkel); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
 .schritt-edit { display: grid; gap: 8px; padding: 12px; background: var(--flaeche); border-radius: 14px; }
 .schritt-edit .oben { display: grid; grid-template-columns: 1fr 130px auto; gap: 8px; align-items: center; }
-.schritt-edit input, .schritt-edit textarea, .schritt-edit select { background: #222; }
+.schritt-edit input, .schritt-edit textarea, .schritt-edit select { background: var(--sheet); }
 .einfuegen { display: flex; flex-wrap: wrap; gap: 6px; }
-.einfuegen button { padding: 3px 10px; font-size: 12px; background: #222; color: var(--grau); }
+.einfuegen button { padding: 3px 10px; font-size: 12px; background: var(--sheet); color: var(--grau); }
 .vorschau-text { color: var(--grau); font-size: 14px; }
-.warnungen { background: #2d1717; color: var(--rot); border-radius: 12px; padding: 10px 14px; margin: 0; }
+.warnungen { background: var(--rot-bg); color: var(--rot); border-radius: 12px; padding: 10px 14px; margin: 0; }
 .fehler { color: var(--rot); }
 .leiste { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end; padding: 14px 0; background: linear-gradient(transparent, var(--bg) 30%); }
 .grund-aktionen { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ---------- Dialog ---------- */
-dialog { background: #222; color: var(--text); border: 0; border-radius: var(--r-karte); padding: 22px; width: min(460px, 92vw); }
+dialog { background: var(--sheet); color: var(--text); border: 0; border-radius: var(--r-karte); padding: 22px; width: min(460px, 92vw); }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 dialog h2 { font-family: var(--serif); font-size: 24px; margin-bottom: 8px; }
 dialog .beispiele { background: var(--flaeche); border-radius: 12px; padding: 10px 14px; color: var(--grau); font-size: 14px; }
 dialog .knoepfe { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
-#hinweis { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: #ececec; color: #111; padding: 10px 18px; border-radius: 999px; transition: transform .25s; font-size: 15px; max-width: 90vw; z-index: 10; }
+#hinweis { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); background: var(--haupt-bg); color: var(--haupt-fg); padding: 10px 18px; border-radius: 999px; transition: transform .25s; font-size: 15px; max-width: 90vw; z-index: 10; }
 #hinweis:empty { display: none; }
 .einfuegen-box summary { color: var(--grau); font-size: 13px; cursor: pointer; margin-bottom: 6px; }
 #hinweis.sichtbar { transform: translateX(-50%) translateY(0); }
@@ -139,14 +194,14 @@ dialog .knoepfe { display: flex; justify-content: flex-end; gap: 8px; margin-top
 
 /* ---------- Ergänzungen Stufe 2/3 ---------- */
 .suche { margin-bottom: 14px; }
-.ok { color: #7bd88f; }
+.ok { color: var(--ok); }
 .statistik { display: grid; gap: 2px; margin-top: 8px; font-size: 14px; }
 .zutaten li label { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
-.zutaten li input[type=checkbox] { width: 18px; height: 18px; padding: 0; flex: none; accent-color: #ececec; transform: translateY(3px); }
+.zutaten li input[type=checkbox] { width: 18px; height: 18px; padding: 0; flex: none; accent-color: var(--haupt-bg); transform: translateY(3px); }
 .zutaten li.abgehakt span { text-decoration: line-through; color: var(--grau-dunkel); }
 button.chip { border-radius: 6px; padding: 0 7px; font-size: 13px; background: var(--flaeche); color: var(--grau); }
 button.chip:hover { color: var(--text); }
-.weiterkochen { display: block; background: #ececec; color: #111; text-decoration: none; border-radius: 14px; padding: 10px 16px; margin-bottom: 12px; font-weight: 600; }
+.weiterkochen { display: block; background: var(--haupt-bg); color: var(--haupt-fg); text-decoration: none; border-radius: 14px; padding: 10px 16px; margin-bottom: 12px; font-weight: 600; }
 .verlauf { margin-top: 18px; color: var(--grau); }
 .verlauf summary { cursor: pointer; padding: 6px 0; }
 .verlauf ul { list-style: none; padding: 0; margin: 0; }
@@ -155,7 +210,7 @@ button.chip:hover { color: var(--text); }
 .originale h3 { width: 100%; font-size: 15px; margin: 18px 0 4px; }
 .originale div { display: flex; gap: 10px; flex-wrap: wrap; }
 .originale img { height: 90px; border-radius: 10px; display: block; }
-.unsicher { background: #2b2614; border: 1px solid #5c4d1f; color: var(--gelb); border-radius: 14px; padding: 10px 16px; margin-bottom: 14px; }
+.unsicher { background: var(--gelb-bg); border: 1px solid var(--gelb-rand); color: var(--gelb); border-radius: 14px; padding: 10px 16px; margin-bottom: 14px; }
 .unsicher ul { margin: 6px 0 0; padding-left: 18px; }
 .bild-vorschau { max-width: 100%; max-height: 240px; border-radius: 14px; object-fit: cover; }
 .datei-wahl { cursor: pointer; }
@@ -165,18 +220,18 @@ button.chip:hover { color: var(--text); }
 .vorschau-bilder figure { margin: 0; position: relative; width: 100px; }
 .vorschau-bilder img, .vorschau-bilder .pdf { width: 100px; height: 100px; object-fit: cover; border-radius: 10px; display: grid; place-items: center; background: var(--flaeche); color: var(--grau); }
 .vorschau-bilder figcaption { font-size: 11px; color: var(--grau-dunkel); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mini { width: 22px; height: 22px; padding: 0; justify-content: center; font-size: 11px; border-radius: 50%; background: rgba(0,0,0,.6); }
+.mini { width: 22px; height: 22px; padding: 0; justify-content: center; font-size: 11px; border-radius: 50%; background: var(--flaeche-hell); }
 .vorschau-bilder .mini { position: absolute; top: 4px; right: 4px; }
 .einstellungen h3 { font-size: 15px; margin: 6px 0 0; }
 .faktoren { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .checkliste { display: grid; gap: 6px; }
-.gefahr-hell { background: #ff8a8a; color: #111; }
+.gefahr-hell { background: var(--gefahr-bg); color: var(--gefahr-fg); }
 
 /* Timer-Leiste (außerhalb des Kochmodus) */
-.timerleiste { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 16px; background: rgba(26,26,26,.92); backdrop-filter: blur(8px); justify-content: center; }
+.timerleiste { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 16px; background: var(--leiste); backdrop-filter: blur(8px); justify-content: center; }
 .k-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--flaeche); border-radius: 999px; padding: 6px 12px; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
-.k-chip.abgelaufen { background: #ececec; color: #111; animation: puls 1s infinite; }
-.k-chip.abgelaufen .mini { background: rgba(0,0,0,.15); color: #111; }
+.k-chip.abgelaufen { background: var(--haupt-bg); color: var(--haupt-fg); animation: puls 1s infinite; }
+.k-chip.abgelaufen .mini { background: rgba(0,0,0,.15); color: var(--haupt-fg); }
 @keyframes puls { 50% { opacity: .6; } }
 
 /* ---------- Kochmodus (Vorbild Bild 2/3) ---------- */
@@ -197,16 +252,16 @@ body.im-kochmodus main { max-width: none; padding: 0; }
 .k-punkte button { width: 8px; height: 8px; padding: 0; border-radius: 99px; background: var(--grau-dunkel); transition: width .2s; }
 .k-punkte button::after { content: ""; position: absolute; inset: -10px; }
 .k-punkte button { position: relative; }
-.k-punkte button.aktiv { width: 28px; background: #fff; }
+.k-punkte button.aktiv { width: 28px; background: var(--haupt-hover); }
 .k-leiste { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
 .k-leiste .k-chip { border: 0; cursor: pointer; }
 .k-inhalt { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 18px; padding: 20px 0; max-width: 860px; margin: 0 auto; width: 100%; }
 .k-schritt { font-size: clamp(34px, 6vw, 60px); font-weight: 500; line-height: 1.1; }
 .k-zutaten { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .k-zutaten li { background: var(--flaeche); border-radius: 999px; padding: 6px 14px; font-size: clamp(14px, 1.8vw, 18px); color: var(--grau); }
-.k-zutaten li b { color: #fff; }
+.k-zutaten li b { color: var(--stark); }
 .k-text { font-size: clamp(20px, 2.8vw, 30px); line-height: 1.45; color: var(--grau); margin: 0; }
-.k-text .menge { color: #fff; font-weight: 700; }
+.k-text .menge { color: var(--stark); font-weight: 700; }
 .k-eigen { color: var(--grau-dunkel); font-size: 15px; margin: 0; }
 .k-timer { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .k-zeit { font-size: clamp(40px, 7vw, 72px); font-variant-numeric: tabular-nums; line-height: 1; }
@@ -221,7 +276,7 @@ body.im-kochmodus main { max-width: none; padding: 0; }
 .k-fuss > :last-child { justify-self: end; }
 .k-fuss button { padding: 14px 30px; font-size: 17px; }
 .k-fuss span { color: var(--grau); }
-.k-pause { position: fixed; inset: 0; background: rgba(15,15,15,.94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 20; text-align: center; padding: 20px; }
+.k-pause { position: fixed; inset: 0; background: var(--pause-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 20; text-align: center; padding: 20px; }
 .k-pause .serif { font-size: 56px; }
 .k-pause p { color: var(--grau); }
 .abschluss .k-inhalt { justify-content: flex-start; padding-top: 6vh; }
@@ -236,7 +291,7 @@ body.im-kochmodus main { max-width: none; padding: 0; }
 /* ---------- Einkaufsfenster (Bottom Sheet, 4.2) ---------- */
 .sheet-huelle { position: fixed; inset: 0; background: rgba(0,0,0,0); z-index: 30; display: flex; align-items: flex-end; justify-content: center; transition: background .25s; }
 .sheet-huelle.offen { background: rgba(0,0,0,.6); }
-.sheet { background: #222; width: min(640px, 100%); max-height: 92vh; max-height: 92dvh; overflow-y: auto; border-radius: 28px 28px 0 0; padding: 10px 20px max(20px, env(safe-area-inset-bottom)); display: grid; gap: 14px; transform: translateY(100%); transition: transform .25s; }
+.sheet { background: var(--sheet); width: min(640px, 100%); max-height: 92vh; max-height: 92dvh; overflow-y: auto; border-radius: 28px 28px 0 0; padding: 10px 20px max(20px, env(safe-area-inset-bottom)); display: grid; gap: 14px; transform: translateY(100%); transition: transform .25s; }
 .sheet-huelle.offen .sheet { transform: none; }
 .sheet-griff { width: 40px; height: 5px; border-radius: 3px; background: var(--grau-dunkel); justify-self: center; }
 .sheet-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -245,7 +300,7 @@ body.im-kochmodus main { max-width: none; padding: 0; }
 .umschalter.breit button { flex: 1; justify-content: center; }
 .schnellwahl { display: flex; gap: 8px; flex-wrap: wrap; }
 .schnellwahl button { min-width: 52px; justify-content: center; font-size: 17px; }
-.schnellwahl button.aktiv { background: #ececec; color: #111; }
+.schnellwahl button.aktiv { background: var(--haupt-bg); color: var(--haupt-fg); }
 .regler.gross button { width: 44px; height: 44px; font-size: 22px; }
 .regler.gross .zahl { font-size: 22px; }
 .gruppen { display: grid; gap: 6px; }
@@ -253,11 +308,11 @@ body.im-kochmodus main { max-width: none; padding: 0; }
 .gruppen-summe { display: grid; border-top: 1px solid var(--linie); padding-top: 8px; font-size: 18px; }
 .profil-neu { display: flex; gap: 8px; }
 .e-liste { display: grid; gap: 2px; }
-.e-zeile { display: flex; gap: 12px; align-items: center; color: var(--text); font-size: 15px; padding: 7px 0; border-bottom: 1px solid #2c2c2c; cursor: pointer; }
-.e-zeile input { width: 20px; height: 20px; flex: none; accent-color: #ececec; }
+.e-zeile { display: flex; gap: 12px; align-items: center; color: var(--text); font-size: 15px; padding: 7px 0; border-bottom: 1px solid var(--linie); cursor: pointer; }
+.e-zeile input { width: 20px; height: 20px; flex: none; accent-color: var(--haupt-bg); }
 .e-zeile.aus span { color: var(--grau-dunkel); }
 .e-zeile small { display: block; color: var(--grau-dunkel); font-size: 12px; }
-.sheet-fuss { display: grid; gap: 10px; position: sticky; bottom: -20px; background: #222; padding: 10px 0; }
+.sheet-fuss { display: grid; gap: 10px; position: sticky; bottom: -20px; background: var(--sheet); padding: 10px 0; }
 button.breit { width: 100%; justify-content: center; padding: 14px; font-size: 16px; }
 
 /* ---------- Druck: schönes Rezeptblatt mit Bild ---------- */
@@ -304,11 +359,11 @@ button.breit { width: 100%; justify-content: center; padding: 14px; font-size: 1
 .filter-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .filter-chips button { padding: 6px 14px; font-size: 14px; border-radius: 999px; }
 .filter-chips button small { color: var(--grau-dunkel); margin-left: 4px; }
-.filter-chips button.aktiv { background: #ececec; color: #111; }
-.filter-chips button.aktiv small { color: #555; }
+.filter-chips button.aktiv { background: var(--haupt-bg); color: var(--haupt-fg); }
+.filter-chips button.aktiv small { color: var(--haupt-klein); }
 .filter-chips button.leise { background: none; color: var(--grau); text-decoration: underline; }
 .filter-chips.tags button { font-size: 13px; padding: 4px 11px; }
-.kachel-leer { aspect-ratio: 16/10; background: linear-gradient(135deg, #2f2f2f, #242424); }
+.kachel-leer { aspect-ratio: 16/10; background: linear-gradient(135deg, var(--kachel-a), var(--kachel-b)); }
 .kachel .tags { font-size: 12px; color: var(--grau-dunkel); }
 .kb-verwalten { margin-bottom: 16px; }
 .kb-verwalten .zeile, .plan-form .zeile { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -323,17 +378,17 @@ button.breit { width: 100%; justify-content: center; padding: 14px; font-size: 1
 .klein-label input { width: 70px; }
 .woche { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 14px 0; }
 .tag { background: var(--flaeche); border-radius: var(--r-kasten); padding: 12px 14px; display: grid; gap: 8px; align-content: start; }
-.tag.heute { outline: 2px solid #ececec; }
+.tag.heute { outline: 2px solid var(--haupt-bg); }
 .tag h2 { font-family: var(--serif); font-size: 20px; margin: 0; }
 .tag h2 span { font-family: var(--sans); font-size: 13px; color: var(--grau-dunkel); font-weight: 400; margin-left: 6px; }
-.plan-eintrag { display: flex; gap: 10px; align-items: center; background: #232323; border-radius: 12px; padding: 8px; }
+.plan-eintrag { display: flex; gap: 10px; align-items: center; background: var(--plan); border-radius: 12px; padding: 8px; }
 .plan-eintrag img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; flex: none; }
 .plan-eintrag > div { flex: 1; display: grid; gap: 1px; min-width: 0; }
 .plan-eintrag a, .plan-eintrag b { color: var(--text); text-decoration: none; font-weight: 600; }
 .tag > button.klein { justify-self: start; background: none; color: var(--grau); padding-left: 0; }
 .mehrere { display: grid; gap: 8px; }
 .mehrere .gruppe { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-code.kopierbar { background: #111; padding: 4px 8px; border-radius: 6px; word-break: break-all; }
+code.kopierbar { background: var(--code-bg); padding: 4px 8px; border-radius: 6px; word-break: break-all; }
 .quelle a.nicht-drucken { margin-right: 14px; color: var(--grau); }
 
 /* ---------- Einkaufsliste drucken (4.8) ---------- */
@@ -353,7 +408,8 @@ code.kopierbar { background: #111; padding: 4px 8px; border-radius: 6px; word-br
 details.ha-optional > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 details.ha-optional[open] > summary { margin-bottom: 12px; }
 details.ha-optional .block { background: none; padding: 12px 0 0; }
-textarea.teil-text { width: 100%; box-sizing: border-box; margin: 8px 0 14px; font: inherit; font-size: 15px; line-height: 1.45; background: var(--flaeche, #2a2a2a); color: inherit; border: 1px solid #444; border-radius: 14px; padding: 12px; resize: vertical; }
+textarea.teil-text { width: 100%; box-sizing: border-box; margin: 8px 0 14px; font: inherit; font-size: 15px; line-height: 1.45; background: var(--flaeche, #2a2a2a); color: inherit; border: 1px solid var(--linie); border-radius: 14px; padding: 12px; resize: vertical; }
 .teil-optionen { display: grid; gap: 10px; margin: 14px 0; }
 .teil-optionen > * { justify-content: center; flex-direction: column; gap: 2px; padding: 14px 18px; }
 .teil-optionen small { font-size: 12px; opacity: .7; font-weight: 400; }
+input[type=checkbox] { accent-color: var(--haupt-bg); }

@@ -61,7 +61,7 @@ def _ha_aus(app: FastAPI, e: Einstellungen) -> HomeAssistant:
     return HomeAssistant(e.ha_url, e.ha_token, transport=app.state.ha_transport)
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="1.4.1", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="1.5.0", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung

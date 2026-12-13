@@ -623,6 +623,18 @@ kochen wollen.
 - Signieren der .exe (sonst Windows-SmartScreen-Warnung beim ersten Start)
 - Automatische Update-Prüfung gegen die GitHub-Releases *(Vorschlag)*
 
+### 4.9 Hell- und Dunkelmodus (Nutzerwunsch 13.12.2026, Version 1.5.0)
+- Einstellung **Farbschema**: Automatisch / Hell / Dunkel (`thema`: auto|hell|dunkel),
+  unter Einstellungen → Anzeige; wirkt sofort beim Umschalten
+- **Add-on:** „Automatisch“ richtet sich nach dem **Design der HA-Oberfläche**
+  (Profil → Design). Die App liest im Ingress-iframe (gleiche Adresse wie HA)
+  die Farbe `--primary-background-color` der HA-Seite, ersatzweise
+  `selectedTheme` aus dem Browserspeicher, und prüft alle 2 s auf Änderungen
+- **Windows/Browser:** „Automatisch“ folgt dem System (`prefers-color-scheme`),
+  Hell/Dunkel per Schalter in den Einstellungen
+- Dunkel bleibt der Look des Vorbilds; Hell: warmes Off-White `#f6f4f0`, weiße
+  Karten, Hauptknopf dunkel. Druckansichten sind immer hell
+
 ---
 
 ## 5. Datenmodell
@@ -840,3 +852,10 @@ Windows: Installer registriert `.granny` unter HKCU; `start.py` gibt die
 Datei per `POST /api/import/vormerken` an den Server (auch an eine laufende
 Instanz über `.nach-vorne`), das Fenster öffnet `#/datei/<id>` → Entwurf.
 iPhone/Add-on können keinen Dateityp registrieren: dort Import über den Knopf.
+
+**Hell-/Dunkelmodus (13.12.2026, Version 1.5.0):** nach 4.9. Alle Bildschirmfarben
+in `style.css` sind CSS-Variablen; `html[data-thema="hell"]` überschreibt sie.
+`static/thema.js` bestimmt den Modus (`themaSetzen` aus `einstellungen()` in
+`hilfen.js`), merkt Wahl und letzten Modus in localStorage gegen Aufblitzen.
+Getestet mit Playwright: System hell/dunkel, Schalter, und eine nachgebaute
+HA-Seite mit `<home-assistant>` und iframe (Umschalten wird erkannt).

@@ -19,6 +19,8 @@ Vorbilds in [`docs/vorbild/`](docs/vorbild).
   gespeichert und immer mit Quellenangabe gezeigt und gedruckt
 - **Druckansicht**: hell, mit Bild, Zutaten und Schritte in zwei Spalten,
   Notizen-Kasten, Quellenangabe – im Browser einfach „Drucken“ oder als PDF
+- **Hell oder Dunkel**: im Add-on automatisch wie das Home-Assistant-Design,
+  unter Windows wie das System oder fest per Schalter (Einstellungen → Anzeige)
 
 **Kochmodus** (Stufe 2)
 - Ein Schritt pro Bildschirm, Punkte-Fortschritt, Wischen, Bildschirm bleibt an
