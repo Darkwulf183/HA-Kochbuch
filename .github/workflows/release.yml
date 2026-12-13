@@ -1,0 +1,39 @@
+# Legt automatisch ein GitHub-Release an, sobald sich die Add-on-Version
+# in kochbuch/config.yaml ändert (Tag v<version>, Text aus CHANGELOG.md).
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [kochbuch/config.yaml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version lesen
+        id: v
+        run: |
+          version=$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' kochbuch/config.yaml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Abschnitt dieser Version aus dem Changelog
+          awk -v v="$version" '/^## /{p = index($0, v) > 0; next} p' kochbuch/CHANGELOG.md > notes.md
+          printf '\n\nInstallation als Home-Assistant-Add-on: siehe README.\n' >> notes.md
+
+      - name: Release anlegen (falls noch nicht vorhanden)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION gibt es schon."
+          else
+            gh release create "v$VERSION" --target "$GITHUB_SHA" \
+              --title "HA-Kochbuch $VERSION" --notes-file notes.md
+          fi
