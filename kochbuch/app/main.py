@@ -45,6 +45,7 @@ async def lebenszyklus(app: FastAPI):
     app.state.einst = EinstellungsSpeicher(db.con)
     app.state.org = Organisation(db.con)
     app.state.dateien = Dateiablage(ordner / "dateien")
+    app.state.vorgemerkt = {}
     app.state.ha_transport = getattr(app.state, "ha_transport", None)
     app.state.ki_transport = getattr(app.state, "ki_transport", None)
     app.state.bild_transport = getattr(app.state, "bild_transport", None)
@@ -60,7 +61,7 @@ def _ha_aus(app: FastAPI, e: Einstellungen) -> HomeAssistant:
     return HomeAssistant(e.ha_url, e.ha_token, transport=app.state.ha_transport)
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="1.3.2", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="1.4.0", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
@@ -124,6 +125,18 @@ async def _bild_lokal(request: Request, daten: RezeptEingabe) -> None:
     Die Herkunft wandert nach bild_quelle (Quellenangabe). Klappt der Download
     nicht, bleibt die Adresse einfach stehen."""
     url = daten.bild or ""
+    if url.startswith("data:image/"):  # Bild aus einer .granny-Datei
+        import base64
+        try:
+            kopf, _, nutzlast = url.partition(",")
+            roh = base64.b64decode(nutzlast, validate=True)
+            if len(roh) > MAX_WEBBILD:
+                raise ValueError("zu groß")
+            name, _, _ = request.app.state.dateien.speichern(roh, kopf[5:].split(";")[0])
+            daten.bild = f"api/dateien/{name}"
+        except (ValueError, DateiFehler, OSError):
+            daten.bild = None
+        return
     if not url.startswith(("http://", "https://")):
         return
     try:
@@ -188,8 +201,36 @@ async def rezept_export(rid: int, request: Request):
     import unicodedata
     ascii_titel = unicodedata.normalize("NFKD", r.titel.lower()).encode("ascii", "ignore").decode()
     name = re.sub(r"[^a-z0-9]+", "-", ascii_titel).strip("-") or "rezept"
-    return JSONResponse(sicherung.rezept_export(r.model_dump()),
-                        headers={"Content-Disposition": f'attachment; filename="{name}.json"'})
+    endung = "json" if request.query_params.get("endung") == "json" else "granny"
+    return JSONResponse(sicherung.rezept_export(r.model_dump(), request.app.state.dateien.ordner),
+                        headers={"Content-Disposition": f'attachment; filename="{name}.{endung}"'})
+
+
+# Rezept-Dateien, die das Windows-Startprogramm beim Doppelklick auf eine
+# .granny-Datei übergibt; das Frontend holt sie unter #/datei/<id> ab.
+VORGEMERKT_MAX = 20
+
+
+@app.post("/api/import/vormerken")
+async def import_vormerken(daten: dict, request: Request):
+    if not isinstance(daten.get("titel"), str) or not isinstance(daten.get("zutaten"), list) \
+            or not isinstance(daten.get("schritte"), list):
+        raise HTTPException(422, "Das ist keine gültige Rezept-Datei.")
+    ablage = request.app.state.vorgemerkt
+    while len(ablage) >= VORGEMERKT_MAX:
+        ablage.pop(next(iter(ablage)))
+    import uuid
+    vid = uuid.uuid4().hex[:12]
+    ablage[vid] = daten
+    return {"id": vid}
+
+
+@app.get("/api/import/vorgemerkt/{vid}")
+async def import_vorgemerkt(vid: str, request: Request):
+    daten = request.app.state.vorgemerkt.pop(vid, None)
+    if daten is None:
+        raise HTTPException(404, "Diese Rezept-Datei wurde schon geöffnet.")
+    return daten
 
 
 # ====================================================================== Stufe 4: Kochbücher und Wochenplan

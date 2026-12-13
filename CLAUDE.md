@@ -823,3 +823,16 @@ Installer `windows/installer.iss` (Inno Setup, ohne Adminrechte). Der
 Release-Workflow baut beides auf `windows-latest`, macht eine Startprobe und
 hängt Setup + portable ZIP ans Release. Unter Linux probegebaut und gestartet;
 auf echtem Windows noch nicht getestet.
+
+**Rezept-Dateien `.granny` (13.12.2026, Version 1.4.0, Nutzerwunsch):**
+`GET /api/rezepte/{id}/export` liefert `<titel>.granny` (JSON wie 3.3 +
+`bild_daten` als verkleinerte data:-URL bzw. `bild` bei Web-Bildern;
+`?endung=json` für die alte Endung). Beim Speichern legt `_bild_lokal` ein
+data:-Bild als Datei ab. Teilen-Fenster (`rezeptTeilenFenster` in
+`hilfen.js`): Datei per Web Share (`navigator.share({files})`, Datei wird beim
+Öffnen vorab geladen wegen iOS-Nutzergeste), sonst Download; Text-Teilen mit
+Rückfall-Textfenster (HA-Ingress-iframe blockiert Share und Zwischenablage).
+Windows: Installer registriert `.granny` unter HKCU; `start.py` gibt die
+Datei per `POST /api/import/vormerken` an den Server (auch an eine laufende
+Instanz über `.nach-vorne`), das Fenster öffnet `#/datei/<id>` → Entwurf.
+iPhone/Add-on können keinen Dateityp registrieren: dort Import über den Knopf.

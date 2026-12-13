@@ -32,6 +32,7 @@ def daten_ordner() -> Path:
 ORDNER = daten_ordner()
 LAEUFT = ORDNER / "laeuft.json"   # Port der laufenden Instanz
 VORNE = ORDNER / ".nach-vorne"    # zweiter Start bittet die erste nach vorn
+                                  # (Inhalt: optional die Seite, die sie zeigen soll)
 
 # Ohne Konsolenfenster gibt es kein stdout – alles ins Protokoll schreiben
 logging.basicConfig(filename=ORDNER / "protokoll.txt", level=logging.INFO,
@@ -64,7 +65,30 @@ def freier_port() -> int:
     raise RuntimeError("Kein freier Port gefunden")
 
 
-def schon_offen() -> bool:
+def rezept_datei() -> Path | None:
+    """Doppelklick auf eine .granny-Datei: Windows übergibt ihren Pfad."""
+    for arg in sys.argv[1:]:
+        p = Path(arg)
+        if p.suffix.lower() in (".granny", ".json") and p.is_file():
+            return p
+    return None
+
+
+def vormerken(port: int, datei: Path) -> str:
+    """Rezept-Datei an den App-Server geben; liefert die Seite zum Öffnen."""
+    try:
+        daten = json.loads(datei.read_text(encoding="utf-8"))
+        anfrage = urllib.request.Request(f"http://127.0.0.1:{port}/api/import/vormerken",
+                                         data=json.dumps(daten).encode(), method="POST",
+                                         headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(anfrage, timeout=10) as r:
+            return f"#/datei/{json.load(r)['id']}"
+    except Exception as e:
+        log.warning("Rezept-Datei %s nicht lesbar: %s", datei, e)
+        return "#/import"
+
+
+def schon_offen(datei: Path | None) -> bool:
     """Läuft die App schon? Dann die vorhandene nach vorn holen und beenden."""
     try:
         port = json.loads(LAEUFT.read_text())["port"]
@@ -72,12 +96,25 @@ def schon_offen() -> bool:
         return False
     if not antwortet(port):
         return False
-    VORNE.touch()
+    seite = vormerken(port, datei) if datei else ""
+    VORNE.write_text(seite, encoding="utf-8")
     time.sleep(1.5)
     if VORNE.exists():  # erste Instanz hat kein Fenster (Browser-Modus)
         VORNE.unlink(missing_ok=True)
-        webbrowser.open(f"http://127.0.0.1:{port}/")
+        webbrowser.open(f"http://127.0.0.1:{port}/{seite}")
     return True
+
+
+def vorne_lesen() -> str | None:
+    """None = keine Bitte; sonst die gewünschte Seite ("" = nur nach vorn)."""
+    if not VORNE.exists():
+        return None
+    try:
+        seite = VORNE.read_text(encoding="utf-8").strip()
+    except OSError:
+        seite = ""
+    VORNE.unlink(missing_ok=True)
+    return seite
 
 
 def server_starten(port: int):
@@ -98,7 +135,7 @@ def server_starten(port: int):
     raise RuntimeError("Der App-Server ist nicht gestartet – Details in protokoll.txt")
 
 
-def fenster(url: str, server) -> bool:
+def fenster(url: str, basis: str) -> bool:
     """Eigenes Fenster; False, wenn pywebview/WebView2 nicht verfügbar ist."""
     if os.environ.get("KOCHBUCH_OHNE_FENSTER") == "1":
         return False
@@ -118,9 +155,12 @@ def fenster(url: str, server) -> bool:
     def wache():
         while True:
             time.sleep(0.5)
-            if VORNE.exists():
-                VORNE.unlink(missing_ok=True)
+            seite = vorne_lesen()
+            if seite is not None:
                 try:
+                    if seite:
+                        log.info("Öffne %s", basis + seite)
+                        w.load_url(basis + seite)
                     w.restore()
                     w.on_top = True
                     w.on_top = False
@@ -137,21 +177,24 @@ def fenster(url: str, server) -> bool:
 
 
 def main():
-    if schon_offen():
+    datei = rezept_datei()
+    if schon_offen(datei):
         return
     port = freier_port()
     server, thread = server_starten(port)
     LAEUFT.write_text(json.dumps({"port": port, "pid": os.getpid()}))
-    url = f"http://127.0.0.1:{port}/"
-    log.info("%s läuft auf %s, Daten in %s", NAME, url, ORDNER)
+    basis = f"http://127.0.0.1:{port}/"
+    url = basis + (vormerken(port, datei) if datei else "")
+    log.info("%s läuft auf %s, Daten in %s", NAME, basis, ORDNER)
     try:
-        if not fenster(url, server):
+        if not fenster(url, basis):
             webbrowser.open(url)
             # Browser-Modus: läuft, bis Windows den Prozess beendet
             while thread.is_alive():
-                if VORNE.exists():
-                    VORNE.unlink(missing_ok=True)
-                    webbrowser.open(url)
+                seite = vorne_lesen()
+                if seite is not None:
+                    log.info("Öffne %s", basis + seite)
+                    webbrowser.open(basis + seite)
                 time.sleep(0.5)
     finally:
         server.should_exit = True

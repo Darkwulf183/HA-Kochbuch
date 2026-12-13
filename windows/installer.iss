@@ -1,4 +1,4 @@
-; Inno-Setup-Skript für die Windows-Version von Granny's Kitchen Box.
+﻿; Inno-Setup-Skript für die Windows-Version von Granny's Kitchen Box.
 ; Wird vom GitHub-Workflow gebaut: iscc /DVersion=1.3.0 windows\installer.iss
 ; Installation nur für den aktuellen Benutzer – keine Administratorrechte nötig.
 
@@ -27,6 +27,7 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
+ChangesAssociations=yes
 
 [Languages]
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
@@ -40,6 +41,13 @@ Source: "..\dist\GrannysKitchenBox\*"; DestDir: "{app}"; Flags: ignoreversion re
 [Icons]
 Name: "{group}\Granny's Kitchen Box"; Filename: "{app}\GrannysKitchenBox.exe"
 Name: "{userdesktop}\Granny's Kitchen Box"; Filename: "{app}\GrannysKitchenBox.exe"; Tasks: desktop
+
+[Registry]
+; .granny-Dateien (geteilte Rezepte) per Doppelklick öffnen – nur für diesen Benutzer
+Root: HKCU; Subkey: "Software\Classes\.granny"; ValueType: string; ValueName: ""; ValueData: "GrannysKitchenBox.Rezept"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\GrannysKitchenBox.Rezept"; ValueType: string; ValueName: ""; ValueData: "Rezept für Granny's Kitchen Box"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\GrannysKitchenBox.Rezept\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\GrannysKitchenBox.exe,0"
+Root: HKCU; Subkey: "Software\Classes\GrannysKitchenBox.Rezept\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\GrannysKitchenBox.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\GrannysKitchenBox.exe"; Description: "Granny's Kitchen Box jetzt starten"; Flags: nowait postinstall skipifsilent

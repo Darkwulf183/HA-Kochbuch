@@ -1,5 +1,18 @@
 # Änderungen
 
+## 1.4.0 (13.12.2026)
+
+- **Rezepte als .granny-Datei teilen**: Im Teilen-Fenster „Rezept-Datei
+  senden“ (WhatsApp, E-Mail, AirDrop … über das Teilen-Menü des Geräts),
+  „Rezept-Datei speichern“ oder „Als Text teilen“. Die Datei enthält das
+  komplette Rezept **mit Foto**.
+- Empfänger importieren sie unter „Importieren → Aus einer Rezept-Datei“
+  (ältere .json-Dateien gehen weiter)
+- **Windows: Doppelklick auf eine .granny-Datei** öffnet das Rezept direkt
+  in der App zum Übernehmen
+- Wo das Teilen von Dateien blockiert ist (z. B. HA-Seitenleiste), wird die
+  Datei gespeichert und kann z. B. an eine E-Mail angehängt werden
+
 ## 1.3.2 (13.12.2026)
 
 - Im Teilen-Fenster eines Rezepts gibt es jetzt auch „Rezept-Datei

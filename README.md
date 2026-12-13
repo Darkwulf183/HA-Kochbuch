@@ -39,6 +39,10 @@ Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
 - Einkauf für die ganze Woche: Mengen gleicher Zutaten werden zusammengerechnet,
   vorhandene Einträge auf der HA-Liste ergänzt
 
+**Rezepte teilen**
+- Als `.granny`-Datei mit Foto per WhatsApp, E-Mail usw. oder als Text;
+  Empfänger importieren die Datei, unter Windows per Doppelklick
+
 **Sicherung und Export** (Stufe 5)
 - Komplette Sicherung als ZIP (ohne API-Keys/Tokens), Einspielen ergänzt nur
 - Einzelnes Rezept als Datei speichern und wieder importieren

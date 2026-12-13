@@ -242,3 +242,62 @@ export async function kopierenOderZeigen(titel, text, meldung = "Kopiert") {
   if (await kopieren(text)) hinweis(meldung);
   else textFenster(titel, text);
 }
+
+// ---------- Rezept teilen: als .granny-Datei oder als Text ----------
+// Die .granny-Datei enthält das Rezept samt Foto (JSON). Empfänger lesen sie in
+// Granny's Kitchen Box unter „Importieren“ ein, unter Windows per Doppelklick.
+export function rezeptTeilenFenster(r, text) {
+  document.getElementById("text-fenster")?.remove();
+  const url = `api/rezepte/${r.id}/export`;
+  let datei = null; // vorab laden: iOS erlaubt Teilen nur direkt nach dem Tippen
+  fetch(url).then(async (a) => {
+    if (!a.ok) return;
+    const name = (/filename="([^"]+)"/.exec(a.headers.get("content-disposition") || "") || [])[1] || "rezept.granny";
+    const blob = await a.blob();
+    for (const typ of ["application/octet-stream", "application/json", "text/plain"]) {
+      const f = new File([blob], name, { type: typ });
+      if (navigator.canShare?.({ files: [f] })) { datei = f; break; }
+    }
+  }).catch(() => {});
+
+  const huelle = document.createElement("div");
+  huelle.id = "text-fenster";
+  huelle.className = "sheet-huelle offen";
+  huelle.innerHTML = `
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Rezept teilen">
+      <div class="sheet-kopf"><div><h2>${esc(r.titel)} teilen</h2>
+        <span class="feldhinweis">Als Datei bekommt der Empfänger das komplette Rezept mit Foto und kann es in Granny's Kitchen Box importieren.</span></div>
+        <button class="rund" data-a="zu" aria-label="Schließen">✕</button></div>
+      <div class="teil-optionen">
+        <button class="haupt breit" data-a="datei-teilen">Rezept-Datei senden <small>WhatsApp, E-Mail, AirDrop …</small></button>
+        <a class="knopf breit" href="${esc(url)}" download data-a="datei-speichern">Rezept-Datei speichern <small>.granny auf dieses Gerät</small></a>
+        <button class="breit" data-a="text-teilen">Als Text teilen <small>zum Lesen ohne App</small></button>
+      </div>
+      <p class="feldhinweis">Empfänger: in Granny's Kitchen Box auf „Importieren → Aus einer Rezept-Datei“ tippen und die Datei wählen. Unter Windows reicht ein Doppelklick auf die Datei.</p>
+    </div>`;
+  document.body.appendChild(huelle);
+  const zu = () => { huelle.remove(); document.removeEventListener("keydown", taste); window.removeEventListener("hashchange", zu); };
+  const taste = (ev) => { if (ev.key === "Escape") zu(); };
+  document.addEventListener("keydown", taste);
+  window.addEventListener("hashchange", zu);
+  huelle.addEventListener("click", async (ev) => {
+    if (ev.target === huelle) return zu();
+    const b = ev.target.closest("[data-a]");
+    if (!b) return;
+    switch (b.dataset.a) {
+      case "zu": return zu();
+      case "datei-speichern": hinweis("Rezept-Datei wird gespeichert"); return;
+      case "datei-teilen":
+        if (datei) {
+          try { await navigator.share({ files: [datei], title: r.titel }); return zu(); }
+          catch (e) { if (e && e.name === "AbortError") return; }
+        }
+        // Teilen von Dateien geht hier nicht (z. B. in der HA-Seitenleiste): speichern
+        huelle.querySelector("[data-a=datei-speichern]").click();
+        hinweis("Datei gespeichert – du kannst sie jetzt z. B. an eine E-Mail anhängen");
+        return;
+      case "text-teilen": zu(); return teilen(r.titel, text);
+      default:
+    }
+  });
+}

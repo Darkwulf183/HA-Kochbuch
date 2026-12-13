@@ -7,13 +7,15 @@ bleiben, doppelte (gleicher Titel und gleiche Zutaten) werden übersprungen.
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
-from .dateien import NAME_RE
+from .dateien import NAME_RE, bild_normalisieren
 from .db import Datenbank
 from .einstellungen import GEHEIM
 from .models import RezeptBasis
@@ -141,12 +143,26 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
     return zaehler
 
 
-def rezept_export(r: dict) -> dict:
-    """Ein Rezept im Referenzformat (CLAUDE.md 3.3) plus Einordnung."""
+def rezept_export(r: dict, dateiordner: Optional[Path] = None) -> dict:
+    """Ein Rezept im Referenzformat (CLAUDE.md 3.3) plus Einordnung.
+    Mit dateiordner wird ein lokal gespeichertes Bild verkleinert mitgegeben
+    (bild_daten als data:-URL), damit die .granny-Datei das Foto enthält."""
     felder = ("titel", "beschreibung", "grund_portionen", "portionen_einheit", "zutaten", "schritte",
               "notizen", "tags", "quelle_url")
     aus = {k: r[k] for k in felder if r.get(k) not in (None, "", [])}
     aus["zutaten"] = [{k: v for k, v in z.items() if v is not None} for z in r["zutaten"]]
     aus["schritte"] = [{k: v for k, v in s.items() if v is not None} for s in r["schritte"]]
     aus["format"] = "grannys-kitchen-box-rezept"
+    bild = r.get("bild") or ""
+    if bild.startswith(("http://", "https://")):
+        aus["bild"] = bild
+    elif dateiordner is not None and bild.startswith("api/dateien/"):
+        try:
+            roh = (dateiordner / bild.rsplit("/", 1)[-1]).read_bytes()
+            klein = bild_normalisieren(roh, max_kante=1200)
+            aus["bild_daten"] = "data:image/jpeg;base64," + base64.b64encode(klein).decode()
+        except Exception:  # Bild fehlt oder kaputt: Rezept trotzdem exportieren
+            pass
+    if r.get("bild_quelle") and ("bild" in aus or "bild_daten" in aus):
+        aus["bild_quelle"] = r["bild_quelle"]
     return aus

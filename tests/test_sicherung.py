@@ -64,8 +64,32 @@ def test_keine_sicherung(client):
 
 def test_rezept_export_referenzformat(client):
     r = client.get("/api/rezepte/1/export")
-    assert r.headers["content-disposition"] == 'attachment; filename="izmir-kofte.json"' 
+    assert r.headers["content-disposition"] == 'attachment; filename="izmir-kofte.granny"'
+    assert client.get("/api/rezepte/1/export?endung=json").headers["content-disposition"].endswith('.json"')
     d = r.json()
     assert d["titel"] == "İzmir Köfte" and d["grund_portionen"] == 4 and d["format"] == "grannys-kitchen-box-rezept"
     assert d["zutaten"][1] == {"id": "0002", "menge": 1, "name": "Zwiebel, fein gerieben"}
     assert "id" not in d and "bild" not in d
+
+
+def test_granny_datei_mit_foto_hin_und_zurueck(client):
+    foto = client.post("/api/dateien", files={"datei": ("k.jpg", jpg(), "image/jpeg")}).json()
+    r = client.get("/api/rezepte/1").json()
+    r["bild"] = foto["url"]
+    client.put("/api/rezepte/1", json=r)
+    d = client.get("/api/rezepte/1/export").json()
+    assert d["bild_daten"].startswith("data:image/jpeg;base64,")
+    # Empfänger: Entwurf mit dem Bild als data:-URL speichern -> Bild landet lokal
+    neu = {k: d[k] for k in ("titel", "grund_portionen", "zutaten", "schritte")}
+    neu.update(titel="Geteilt", bild=d["bild_daten"], portionen_bestaetigt=True)
+    gespeichert = client.post("/api/rezepte", json=neu).json()
+    assert gespeichert["bild"].startswith("api/dateien/")
+    assert client.get("/" + gespeichert["bild"]).status_code == 200
+
+
+def test_vormerken_fuer_doppelklick(client):
+    d = client.get("/api/rezepte/1/export").json()
+    vid = client.post("/api/import/vormerken", json=d).json()["id"]
+    assert client.get(f"/api/import/vorgemerkt/{vid}").json()["titel"] == "İzmir Köfte"
+    assert client.get(f"/api/import/vorgemerkt/{vid}").status_code == 404  # nur einmal
+    assert client.post("/api/import/vormerken", json={"x": 1}).status_code == 422

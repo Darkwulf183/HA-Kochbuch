@@ -1,6 +1,6 @@
 // HA-Kochbuch – Frontend. Einfacher Hash-Router, kein Build-Schritt.
 import { esc, zutatText, textAufloesen, dauerText, dauerWort, zahlDe } from "./mengen.js";
-import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten, teilen, kopierenOderZeigen } from "./hilfen.js";
+import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten, kopierenOderZeigen, rezeptTeilenFenster } from "./hilfen.js";
 import { zeigeKochmodus } from "./kochmodus.js";
 import { oeffneEinkauf } from "./einkauf.js";
 import { zeigeEinstellungen } from "./einstellungen.js";
@@ -15,7 +15,7 @@ const PORTIONS_EINHEITEN = ["Personen", "Portionen", "Stück", "Blech", "Glas", 
 
 const wartezeit = (r) => r.schritte.reduce((s, x) => s + (x.timer_sekunden || 0), 0);
 // Eigenes Foto = lokal gespeichert und ohne Web-Herkunft (bild_quelle).
-const istEigenesBild = (r) => !!r.bild && r.bild.startsWith("api/dateien/") && !r.bild_quelle;
+const istEigenesBild = (r) => !!r.bild && (r.bild.startsWith("api/dateien/") || r.bild.startsWith("data:image/")) && !r.bild_quelle;
 const bildDomain = (r) => domainVon(r.bild_quelle || r.quelle_url || "");
 const domainVon = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
@@ -35,6 +35,11 @@ async function route() {
     if (teile[0] === "neu") return zeigeEditor(null);
     if (teile[0] === "import") return zeigeImport();
     if (teile[0] === "einstellungen") return await zeigeEinstellungen();
+    if (teile[0] === "datei" && teile[1]) {
+      // Doppelklick auf eine .granny-Datei (Windows): vom Startprogramm vorgemerkt
+      const d = await api(`import/vorgemerkt/${teile[1]}`);
+      return dateiAlsEntwurf(d);
+    }
     if (teile[0] === "entwurf") return zeigeEditor(JSON.parse(sessionStorage.getItem("entwurf") || "null"), true);
     return await zeigeListe();
   } catch (e) {
@@ -269,7 +274,7 @@ async function zeigeRezept(id) {
           ${r.originale?.length ? `<section class="originale nicht-drucken"><h3>Original</h3><div>${r.originale.map((n) => n.endsWith(".pdf")
             ? `<a class="knopf klein" href="api/dateien/${esc(n)}" target="_blank" rel="noopener">PDF öffnen</a>`
             : `<a href="api/dateien/${esc(n)}" target="_blank" rel="noopener"><img src="api/dateien/${esc(n)}" alt="Originalfoto"></a>`).join("")}</div></section>` : ""}
-          <div class="quelle"><a class="nicht-drucken" href="api/rezepte/${r.id}/export" download>Als Datei speichern</a>${r.quelle_url ? `Quelle: <a href="${esc(r.quelle_url)}" target="_blank" rel="noopener">${esc(domain)}</a>` : ""}${bildNachweis && r.quelle_url && !istEigenesBild(r) && bildDomain(r) === domain ? "" : bildNachweis ? `<span class="nur-druck">${esc(bildNachweis)}</span>` : ""}</div>
+          <div class="quelle"><a class="nicht-drucken" href="api/rezepte/${r.id}/export" download>Rezept-Datei speichern</a>${r.quelle_url ? `Quelle: <a href="${esc(r.quelle_url)}" target="_blank" rel="noopener">${esc(domain)}</a>` : ""}${bildNachweis && r.quelle_url && !istEigenesBild(r) && bildDomain(r) === domain ? "" : bildNachweis ? `<span class="nur-druck">${esc(bildNachweis)}</span>` : ""}</div>
         </div>
       </article>
       ${sitzungen.length ? `
@@ -310,7 +315,8 @@ async function zeigeRezept(id) {
         await kopierenOderZeigen(r.titel, alsText(), "Rezept kopiert");
         return;
       case "teilen":
-        await teilen(r.titel, alsText(), `api/rezepte/${r.id}/export`);
+        rezeptTeilenFenster(r, alsText());
+        return;
         return;
       case "planen": zustand.planen = !zustand.planen; return zeichnen();
       case "einkaufen":
@@ -363,8 +369,8 @@ function zeigeImport() {
       </form>
       <div class="block">
         <h2>Aus einer Rezept-Datei</h2>
-        <p class="feldhinweis">Eine Datei, die mit „Als Datei speichern“ aus Granny's Kitchen Box exportiert wurde (.json).</p>
-        <label class="knopf datei-wahl">Datei wählen<input type="file" accept=".json,application/json" id="rezeptdatei" hidden></label>
+        <p class="feldhinweis">Eine geteilte Rezept-Datei (.granny, ältere auch .json) – mit Foto, falls dabei.</p>
+        <label class="knopf datei-wahl">Datei wählen<input type="file" accept=".granny,.json,application/json,application/octet-stream" id="rezeptdatei" hidden></label>
       </div>
       <form id="link" class="block">
         <h2>Aus einem Link</h2>
@@ -382,13 +388,9 @@ function zeigeImport() {
     document.getElementById("ki-los").disabled = !dateien.length;
   };
   document.getElementById("rezeptdatei").onchange = async (ev) => {
-    try {
-      const d = JSON.parse(await ev.target.files[0].text());
-      if (!d.titel || !Array.isArray(d.zutaten) || !Array.isArray(d.schritte)) throw new Error();
-      delete d.format;
-      sessionStorage.setItem("entwurf", JSON.stringify({ portionen_einheit: "Personen", beschreibung: "", notizen: "", tags: [], kochbuch_ids: [], originale: [], ...d }));
-      location.hash = "#/entwurf";
-    } catch { hinweis("Das ist keine gültige Rezept-Datei."); }
+    let d;
+    try { d = JSON.parse(await ev.target.files[0].text()); } catch { return hinweis("Das ist keine gültige Rezept-Datei."); }
+    dateiAlsEntwurf(d);
   };
   document.getElementById("dateien").onchange = (ev) => { dateien.push(...ev.target.files); ev.target.value = ""; vorschau(); };
   document.getElementById("vorschau").onclick = (ev) => { const b = ev.target.closest("[data-weg]"); if (b) { dateien.splice(+b.dataset.weg, 1); vorschau(); } };
@@ -431,6 +433,21 @@ function zeigeImport() {
       knopf.disabled = false;
     }
   };
+}
+
+/** Inhalt einer .granny-Datei als Entwurf in den Editor (mit Bestätigung der Portionen). */
+function dateiAlsEntwurf(d) {
+  if (!d || typeof d.titel !== "string" || !Array.isArray(d.zutaten) || !Array.isArray(d.schritte)) {
+    hinweis("Das ist keine gültige Rezept-Datei.");
+    location.hash = "#/import";
+    return;
+  }
+  const { format, bild_daten, ...rest } = d;
+  const entwurf = { portionen_einheit: "Personen", beschreibung: "", notizen: "", tags: [], kochbuch_ids: [], originale: [], ...rest };
+  if (bild_daten && String(bild_daten).startsWith("data:image/")) entwurf.bild = bild_daten;
+  try { sessionStorage.setItem("entwurf", JSON.stringify(entwurf)); }
+  catch { delete entwurf.bild; sessionStorage.setItem("entwurf", JSON.stringify(entwurf)); hinweis("Foto zu groß – Rezept ohne Foto übernommen"); }
+  if (location.hash === "#/entwurf") route(); else location.hash = "#/entwurf";
 }
 
 // ---------- Editor ----------
