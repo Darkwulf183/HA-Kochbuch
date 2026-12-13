@@ -1,5 +1,5 @@
 name: Kochbuch
-version: "0.3.0"
+version: "1.0.0"
 slug: ha_kochbuch
 description: Rezepte, Kochmodus mit HA-Timern, Einkaufsliste und KI-Import (Foto, Handschrift, PDF)
 url: https://github.com/Darkwulf183/HA-Kochbuch
