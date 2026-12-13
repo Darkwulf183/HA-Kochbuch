@@ -51,11 +51,6 @@ Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
 
 1. Einstellungen → Add-ons → Add-on-Store → ⋮ → Repositories →
    `https://github.com/Darkwulf183/HA-Kochbuch` hinzufügen.
-   **Hinweis:** Das Repository ist privat. Der Supervisor kann private
-   Repositories nur mit Zugangsdaten in der URL laden
-   (`https://<benutzer>:<token>@github.com/...`). Alternativ den Ordner
-   `kochbuch/` per Samba/SSH nach `/addons/kochbuch` kopieren – er erscheint
-   dann unter „Lokale Add-ons“.
 2. „Kochbuch“ installieren und starten. Es erscheint in der Seitenleiste.
 3. Die Verbindung zu Home Assistant ist automatisch da (kein Token nötig).
    In den Einstellungen der App „Timer-Helfer anlegen“ antippen.
@@ -126,5 +121,5 @@ tests/                pytest, inkl. HA-Simulator (fake_ha.py)
 
 ## Mitwirkende
 
-- **Ralf** ([@Darkwulf183](https://github.com/Darkwulf183)) – Idee, Anforderungen, Tests
+- **Ralf N** – Maintainer, Idee, Anforderungen, Tests
 - **Claude** (Anthropic) – Spezifikation und Umsetzung
