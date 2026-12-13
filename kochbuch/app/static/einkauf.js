@@ -1,6 +1,6 @@
 // Einkaufsfenster (CLAUDE.md 4.2): schnell für mehr oder weniger Personen umrechnen.
 import { esc, zahlDe, zutatText, einkaufRunden } from "./mengen.js";
-import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste } from "./hilfen.js";
+import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste, teilen } from "./hilfen.js";
 
 const GRUPPEN = [
   ["erwachsen", "Erwachsene"], ["1-3", "Kinder 1–3 J."], ["4-6", "Kinder 4–6 J."],
@@ -198,8 +198,7 @@ export async function oeffneEinkauf(r, beiAenderung) {
         const text = `Einkauf für ${r.titel} (${zahlDe(Math.round(portionen() * 2) / 2)} ${r.portionen_einheit}):\n` + eintraege().map((x) => `- ${x.text}`).join("\n");
         api(`rezepte/${r.id}/portionen-merken?portionen=${portionen()}`, { method: "POST" }).catch(() => {});
         beiAenderung?.(portionen());
-        if (navigator.share) { navigator.share({ title: "Einkaufsliste", text }).catch(() => {}); return; }
-        await navigator.clipboard.writeText(text).then(() => hinweis("Liste kopiert – zum Einfügen z. B. in WhatsApp"), () => hinweis("Kopieren nicht möglich"));
+        await teilen("Einkaufsliste", text);
         return;
       }
       default: return;

@@ -159,3 +159,85 @@ export function druckeEinkaufsliste({ titel, unterzeile, zeilen }) {
   // manche Browser (z. B. iOS) melden afterprint nicht zuverlässig
   setTimeout(() => { if (!window.matchMedia("print").matches) weg(); }, 60000);
 }
+
+// ---------- Teilen und Kopieren mit Rückfall ----------
+// In der HA-Seitenleiste läuft die App in einem iframe (Ingress). Dort blockiert
+// der Browser oft Web Share und die Zwischenablage-API. Dann zeigen wir den Text
+// in einem Fenster zum Kopieren oder Speichern an.
+function kopierenAlt(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+export async function kopieren(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+  } catch { /* weiter mit Rückfall */ }
+  return kopierenAlt(text);
+}
+
+export function textFenster(titel, text) {
+  document.getElementById("text-fenster")?.remove();
+  const huelle = document.createElement("div");
+  huelle.id = "text-fenster";
+  huelle.className = "sheet-huelle offen";
+  huelle.innerHTML = `
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(titel)}">
+      <div class="sheet-kopf"><div><h2>${esc(titel)}</h2><span class="feldhinweis">Text markieren und kopieren, z. B. für WhatsApp oder eine E-Mail.</span></div>
+        <button class="rund" data-a="zu" aria-label="Schließen">✕</button></div>
+      <textarea class="teil-text" readonly rows="14">${esc(text)}</textarea>
+      <div class="knopfzeile zwei">
+        <button class="haupt" data-a="kopie">Kopieren</button>
+        <button data-a="datei">Als Textdatei speichern</button>
+      </div>
+    </div>`;
+  document.body.appendChild(huelle);
+  const ta = huelle.querySelector("textarea");
+  ta.focus(); ta.select();
+  const zu = () => { huelle.remove(); document.removeEventListener("keydown", taste); window.removeEventListener("hashchange", zu); };
+  const taste = (ev) => { if (ev.key === "Escape") zu(); };
+  document.addEventListener("keydown", taste);
+  window.addEventListener("hashchange", zu);
+  huelle.addEventListener("click", async (ev) => {
+    if (ev.target === huelle) return zu();
+    const b = ev.target.closest("[data-a]");
+    if (!b) return;
+    if (b.dataset.a === "zu") return zu();
+    if (b.dataset.a === "kopie") {
+      ta.select();
+      if (await kopieren(text)) { hinweis("Kopiert"); b.textContent = "Kopiert ✓"; }
+      else hinweis("Bitte den markierten Text selbst kopieren");
+    }
+    if (b.dataset.a === "datei") {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      a.download = `${titel.replace(/[\\/:*?"<>|]+/g, "").trim() || "text"}.txt`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+  });
+}
+
+/** Teilen-Menü des Geräts; geht das nicht (z. B. im HA-iframe), Textfenster. */
+export async function teilen(titel, text) {
+  if (navigator.share) {
+    try { await navigator.share({ title: titel, text }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; } // vom Nutzer abgebrochen
+  }
+  textFenster(titel, text);
+}
+
+/** Kopieren; klappt die Zwischenablage nicht, Textfenster. */
+export async function kopierenOderZeigen(titel, text, meldung = "Kopiert") {
+  if (await kopieren(text)) hinweis(meldung);
+  else textFenster(titel, text);
+}

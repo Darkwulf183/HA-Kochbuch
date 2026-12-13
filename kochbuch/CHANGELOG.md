@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.3.1 (13.12.2026)
+
+- **Teilen und Kopieren funktionieren jetzt auch in der HA-Seitenleiste** und
+  in der HA-App: Blockiert der Browser das Teilen-Menü oder die
+  Zwischenablage (wie im HA-Ingress-Rahmen), öffnet sich ein Fenster mit dem
+  Text zum Kopieren oder zum Speichern als Textdatei
+
 ## 1.3.0 (13.12.2026)
 
 - **Windows-Version**: Granny's Kitchen Box läuft jetzt auch ohne Home

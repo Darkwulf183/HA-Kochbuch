@@ -1,6 +1,6 @@
 // HA-Kochbuch – Frontend. Einfacher Hash-Router, kein Build-Schritt.
 import { esc, zutatText, textAufloesen, dauerText, dauerWort, zahlDe } from "./mengen.js";
-import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten } from "./hilfen.js";
+import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten, teilen, kopierenOderZeigen } from "./hilfen.js";
 import { zeigeKochmodus } from "./kochmodus.js";
 import { oeffneEinkauf } from "./einkauf.js";
 import { zeigeEinstellungen } from "./einstellungen.js";
@@ -307,11 +307,10 @@ async function zeigeRezept(id) {
       case "reset": zustand.portionen = r.grund_portionen; break;
       case "drucken": return window.print();
       case "kopieren":
-        await navigator.clipboard.writeText(alsText()).then(() => hinweis("Rezept kopiert"), () => hinweis("Kopieren nicht möglich"));
+        await kopierenOderZeigen(r.titel, alsText(), "Rezept kopiert");
         return;
       case "teilen":
-        if (navigator.share) return navigator.share({ title: r.titel, text: alsText() }).catch(() => {});
-        await navigator.clipboard.writeText(alsText()).then(() => hinweis("Teilen nicht verfügbar – Text kopiert"));
+        await teilen(r.titel, alsText());
         return;
       case "planen": zustand.planen = !zustand.planen; return zeichnen();
       case "einkaufen":

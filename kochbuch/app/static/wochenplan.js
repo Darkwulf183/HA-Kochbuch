@@ -1,6 +1,6 @@
 // Stufe 4: Wochenplan und Einkauf für mehrere Rezepte (CLAUDE.md 4.2 „Mehrere Rezepte“, 7).
 import { esc, zahlDe, einkaufRunden } from "./mengen.js";
-import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste } from "./hilfen.js";
+import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste, teilen, kopierenOderZeigen } from "./hilfen.js";
 import { istGrundvorrat } from "./einkauf.js";
 
 const app = document.getElementById("app");
@@ -82,7 +82,7 @@ export async function zeigeWochenplan(startIso) {
       eintraege.splice(eintraege.findIndex((e) => e.id === +b.dataset.id), 1);
       zeichnen();
     } else if (b.dataset.a === "kopie") {
-      navigator.clipboard.writeText(b.dataset.url).then(() => hinweis("Adresse kopiert"), () => hinweis("Kopieren nicht möglich"));
+      kopierenOderZeigen("Kalender-Adresse", b.dataset.url, "Adresse kopiert");
     } else if (b.dataset.a === "einkaufen") {
       oeffneEinkaufMehrere(eintraege.filter((e) => e.rezept_id && e.rezept_titel), `Woche ab ${datumKurz(start)}`);
     }
@@ -245,8 +245,7 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
         return;
       case "teilen": {
         const text = `Einkauf ${anlass} (${posten.map((x) => `${x.r.titel} ${zahlDe(x.portionen)}×`).join(", ")}):\n` + auswahl().map((x) => `- ${x.text}`).join("\n");
-        if (navigator.share) { navigator.share({ title: "Einkaufsliste", text }).catch(() => {}); return; }
-        await navigator.clipboard.writeText(text).then(() => hinweis("Liste kopiert"), () => hinweis("Kopieren nicht möglich"));
+        await teilen("Einkaufsliste", text);
         return;
       }
       default: return;
