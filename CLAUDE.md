@@ -1,7 +1,7 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
-> Stand: 13.12.2026 – Ausbaustufen 1–5 umgesetzt, siehe Abschnitt 11
+> Stand: 13.12.2026 – Ausbaustufen 1–5 umgesetzt, Stufe 6 (Windows) geplant, siehe Abschnitt 11
 
 ---
 
@@ -570,6 +570,55 @@ diese echten Zeiten künftig anzeigen.
   (z. B. Beilagen)
 - „optional“ im Namen → in der Liste ausgegraut anzeigen *(Vorschlag)*
 
+### 4.8 Windows-Version ohne Home Assistant (Nutzerwunsch 13.12.2026, Stufe 6)
+
+**Ziel:** Granny's Kitchen Box auch ohne Home Assistant nutzen – als
+eigenständiges Programm für Windows, z. B. für Familie und Freunde, die nur
+kochen wollen.
+
+**Form**
+- Eine **Installationsdatei bzw. .exe** (z. B. mit PyInstaller gebaut), die den
+  App-Server im Hintergrund startet und die Oberfläche öffnet – im eigenen
+  Fenster (z. B. pywebview mit WebView2) oder ersatzweise im Standard-Browser
+  *(Vorschlag: eigenes Fenster, Browser als Rückfall)*
+- Gleicher Code wie das Add-on (`kochbuch/app`), keine zweite Code-Basis;
+  ein Startmodus „Windows“ statt „Add-on“/„Docker“
+- Daten liegen im Benutzerordner (z. B. `%APPDATA%\Granny's Kitchen Box`),
+  bleiben bei Updates erhalten
+- Startmenü-Eintrag und Desktop-Verknüpfung mit dem App-Logo; nur ein Fenster
+  gleichzeitig (zweiter Start holt das vorhandene Fenster nach vorn)
+- Server lauscht nur auf `127.0.0.1` auf einem freien Port – nicht im Netz
+  erreichbar *(Vorschlag: optional „Im Heimnetz freigeben“, damit Handy/Tablet
+  mitbenutzen können)*
+- Gebaut per GitHub-Actions-Workflow; die .exe hängt am Release
+
+**Was bleibt (alles außer HA)**
+- Rezepte anlegen, Link-Import, **KI-Import** (eigener API-Key in den Einstellungen)
+- Rezept-Übersicht, Portionen, **Rezept drucken mit Bild** (4.1a)
+- **Kochmodus** mit Timern – Timer laufen im lokalen Server, Ablauf mit
+  **Ton** (und Windows-Benachrichtigung *(Vorschlag)*)
+- Einkaufsfenster inkl. Erwachsene + Kinder; **Einkaufsliste drucken** und
+  „Als Text teilen“/kopieren
+- Kochbücher, Wochenplan, Suche, Tags, Kochzeiten, Sicherung/Export
+
+**Was wegfällt**
+- HA-Timer, TTS-Ansage, Push aufs Handy, Licht-Signal
+- HA-To-do-Liste und Wochenplan als HA-Kalender (der iCal-Feed bleibt, kann
+  aber z. B. in Outlook abonniert werden)
+- HA-Bereich in den Einstellungen wird ausgeblendet, statt Fehlermeldungen
+  zu zeigen
+
+**Neu dafür (nützt auch dem Add-on)**
+- **Einkaufsliste drucken**: Druckansicht des Einkaufsfensters (ein und
+  mehrere Rezepte) – heller Hintergrund, Checkboxen zum Abhaken auf Papier,
+  nach Zutat sortiert, oben Rezepte + Personenzahl
+- Sicherung aus dem Add-on in die Windows-Version einspielen (und umgekehrt)
+  funktioniert über die vorhandene Sicherungs-ZIP
+
+**Offen**
+- Signieren der .exe (sonst Windows-SmartScreen-Warnung beim ersten Start)
+- Automatische Update-Prüfung gegen die GitHub-Releases *(Vorschlag)*
+
 ---
 
 ## 5. Datenmodell
@@ -651,6 +700,9 @@ und Foto muss **genau dieses Format** erzeugen, inklusive Platzhalter im Text.
    wie in 4.0, unsichere Stellen in der Vorschau markiert
 4. **Organisation** – Kochbücher, Wochenplan, Einkaufsliste nach HA
 5. **Feinschliff** – Suche, Tags, Bilder, Backup/Export
+6. **Windows-Version** (geplant für das nächste Release, Abschnitt 4.8) –
+   eigenständige .exe ohne Home Assistant, Einkaufsliste drucken, lokale Timer
+   mit Ton
 
 Nach Stufe 2 soll die App bereits im Alltag nutzbar sein.
 **Abnahme Stufe 2:** Das Köfte-Rezept lässt sich für 2, 4 und 8 Portionen
@@ -668,6 +720,7 @@ Schritt gespeichert und wird in der Rezept-Übersicht angezeigt.
       Schnittstelle, Dienst (Claude, Gemini, OpenAI, Ollama …) in den
       Einstellungen wählbar (Abschnitt 6)
 - [x] Projektname → **Granny's Kitchen Box** (13.12.2026)
+- [ ] Windows-Version: eigenes Fenster oder Browser? Signierte .exe nötig?
 - [ ] Sollen bestehende Rezepte aus Mealie/Tandoor importierbar sein?
 - [x] Screenshots der Claude-Rezeptkarte in `docs/vorbild/` ablegen
 - [x] Screenshot der ausgeklappten Ansicht mit Portionen-Regler und
