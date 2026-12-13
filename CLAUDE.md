@@ -65,10 +65,10 @@ erweitert werden.
 > - Inhalt, Struktur und Verhalten: die Daten, die Claude an die Karte geschickt
 >   hat, und die Funktionsbeschreibung des Karten-Werkzeugs (3.1–3.3)
 > - Optik: drei Screenshots vom iPhone (iOS, Claude-App, Dunkelmodus) und ein
->   Screenshot der ausgeklappten Desktop-Ansicht – beschrieben in 3.4.
->   Im Repo liegen nur noch Bild 2 und 3 (`docs/vorbild/`). **Bild 1 und 4
->   wurden am 13.12.2026 entfernt**, weil sie fremde Fotos aus dem Internet
->   enthielten (Abmahnrisiko). Regel: **keine fremden Internet-Fotos ins Repo**,
+>   Screenshot der ausgeklappten Desktop-Ansicht in `docs/vorbild/` – beschrieben
+>   in 3.4. **In Bild 1 und 4 sind die Essensfotos unkenntlich verwischt**
+>   (13.12.2026): Es waren fremde Fotos aus dem Internet (Abmahnrisiko); die
+>   Originale wurden auch aus dem Git-Verlauf entfernt. Regel: **keine fremden Internet-Fotos ins Repo**,
 >   auch nicht in Screenshots – stattdessen eigene Fotos, gezeichnete
 >   Platzhalter oder gar kein Bild.
 >
@@ -174,7 +174,7 @@ Genau diese Daten hat Claude an die Karte geschickt. Sie dienen als
   (elegant, „Kochbuch-Look“), alles andere in einer **serifenlosen** Schrift
 - Sehr reduziert: keine Icons außer ✕, Play-Knopf und Pfeil `>`; viel Leerraum
 
-**Bild 1 – Rezeptkarte im Chat** (Screenshot entfernt, nur Beschreibung)
+**Bild 1 – Rezeptkarte im Chat (`docs/vorbild/01_karte.png`, Fotos verwischt)**
 Von oben nach unten, alles in einer abgerundeten dunklen Karte:
 1. **Bildercollage** über die volle Breite: links ein großes Bild (ca. 60 %
    Breite, volle Höhe), rechts zwei kleinere übereinander. Unten in jedem Bild
@@ -223,7 +223,7 @@ Vollbild, Elemente zentriert:
 - „Zurück“ jetzt **aktiv** (hellere Schrift)
 - Mitte „7 von 7“, rechts statt „Weiter“ der Knopf **„Fertig“**
 
-**Bild 4 – Rezeptkarte aufgeklappt, Desktop** (Screenshot entfernt, nur Beschreibung)
+**Bild 4 – Rezeptkarte aufgeklappt, Desktop (`docs/vorbild/04_desktop_rezeptansicht.png`, Fotos verwischt)**
 Die ausgeklappte Vollansicht der Karte (Claude im Browser, Dunkelmodus). Zeigt,
 was auf dem iPhone hinter dem Pfeil `>` liegt. **Gefällt dem Nutzer sehr – direktes
 Vorbild für die Rezept-Übersicht (4.1).** Von oben nach unten:
@@ -729,7 +729,7 @@ Schritt gespeichert und wird in der Rezept-Übersicht angezeigt.
 - [ ] Sollen bestehende Rezepte aus Mealie/Tandoor importierbar sein?
 - [x] Screenshots der Claude-Rezeptkarte in `docs/vorbild/` ablegen
 - [x] Screenshot der ausgeklappten Ansicht mit Portionen-Regler und
-      Zutatenliste (13.12.2026; wegen fremder Fotos wieder entfernt)
+      Zutatenliste (`04_desktop_rezeptansicht.png`, 13.12.2026, Fotos verwischt)
 - [ ] Optional weitere Screenshots: laufender Timer, Schritt ohne Timer im
       Kochmodus, Bildschirm nach „Fertig“
 
