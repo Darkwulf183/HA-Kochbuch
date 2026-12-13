@@ -5,11 +5,12 @@ import httpx
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from datetime import date
 from typing import Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -18,6 +19,7 @@ from .dateien import Dateiablage, DateiFehler
 from .db import Datenbank
 from .einstellungen import Einstellungen, EinstellungsSpeicher
 from .ha import HAFehler, HomeAssistant
+from .organisation import Kochbuch, Organisation, PlanEintrag, zusammenfuehren
 from .kochen import Kochen
 from .mengen import skalieren, zahl_de
 from .models import ImportAnfrage, Rezept, RezeptBasis, RezeptEingabe, Umrechnen
@@ -40,6 +42,7 @@ async def lebenszyklus(app: FastAPI):
         db.testrezept_anlegen()
     app.state.db = db
     app.state.einst = EinstellungsSpeicher(db.con)
+    app.state.org = Organisation(db.con)
     app.state.dateien = Dateiablage(ordner / "dateien")
     app.state.ha_transport = getattr(app.state, "ha_transport", None)
     app.state.ki_transport = getattr(app.state, "ki_transport", None)
@@ -56,7 +59,7 @@ def _ha_aus(app: FastAPI, e: Einstellungen) -> HomeAssistant:
     return HomeAssistant(e.ha_url, e.ha_token, transport=app.state.ha_transport)
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="1.0.1", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="1.1.0", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
@@ -156,6 +159,88 @@ async def speichern(rid: int, daten: RezeptEingabe, request: Request):
 async def loeschen(rid: int, request: Request):
     if not _db(request).loeschen(rid):
         raise HTTPException(404, "Rezept nicht gefunden")
+
+
+# ====================================================================== Stufe 4: Kochbücher und Wochenplan
+
+def _org(request: Request) -> Organisation:
+    return request.app.state.org
+
+
+@app.get("/api/kochbuecher")
+async def kochbuecher(request: Request):
+    return _org(request).kochbuecher()
+
+
+@app.post("/api/kochbuecher", status_code=201)
+async def kochbuch_anlegen(k: Kochbuch, request: Request):
+    return _org(request).kochbuch_anlegen(k)
+
+
+@app.put("/api/kochbuecher/{kid}")
+async def kochbuch_aendern(kid: int, k: Kochbuch, request: Request):
+    if not _org(request).kochbuch_aendern(kid, k):
+        raise HTTPException(404, "Kochbuch nicht gefunden")
+    return {"id": kid, **k.model_dump()}
+
+
+@app.delete("/api/kochbuecher/{kid}", status_code=204)
+async def kochbuch_loeschen(kid: int, request: Request):
+    if not _org(request).kochbuch_loeschen(kid):
+        raise HTTPException(404, "Kochbuch nicht gefunden")
+
+
+@app.get("/api/plan")
+async def plan(request: Request, von: date, bis: date):
+    if (bis - von).days > 62:
+        raise HTTPException(422, "Bitte höchstens zwei Monate auf einmal abfragen.")
+    return _org(request).plan(von, bis)
+
+
+@app.post("/api/plan", status_code=201)
+async def plan_anlegen(e: PlanEintrag, request: Request):
+    _plan_pruefen(request, e)
+    return _org(request).plan_anlegen(e)
+
+
+@app.put("/api/plan/{pid}")
+async def plan_aendern(pid: int, e: PlanEintrag, request: Request):
+    _plan_pruefen(request, e)
+    eintrag = _org(request).plan_aendern(pid, e)
+    if not eintrag:
+        raise HTTPException(404, "Eintrag nicht gefunden")
+    return eintrag
+
+
+@app.delete("/api/plan/{pid}", status_code=204)
+async def plan_loeschen(pid: int, request: Request):
+    if not _org(request).plan_loeschen(pid):
+        raise HTTPException(404, "Eintrag nicht gefunden")
+
+
+def _plan_pruefen(request: Request, e: PlanEintrag) -> None:
+    if e.rezept_id is None and not e.titel.strip():
+        raise HTTPException(422, "Bitte ein Rezept wählen oder einen Text eintragen.")
+    if e.rezept_id is not None and not _db(request).holen(e.rezept_id):
+        raise HTTPException(422, "Rezept nicht gefunden")
+
+
+@app.get("/api/plan.ics")
+async def plan_ical(request: Request):
+    """Wochenplan als Kalender-Abo für die HA-Integration „Remote Calendar“."""
+    return Response(_org(request).ical(), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": 'inline; filename="wochenplan.ics"'})
+
+
+@app.get("/api/plan/kalender-adresse")
+async def kalender_adresse(request: Request):
+    """Adresse, unter der Home Assistant den Kalender abonnieren kann."""
+    if os.environ.get("SUPERVISOR_TOKEN"):
+        # Add-ons sind im internen HA-Netz unter ihrem Hostnamen erreichbar
+        host = os.environ.get("HOSTNAME", "")
+        return {"url": f"http://{host}:8099/api/plan.ics" if host else "", "addon": True}
+    basis = str(request.base_url).rstrip("/")
+    return {"url": f"{basis}/api/plan.ics", "addon": False}
 
 
 @app.post("/api/rezepte/{rid}/grundportionen")
@@ -340,14 +425,30 @@ class Einkauf(BaseModel):
     eintraege: list[EinkaufEintrag]
     rezept_id: Optional[int] = None
     portionen: Optional[float] = None
+    # Mehrere Rezepte: Personenzahl je Rezept merken
+    rezepte: list[dict] = []
+    # Gleiche Zutat schon auf der Liste → Menge ergänzen statt doppelt anlegen
+    zusammenfuehren: bool = True
 
 
 @app.post("/api/einkauf")
 async def einkauf(e: Einkauf, request: Request):
     """Zutaten als Einträge auf eine HA-To-do-Liste setzen (Abschnitt 4.2)."""
     ha = _ha(request)
+    eintraege, ergaenzt = list(e.eintraege), 0
     try:
-        for eintrag in e.eintraege:
+        if e.zusammenfuehren:
+            try:
+                antwort = await ha.dienst_antwort("todo", "get_items", {"entity_id": e.liste, "status": "needs_action"})
+                vorhanden = (antwort or {}).get(e.liste, {}).get("items", [])
+            except HAFehler:
+                vorhanden = []  # ältere HA-Version: dann einfach anhängen
+            neu, aenderungen = zusammenfuehren([x.text for x in eintraege], vorhanden)
+            for a in aenderungen:
+                await ha.dienst("todo", "update_item", {"entity_id": e.liste, "item": a["uid"], "rename": a["rename"]})
+            ergaenzt = len(aenderungen)
+            eintraege = [x for x in eintraege if x.text in neu]
+        for eintrag in eintraege:
             daten = {"entity_id": e.liste, "item": eintrag.text}
             if eintrag.beschreibung:
                 daten["description"] = eintrag.beschreibung
@@ -355,12 +456,15 @@ async def einkauf(e: Einkauf, request: Request):
     except HAFehler as fehler:
         raise HTTPException(502, str(fehler)) from fehler
     request.app.state.einst.speichern({"einkauf_zielliste": e.liste})
+    gemerkt = list(e.rezepte)
     if e.rezept_id and e.portionen:
-        r = _db(request).holen(e.rezept_id)
-        if r:
-            r.zuletzt_gewaehlte_portionen = e.portionen
+        gemerkt.append({"id": e.rezept_id, "portionen": e.portionen})
+    for g in gemerkt:
+        r = _db(request).holen(int(g.get("id", 0)))
+        if r and g.get("portionen"):
+            r.zuletzt_gewaehlte_portionen = float(g["portionen"])
             _db(request).speichern(r.id, _basis(r))
-    return {"anzahl": len(e.eintraege)}
+    return {"anzahl": len(eintraege), "ergaenzt": ergaenzt}
 
 
 # ====================================================================== Timer

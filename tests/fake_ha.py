@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import time
 
+from fastapi.responses import JSONResponse
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket
 
 TOKEN = "test-token"
@@ -78,6 +79,19 @@ async def dienst(domain: str, service: str, request: Request, authorization: str
         z["state"] = {"start": "active", "pause": "paused", "cancel": "idle", "change": z["state"]}[service]
     if domain == "todo" and service == "add_item":
         app.state.todo.append(d)
+    if domain == "todo" and service == "update_item":
+        for t in app.state.todo:
+            if t.get("uid") == d["item"]:
+                t["item"] = d["rename"]
+    if domain == "todo" and service == "get_items":
+        if "return_response" not in request.query_params:
+            return JSONResponse({"message": "Service call requires responses"}, status_code=400)
+        items = []
+        for i, t in enumerate(app.state.todo):
+            t.setdefault("uid", f"uid-{i}")
+            if t["entity_id"] == d["entity_id"]:
+                items.append({"summary": t["item"], "uid": t["uid"], "status": t.get("status", "needs_action")})
+        return {"changed_states": [], "service_response": {d["entity_id"]: {"items": items}}}
     return []
 
 

@@ -46,6 +46,7 @@ class RezeptBasis(BaseModel):
     bild_quelle: Optional[str] = None  # Herkunft eines Web-Bilds (für die Quellenangabe)
     quelle_url: Optional[str] = None
     tags: list[str] = []
+    kochbuch_ids: list[int] = []
     zutaten: list[Zutat] = []
     schritte: list[Schritt] = []
     zuletzt_gewaehlte_portionen: Optional[float] = None

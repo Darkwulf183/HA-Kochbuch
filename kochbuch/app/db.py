@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS rezepte (
     bild_quelle TEXT,
     quelle_url TEXT,
     tags TEXT NOT NULL DEFAULT '[]',
+    kochbuch_ids TEXT NOT NULL DEFAULT '[]',
     zutaten TEXT NOT NULL DEFAULT '[]',
     schritte TEXT NOT NULL DEFAULT '[]',
     zuletzt_gewaehlte_portionen REAL,
@@ -36,7 +37,7 @@ CREATE TABLE IF NOT EXISTS rezepte (
 );
 """
 
-JSON_FELDER = ("tags", "zutaten", "schritte", "originale")
+JSON_FELDER = ("tags", "kochbuch_ids", "zutaten", "schritte", "originale")
 
 
 def _jetzt() -> str:
@@ -52,6 +53,8 @@ class Datenbank:
         spalten = {r[1] for r in self.con.execute("PRAGMA table_info(rezepte)")}
         if "originale" not in spalten:  # Datenbank aus Stufe 1 nachrüsten
             self.con.execute("ALTER TABLE rezepte ADD COLUMN originale TEXT NOT NULL DEFAULT '[]'")
+        if "kochbuch_ids" not in spalten:  # Stufe 4
+            self.con.execute("ALTER TABLE rezepte ADD COLUMN kochbuch_ids TEXT NOT NULL DEFAULT '[]'")
         if "bild_quelle" not in spalten:
             self.con.execute("ALTER TABLE rezepte ADD COLUMN bild_quelle TEXT")
         self.con.commit()

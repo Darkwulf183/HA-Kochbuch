@@ -4,7 +4,7 @@ Eigene Rezept- und Kochmodus-App für Home Assistant. Die vollständige
 Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
 [`docs/vorbild/`](docs/vorbild).
 
-**Stand: Ausbaustufen 1–3 umgesetzt** (Grundgerüst, Kochmodus, KI-Import)
+**Stand: Ausbaustufen 1–4 umgesetzt** (Grundgerüst, Kochmodus, KI-Import, Organisation)
 
 ## Was die App kann
 
@@ -30,6 +30,13 @@ Spezifikation steht in [CLAUDE.md](CLAUDE.md), das optische Vorbild in
   blinken (in den Einstellungen wählbar)
 - Kochzeiten werden automatisch aufgezeichnet (pro Schritt, aktiv/Warten,
   Pausen). Anzeige „Bei dir: ø 1 h 35 min (3× gekocht)“, Vorschläge für Timer
+
+**Organisation** (Stufe 4)
+- Kochbücher/Sammlungen, Tags, Suche nach Titel, Zutat oder Tag
+- Wochenplan, auch als Kalender in Home Assistant (Integration „Remote Calendar“,
+  Adresse steht im Wochenplan unter „Im Home-Assistant-Kalender anzeigen“)
+- Einkauf für die ganze Woche: Mengen gleicher Zutaten werden zusammengerechnet,
+  vorhandene Einträge auf der HA-Liste ergänzt
 
 **Einkaufen**
 - Einkaufsfenster mit Schnellwahl 1–10 Personen oder Erwachsene + Kinder

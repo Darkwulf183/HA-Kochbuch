@@ -15,6 +15,14 @@ KI-Import aus Fotos, Handschrift und PDFs.
 3. Fürs Küchen-Tablet ohne HA-App: Port 8099 freigeben und
    `http://<homeassistant>:8099` als App auf den Home-Bildschirm legen.
 
+## Wochenplan im HA-Kalender
+
+Im Wochenplan unten „Im Home-Assistant-Kalender anzeigen“ öffnen und die
+Adresse kopieren. Dann in Home Assistant: Einstellungen → Geräte & Dienste →
+Integration hinzufügen → **Remote Calendar**, Name „Wochenplan“, Adresse
+einfügen. Die Mahlzeiten erscheinen dann im Kalender und lassen sich in
+Automationen nutzen.
+
 ## Für Automationen
 
 - Ereignis `kochbuch_timer_abgelaufen` (Daten: `name`, `rezept`, `schritt_id`)

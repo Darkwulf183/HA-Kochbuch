@@ -78,6 +78,11 @@ class HomeAssistant:
     async def dienst(self, domain: str, service: str, daten: dict) -> Any:
         return await self._anfrage("POST", f"/api/services/{domain}/{service}", daten)
 
+    async def dienst_antwort(self, domain: str, service: str, daten: dict) -> Any:
+        """Dienst mit Rückgabewert (z. B. todo.get_items) → service_response."""
+        r = await self._anfrage("POST", f"/api/services/{domain}/{service}?return_response", daten)
+        return (r or {}).get("service_response") if isinstance(r, dict) else None
+
     async def zustand_setzen(self, entity_id: str, state: str, attribute: dict) -> None:
         await self._anfrage("POST", f"/api/states/{entity_id}", {"state": state, "attributes": attribute})
 

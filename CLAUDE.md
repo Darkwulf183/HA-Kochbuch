@@ -1,7 +1,7 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
-> Stand: 13.12.2026 – Ausbaustufen 1–3 umgesetzt, siehe Abschnitt 11
+> Stand: 13.12.2026 – Ausbaustufen 1–4 umgesetzt, siehe Abschnitt 11
 
 ---
 
@@ -733,3 +733,15 @@ Einstellungen). Docker-Build und beide Startarten getestet.
 **Geprüft:** 61 automatische Tests (inkl. HA-Simulator `tests/fake_ha.py`) und
 ein kompletter Durchlauf im Browser (Tablet und Handy). **Noch nicht mit echtem
 Home Assistant und echten KI-Keys getestet.**
+
+**Stufe 4 – Organisation (13.12.2026, Version 1.1.0):** Tabelle `kochbuecher`,
+`rezepte.kochbuch_ids`; Tabelle `plan` (datum, mahlzeit, rezept_id oder freier
+titel, portionen). Wochenplan als iCalendar-Feed `api/plan.ics` (4 Wochen zurück,
+8 voraus; Frühstück 8:00, Mittag 12:30, Abend 18:30), in HA über die Integration
+„Remote Calendar“ eingebunden – im Add-on unter `http://<Add-on-Hostname>:8099`.
+Einkaufsfenster für mehrere Rezepte: Mengen gleicher Zutat (Name vor Komma/Klammer)
+und gleicher Einheit werden addiert (g/kg, ml/l vereinheitlicht); beim Senden
+werden offene Einträge der HA-Liste per `todo.get_items` gelesen und gleiche
+Zutaten per `todo.update_item` ergänzt. Suche über Titel, Beschreibung, Zutaten
+und Tags; Tags im Editor.
+

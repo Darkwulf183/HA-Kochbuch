@@ -218,7 +218,7 @@ def test_einkauf_auf_ha_liste(ha_client):
     r = ha_client.post("/api/einkauf", json={"liste": "todo.einkaufsliste", "rezept_id": rid, "portionen": 6, "eintraege": [
         {"text": "750 g Rinderhack (oder gemischt)", "beschreibung": "für İzmir Köfte, 6 Personen"},
         {"text": "2 Zwiebel, fein gerieben"}]}).json()
-    assert r == {"anzahl": 2}
+    assert r == {"anzahl": 2, "ergaenzt": 0}
     assert ha_client.fake.todo[0] == {"entity_id": "todo.einkaufsliste", "item": "750 g Rinderhack (oder gemischt)",
                                       "description": "für İzmir Köfte, 6 Personen"}
     assert ha_client.get("/api/einstellungen").json()["einkauf_zielliste"] == "todo.einkaufsliste"

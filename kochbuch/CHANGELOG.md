@@ -1,5 +1,18 @@
 # Änderungen
 
+## 1.1.0 (13.12.2026)
+
+- **Kochbücher**: Rezepte in Sammlungen ordnen (z. B. „Omas Rezepte“), in der
+  Liste danach filtern
+- **Wochenplan**: Gerichte für jeden Tag planen (auch direkt aus dem Rezept mit
+  „Planen“), freie Einträge wie „Pizza bestellen“
+- Wochenplan als **Kalender in Home Assistant** (Integration „Remote Calendar“)
+- **Für die ganze Woche einkaufen**: alle geplanten Rezepte in einem Fenster,
+  gleiche Zutaten werden zusammengerechnet, jedes Rezept mit eigener Personenzahl
+- Steht eine Zutat schon auf der HA-Einkaufsliste, wird die Menge ergänzt statt
+  doppelt eingetragen
+- **Suche** auch nach Zutaten und Tags, **Tags** im Editor, Sortierung „Neueste zuerst“
+
 ## 1.0.1 (13.12.2026)
 
 - Neuer Name: **Granny's Kitchen Box**
