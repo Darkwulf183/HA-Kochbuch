@@ -310,7 +310,7 @@ async function zeigeRezept(id) {
         await kopierenOderZeigen(r.titel, alsText(), "Rezept kopiert");
         return;
       case "teilen":
-        await teilen(r.titel, alsText());
+        await teilen(r.titel, alsText(), `api/rezepte/${r.id}/export`);
         return;
       case "planen": zustand.planen = !zustand.planen; return zeichnen();
       case "einkaufen":

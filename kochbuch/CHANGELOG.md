@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.3.2 (13.12.2026)
+
+- Im Teilen-Fenster eines Rezepts gibt es jetzt auch „Rezept-Datei
+  speichern“ (zum Weitergeben und Importieren in Granny's Kitchen Box)
+
 ## 1.3.1 (13.12.2026)
 
 - **Teilen und Kopieren funktionieren jetzt auch in der HA-Seitenleiste** und

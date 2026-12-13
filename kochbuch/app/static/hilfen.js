@@ -185,7 +185,7 @@ export async function kopieren(text) {
   return kopierenAlt(text);
 }
 
-export function textFenster(titel, text) {
+export function textFenster(titel, text, rezeptDatei = null) {
   document.getElementById("text-fenster")?.remove();
   const huelle = document.createElement("div");
   huelle.id = "text-fenster";
@@ -199,6 +199,7 @@ export function textFenster(titel, text) {
         <button class="haupt" data-a="kopie">Kopieren</button>
         <button data-a="datei">Als Textdatei speichern</button>
       </div>
+      ${rezeptDatei ? `<p class="feldhinweis">Oder als <a href="${esc(rezeptDatei)}" download>Rezept-Datei speichern</a> – die kann jemand anderes in Granny's Kitchen Box unter „Importieren → Aus einer Rezept-Datei“ einlesen.</p>` : ""}
     </div>`;
   document.body.appendChild(huelle);
   const ta = huelle.querySelector("textarea");
@@ -228,12 +229,12 @@ export function textFenster(titel, text) {
 }
 
 /** Teilen-Menü des Geräts; geht das nicht (z. B. im HA-iframe), Textfenster. */
-export async function teilen(titel, text) {
+export async function teilen(titel, text, rezeptDatei = null) {
   if (navigator.share) {
     try { await navigator.share({ title: titel, text }); return; }
     catch (e) { if (e && e.name === "AbortError") return; } // vom Nutzer abgebrochen
   }
-  textFenster(titel, text);
+  textFenster(titel, text, rezeptDatei);
 }
 
 /** Kopieren; klappt die Zwischenablage nicht, Textfenster. */
