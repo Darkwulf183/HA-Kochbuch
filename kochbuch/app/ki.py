@@ -113,7 +113,7 @@ class Anbieter:
     def _http(self, **kw) -> httpx.AsyncClient:
         return httpx.AsyncClient(timeout=300, transport=self.transport, **kw)
 
-    async def anfragen(self, dateien: list[Datei], nachrichten: list[str]) -> str:
+    async def anfragen(self, dateien: list[Datei], nachrichten: list[str], system: str = ANWEISUNG, schema: dict = SCHEMA) -> str:
         raise NotImplementedError
 
     @staticmethod
@@ -124,7 +124,7 @@ class Anbieter:
 class Claude(Anbieter):
     """Offizielles Anthropic-SDK, strukturierte Ausgabe per JSON-Schema."""
 
-    async def anfragen(self, dateien, nachrichten):
+    async def anfragen(self, dateien, nachrichten, system=ANWEISUNG, schema=SCHEMA):
         import anthropic
 
         client = anthropic.AsyncAnthropic(api_key=self.api_key or None, **({"base_url": self.basis_url} if self.basis_url else {}))
@@ -142,9 +142,9 @@ class Claude(Anbieter):
             antwort = await client.beta.messages.create(
                 model=self.modell,
                 max_tokens=16000,
-                system=ANWEISUNG,
+                system=system,
                 messages=messages,
-                output_config={"effort": "high", "format": {"type": "json_schema", "schema": SCHEMA}},
+                output_config={"effort": "high", "format": {"type": "json_schema", "schema": schema}},
                 betas=["server-side-fallback-2026-07-01"],
                 fallbacks="default",
             )
@@ -166,7 +166,7 @@ class Claude(Anbieter):
 class OpenAI(Anbieter):
     """OpenAI und OpenAI-kompatible Server (Chat Completions + json_schema)."""
 
-    async def anfragen(self, dateien, nachrichten):
+    async def anfragen(self, dateien, nachrichten, system=ANWEISUNG, schema=SCHEMA):
         basis = self.basis_url or "https://api.openai.com/v1"
         teile = []
         for i, d in enumerate(dateien):
@@ -176,11 +176,11 @@ class OpenAI(Anbieter):
             else:
                 teile.append({"type": "image_url", "image_url": {"url": f"data:{d.mime};base64,{self._b64(d.daten)}", "detail": "high"}})
         teile.append({"type": "text", "text": nachrichten[0]})
-        messages = [{"role": "system", "content": ANWEISUNG}, {"role": "user", "content": teile}]
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": teile}]
         for i, n in enumerate(nachrichten[1:]):
             messages.append({"role": "assistant" if i % 2 == 0 else "user", "content": n})
         body = {"model": self.modell, "messages": messages,
-                "response_format": {"type": "json_schema", "json_schema": {"name": "rezept", "strict": True, "schema": SCHEMA}}}
+                "response_format": {"type": "json_schema", "json_schema": {"name": "antwort", "strict": True, "schema": schema}}}
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         try:
             async with self._http(headers=headers) as c:
@@ -198,15 +198,15 @@ class OpenAI(Anbieter):
 
 
 class Gemini(Anbieter):
-    async def anfragen(self, dateien, nachrichten):
+    async def anfragen(self, dateien, nachrichten, system=ANWEISUNG, schema=SCHEMA):
         basis = self.basis_url or "https://generativelanguage.googleapis.com/v1beta"
         teile = [{"inline_data": {"mime_type": d.mime, "data": self._b64(d.daten)}} for d in dateien]
         teile.append({"text": nachrichten[0]})
         contents = [{"role": "user", "parts": teile}]
         for i, n in enumerate(nachrichten[1:]):
             contents.append({"role": "model" if i % 2 == 0 else "user", "parts": [{"text": n}]})
-        body = {"systemInstruction": {"parts": [{"text": ANWEISUNG}]}, "contents": contents,
-                "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": SCHEMA}}
+        body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
+                "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": schema}}
         try:
             async with self._http(headers={"x-goog-api-key": self.api_key}) as c:
                 r = await c.post(f"{basis}/models/{self.modell}:generateContent", json=body)
@@ -226,7 +226,7 @@ class Gemini(Anbieter):
 class Ollama(Anbieter):
     """Lokale Modelle. PDFs werden vorher in Bilder umgewandelt."""
 
-    async def anfragen(self, dateien, nachrichten):
+    async def anfragen(self, dateien, nachrichten, system=ANWEISUNG, schema=SCHEMA):
         basis = self.basis_url or ANBIETER["ollama"]["url"]
         bilder: list[str] = []
         for d in dateien:
@@ -234,14 +234,14 @@ class Ollama(Anbieter):
                 bilder += [self._b64(b) for b in pdf_seiten_als_bilder(d.daten)]
             else:
                 bilder.append(self._b64(d.daten))
-        messages = [{"role": "system", "content": ANWEISUNG},
-                    {"role": "user", "content": nachrichten[0], "images": bilder}]
+        messages = [{"role": "system", "content": system},
+                    {"role": "user", "content": nachrichten[0], **({"images": bilder} if bilder else {})}]
         for i, n in enumerate(nachrichten[1:]):
             messages.append({"role": "assistant" if i % 2 == 0 else "user", "content": n})
         try:
             async with self._http() as c:
                 r = await c.post(f"{basis}/api/chat", json={"model": self.modell, "messages": messages,
-                                                             "format": SCHEMA, "stream": False,
+                                                             "format": schema, "stream": False,
                                                              "options": {"temperature": 0}})
         except httpx.HTTPError as e:
             raise KIFehler(f"Ollama: keine Verbindung zu {basis} ({e}).") from e
@@ -364,9 +364,15 @@ def pruefen(roh: dict) -> tuple[dict, list[str]]:
 
 # ---------------------------------------------------------------- Ablauf
 
-async def auslesen(e: Einstellungen, dateien: list[Datei], wunsch: str = "", transport=None) -> dict:
+MISCHUNG_ZUSATZ = """
+
+Sonderfall Gewürzmischung / Rub: Die Vorlage ist eine Gewürzmischung (Rezeptzettel, Etikett oder Zutatenliste einer Packung). Gib sie im selben Schema zurück: jede Gewürzzutat als Zutat (bevorzugt in TL oder g), ein Schritt „Mischen“ mit allen Platzhaltern („{0001}, {0002} … gründlich vermischen.“), grund_portionen = Anzahl der Portionen bzw. 1 und portionen_einheit „Glas“. Auf Etiketten stehen oft nur Anteile in Prozent oder gar keine Mengen: Schätze dann sinnvolle Mengen für etwa 10 EL Mischung und trage JEDE geschätzte Menge in „unsicher“ ein (z. B. stelle „Zutat 0003 Menge“, hinweis „geschätzt, auf der Packung steht nur ‚Paprika 30 %‘“)."""
+
+
+async def auslesen(e: Einstellungen, dateien: list[Datei], wunsch: str = "", transport=None, mischung: bool = False) -> dict:
     if not dateien:
         raise KIFehler("Bitte mindestens ein Foto oder PDF hochladen.")
+    system = ANWEISUNG + (MISCHUNG_ZUSATZ if mischung else "")
     dienste = [(e.ki_anbieter, e.ki_modell, e.ki_api_key, e.ki_basis_url)]
     if e.ki_ersatz_anbieter:
         dienste.append((e.ki_ersatz_anbieter, e.ki_ersatz_modell, e.ki_ersatz_api_key, e.ki_ersatz_basis_url))
@@ -383,7 +389,7 @@ async def auslesen(e: Einstellungen, dateien: list[Datei], wunsch: str = "", tra
         nachrichten = [start]
         for versuch in range(3):
             try:
-                text = await anbieter.anfragen(dateien, nachrichten)
+                text = await anbieter.anfragen(dateien, nachrichten, system=system)
             except KIFehler as fehler:
                 letzte_fehler.append(str(fehler))
                 break  # zum Ersatz-Dienst
@@ -394,6 +400,8 @@ async def auslesen(e: Einstellungen, dateien: list[Datei], wunsch: str = "", tra
             else:
                 entwurf, probleme = pruefen(roh)
                 if not probleme:
+                    if mischung:
+                        entwurf["art"] = "mischung"
                     entwurf["ki_dienst"] = f"{ANBIETER[name]['name']} · {anbieter.modell}"
                     entwurf["ki_versuche"] = versuch + 1
                     return entwurf
@@ -418,3 +426,48 @@ async def verbindung_testen(e: Einstellungen, transport=None) -> str:
     im.save(buf, "PNG")
     entwurf = await auslesen(e, [Datei(buf.getvalue(), "image/png")], transport=transport)
     return f"Verbindung klappt ({entwurf['ki_dienst']}): „{entwurf['titel']}“ mit {len(entwurf['zutaten'])} Zutaten erkannt."
+
+
+# ---------------------------------------------------------------- Allgemeine Anfrage (Release 2.0)
+
+def _dienste(e: Einstellungen) -> list[tuple]:
+    d = [(e.ki_anbieter, e.ki_modell, e.ki_api_key, e.ki_basis_url)]
+    if e.ki_ersatz_anbieter:
+        d.append((e.ki_ersatz_anbieter, e.ki_ersatz_modell, e.ki_ersatz_api_key, e.ki_ersatz_basis_url))
+    return d
+
+
+def eingerichtet(e: Einstellungen) -> bool:
+    return bool(e.ki_anbieter)
+
+
+async def json_anfrage(e: Einstellungen, system: str, prompt: str, schema: dict, dateien: list[Datei] | None = None,
+                       pruefer=None, transport=None) -> dict:
+    """Eine Frage an den eingestellten KI-Dienst mit JSON-Antwort nach Schema.
+    pruefer(roh) → Liste von Problemen; bei Problemen wird nachgefragt (3×),
+    danach der Ersatz-Dienst versucht – wie beim Rezept-Import."""
+    letzte: list[str] = []
+    for name, modell, key, url in _dienste(e):
+        try:
+            anbieter = anbieter_erzeugen(name, modell, key, url, transport)
+        except KIFehler as f:
+            letzte.append(str(f))
+            continue
+        nachrichten = [prompt]
+        for _ in range(3):
+            try:
+                text = await anbieter.anfragen(dateien or [], nachrichten, system=system, schema=schema)
+            except KIFehler as f:
+                letzte.append(str(f))
+                break
+            try:
+                roh = json_lesen(text)
+                probleme = pruefer(roh) if pruefer else []
+            except (ValueError, json.JSONDecodeError) as f:
+                probleme = [f"Die Antwort war kein gültiges JSON ({f})."]
+            if not probleme:
+                roh["_dienst"] = f"{ANBIETER[name]['name']} · {anbieter.modell}"
+                return roh
+            letzte = probleme
+            nachrichten += [text, "Bitte korrigiere diese Probleme und antworte erneut vollständig:\n- " + "\n- ".join(probleme)]
+    raise KIFehler("Die KI hat keine brauchbare Antwort geliefert: " + " ".join(letzte[-3:]))

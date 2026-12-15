@@ -68,7 +68,7 @@ def test_rezept_export_referenzformat(client):
     assert client.get("/api/rezepte/1/export?endung=json").headers["content-disposition"].endswith('.json"')
     d = r.json()
     assert d["titel"] == "İzmir Köfte" and d["grund_portionen"] == 4 and d["format"] == "grannys-kitchen-box-rezept"
-    assert d["zutaten"][1] == {"id": "0002", "menge": 1, "name": "Zwiebel, fein gerieben"}
+    assert d["zutaten"][1] == {"id": "0002", "menge": 1, "name": "Zwiebel, fein gerieben", "lebensmittel": "zwiebel"}
     assert "id" not in d and "bild" not in d
 
 

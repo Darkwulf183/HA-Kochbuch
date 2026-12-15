@@ -1,7 +1,7 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
-> Stand: 15.12.2026 – Ausbaustufen 1–6 umgesetzt, siehe Abschnitt 11.
+> Stand: 15.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), siehe Abschnitt 11.
 > Die Windows-Version (4.8) liegt seit 15.12.2026 im **privaten** Repo
 > `darkwulf183/grannys-kitchen-box-windows` mit eigenen Releases.
 
@@ -648,6 +648,120 @@ kochen wollen.
 - Dunkel bleibt der Look des Vorbilds; Hell: warmes Off-White `#f6f4f0`, weiße
   Karten, Hauptknopf dunkel. Druckansichten sind immer hell
 
+### 4.10 Release 2.0 – Überblick (Nutzerwunsch 15.12.2026)
+
+Ralf hat am 15.12.2026 entschieden: **alles aus der Planungsliste in einem
+Release 2.0**, Fehlerkorrekturen danach in 2.0.x. Die Planungsliste lag in
+den Projektdateien (nicht im Repo); ihr Inhalt steht verbindlich in 4.10–4.16.
+Grundsätze für alle Teile:
+- **Abwärtskompatibel:** Das Add-on ist bei Ralf produktiv. Nur additive
+  Migrationen (neue Spalten/Tabellen), Slug `ha_kochbuch` bleibt.
+- **Vor der Umstellung automatisch sichern:** Beim ersten Start von 2.0 legt
+  die App `sicherungen/vor-2.0-<Zeit>.zip` an (gleiches Format wie
+  „Sicherung herunterladen“), erst danach werden Rezepte umgestellt.
+- **KI-Funktionen** laufen über die vorhandene anbieterneutrale Schnittstelle
+  (Abschnitt 6) und zeigen **immer eine Vorschau**, nichts wird ungefragt
+  gespeichert. Ohne KI-Dienst funktioniert alles Wichtige mit festen Regeln.
+- **Keine fremden Fotos aus dem Internet** – auch nicht in Hilfe und README
+  (dort nur eigene Screenshots der App).
+- Gesundheitsangaben: **„Automatische Einschätzung, keine ärztliche
+  Beratung“**; keine medizinischen Fragen, nur was der Nutzer selbst ankreuzt.
+
+### 4.11 Lebensmittel-Datenbank (Grundlage)
+- Jede Zutat bleibt `menge` / `einheit` / `name` (Format 3.3) und bekommt
+  zusätzlich `lebensmittel` (Schlüssel) – daraus kommen Nährwerte, Allergene,
+  Histamin-Einstufung, Stückgewicht, Dichte und **Abteilung im Laden**.
+- Mitgeliefert: `app/seed/lebensmittel.tsv` (~180 Grundlebensmittel,
+  **eigene gerundete Durchschnittswerte**, keine Kopie einer fremden
+  Datenbank → keine Lizenzfrage). Nutzer können Werte ändern und eigene
+  Lebensmittel anlegen (bleiben bei Updates erhalten), optional per KI schätzen.
+- Zuordnung automatisch über Name, Synonyme, Mehrzahl und Wortteile.
+  Unsichere Treffer → `pruefen: true`, im Editor gelb markiert, im
+  Rezeptlisten-Filter „Zu prüfen“. `lebensmittel: ""` = bewusst ohne Zuordnung.
+- Eine Zutat kann statt eines Lebensmittels auf eine **Gewürzmischung**
+  verweisen (`rezept_id`) – deren Nährwerte und Allergene zählen dann mit.
+- Einkaufsliste: gleiche Lebensmittel aus mehreren Rezepten zusammenzählen,
+  **nach Abteilung sortieren** (abschaltbar), auch im Ausdruck.
+
+### 4.12 Nährwerte, Nutri-Score, Fitness
+- Kalorien, Eiweiß, Kohlenhydrate (davon Zucker), Fett (davon gesättigt),
+  Ballaststoffe, Salz – **pro Portion und gesamt** für die gewählte
+  Portionenzahl (Ralf: **sehr wichtig**). Umrechnung in Gramm über Einheit,
+  Dichte (Löffel/ml), Stückgewicht und Packungswörter.
+- Nicht berechenbare Zutaten werden genannt; Ergebnis gilt als zuverlässig,
+  wenn höchstens ein Fünftel (mind. 1) fehlt.
+- **Nutri-Score A–E** (vereinfachte Berechnung nach dem Schema von 2023),
+  immer als „Schätzung“ gekennzeichnet; nicht für Gewürzmischungen.
+- Diabetes: **BE (12 g KH) bzw. KE (10 g KH)** pro Portion.
+- Makros als **Kreisdiagramm** (Energieanteile), automatische Schlagworte
+  „High Protein“ (≥ 25 % Energie und ≥ 20 g Eiweiß/Portion), „Low Carb“
+  (≤ 20 g KH/Portion), „unter 500 kcal“ – als Filter in der Rezeptliste.
+- **Tagesziele** im Profil (kcal, Eiweiß, KH, Fett, Mahlzeiten pro Tag):
+  Rezept zeigt „Für dein Ziel: 1,2 Portionen“ mit Knopf zum Einstellen;
+  Wochenplan zeigt je Tag kcal pro Person gegen das Ziel.
+- **Meal-Prep:** einmal kochen, Portionen auf gewählte Tage/Mahlzeit im
+  Wochenplan verteilen.
+- HA-Sensor `sensor.kochbuch_tagesbilanz` (kcal heute, Ziel, Rest,
+  Mahlzeiten, nächstes Essen).
+
+### 4.13 Profil und Ampel
+Drei Stufen, Einstellungen → Mein Profil:
+1. **Allergien** – 14 EU-Hauptallergene + eigene Einträge. Strengste Stufe,
+   **rot**. Bei aktiven Allergien gelten nicht zugeordnete Zutaten als
+   „nicht geprüft“ (gelb).
+2. **Unverträglichkeiten** – Gluten, Laktose, Histamin (Lebensmittelliste
+   verträglich / kleine Mengen / meiden, eigene Überschreibungen, eigene
+   Auslöser), Diabetes (BE/KE). **Gelb**; „kleine Mengen“ nur als Hinweis.
+3. **Mag ich nicht** – dezent markiert (♡), keine Warnung.
+- Ampel am Rezept und als Punkt in der Liste, mit **betroffenen Zutaten**
+  (auch aus verlinkten Mischungen). Filter „Passt zu meinem Profil“.
+- **Ersatz vorschlagen** (gespeichertes Rezept per Knopf und beim Import in
+  der Vorschau): feste Tabelle (z. B. glutenfreies Paniermehl, Haferdrink,
+  Leinsamen statt Ei), optional per KI. Je Zutat Original/Ersatz wählen;
+  **im Rezept ersetzen oder als Variante speichern** (`variante_von`,
+  Original bleibt). Zutaten-IDs bleiben, Platzhalter im Text passen weiter.
+
+### 4.14 Gewürze und Rubs
+- **Gewürzschrank:** Liste aller Gewürze aus der Datenbank, „habe ich“ abhaken.
+- **Rubs/Mischungen** sind Rezepte mit `art: "mischung"` (Einheit z. B.
+  „Glas“), in anderen Rezepten als Zutat verlinkbar.
+- **Würzempfehlungen** je Hauptzutat (Rind, Schwein, Geflügel, Fisch, Gemüse …),
+  im Rezept unter „Würzen“ mit Markierung „schon drin“ / „im Schrank“.
+- **Gewürzersatz:** Mischung vorschlagen, die mindestens zwei Einzelgewürze
+  des Rezepts abdeckt (Menge in TL umgerechnet, fehlende/zusätzliche
+  Gewürze genannt) – und umgekehrt „Rub selbst mischen“ aus Einzelgewürzen.
+- KI-Import kann **Rubs per Foto** einlesen (Rezeptzettel, Etikett/Zutatenliste);
+  geschätzte Mengen werden als unsicher markiert.
+
+### 4.15 „Was koche ich heute?“
+- Bis zu 3 Vorschläge aus den eigenen Rezepten. Bewertung: rote Ampel
+  ausgeschlossen, gelb/„mag ich nicht“ abgewertet, lange nicht gekocht
+  bevorzugt, passende Vorräte, verfügbare Zeit (eigene Kochzeit, sonst
+  Timer + 5 min je Schritt), Nähe zum Kalorienziel.
+- Vorräte eintippen oder **Kühlschrank fotografieren** (KI). Optional
+  Wetter/Saison aus HA (`wetter_entitaet`).
+- Mit KI: Begründung je Vorschlag und **neues Rezept vorschlagen** → öffnet
+  als Entwurf zum Prüfen (Schlagwort „KI-Vorschlag“).
+- Auch per HA/Sprache: `GET /api/ha/vorschlag`.
+
+### 4.16 Home Assistant, Import aus anderen Apps, Hilfe
+- **Kochstart-Benachrichtigung** für Gerichte im Wochenplan: Startzeit =
+  Essenszeit − eigene Durchschnittszeit (sonst Schätzung). Zwei einzeln
+  schaltbare Stufen: 1. Erinnerung mit frei wählbarem Vorlauf („bald
+  anfangen“), 2. letzter Aufruf („jetzt anfangen, sonst reicht die Zeit
+  nicht“). Per `notify` an die Push-Dienste, optional TTS, Ereignis
+  `kochbuch_kochstart`. Jede Stufe nur einmal je Plan-Eintrag.
+- **Essenszeiten** je Mahlzeit in den Einstellungen (Standard 8:00 / 12:30 /
+  18:30), je Plan-Eintrag überschreibbar (`uhrzeit`); auch im Kalender-Feed.
+- **REST für HA:** `GET /api/ha/heute` (Plan + Bilanz heute),
+  `GET /api/ha/vorschlag`, `GET /api/ha/rezepte?q=` – Beispiele in `DOCS.md`.
+- **Import aus anderen Apps** mit Vorschau und Auswahl: Mealie (Rezept-JSON
+  oder Sicherungs-ZIP), Paprika (`.paprikarecipes`), Tandoor (Export-ZIP),
+  Nextcloud Cookbook (Ordner-ZIP mit `recipe.json`), Copy Me That (HTML-ZIP),
+  Plan to Eat (CSV). Fehlende Grundportionen rot, Pflichtbestätigung wie 4.0.
+- **Hilfe in der App** über „?“ (`#/hilfe/<thema>`) mit eigenen Screenshots
+  (`static/hilfe/`), README überarbeitet.
+
 ---
 
 ## 5. Datenmodell
@@ -662,6 +776,19 @@ Rezept
   quelle_url (optional), originale[] (Fotos/PDFs aus dem KI-Import),
   tags[], kochbuch_ids[],
   zuletzt_gewaehlte_portionen (aus dem Einkaufsfenster, für den Kochmodus)
+  art ("gericht" | "mischung", 2.0), variante_von (Rezept-ID, 2.0)
+  zutaten[] zusätzlich (2.0): lebensmittel (Schlüssel | "" = ohne | fehlt = automatisch),
+            pruefen (ja/nein), rezept_id (verlinkte Gewürzmischung)
+  analyse (nur in API-Antworten, berechnet, nicht gespeichert)
+
+Lebensmittel (2.0, Tabelle lebensmittel; Seed app/seed/lebensmittel.tsv)
+  schluessel, name, synonyme[], abteilung, naehrwerte je 100 g
+  (kcal, eiweiss, kh, zucker, fett, ges_fett, ballaststoffe, salz),
+  allergene[], histamin (0 verträglich, 1 kleine Mengen, 2 meiden),
+  stueck_g, dichte, merkmale (gewuerz, ogh, laktose), gruppe, eigen
+
+Plan-Eintrag: zusätzlich uhrzeit (HH:MM, 2.0)
+Meta (2.0): schema_version, migration_2_0 (Bericht der Umstellung)
 
 Einstellungen
   grundvorrat[]: Zutatennamen, die im Einkaufsfenster abgewählt starten
@@ -669,6 +796,12 @@ Einstellungen
   altersfaktoren: {"1-3": 0.4, "4-6": 0.5, "7-9": 0.75, "10-12": 0.9,
                    "13+": 1.0, "erwachsen": 1.0}
   haushalt_profile[]: name, gruppen {altersgruppe: anzahl}, letzte_pruefung
+  profil (2.0): allergien[], allergien_eigene[], gluten, laktose, histamin,
+         histamin_liste {schluessel: 0|1|2}, ausloeser[], diabetes, diabetes_einheit,
+         mag_nicht[], ziel_kcal/eiweiss/kh/fett, mahlzeiten_pro_tag
+  gewuerzschrank[], essenszeiten {Mahlzeit: HH:MM}, kochstart_erinnerung,
+  kochstart_vorlauf_min, kochstart_letzter_aufruf, kochstart_ansage,
+  tagesbilanz_sensor, wetter_entitaet, einkauf_nach_abteilung (alle 2.0)
   zutaten[]:  id (4-stellig), menge (Zahl), einheit (optional), name
   schritte[]: id, titel, text (mit {zutat_id}-Platzhaltern), timer_sekunden (optional)
 
@@ -732,6 +865,10 @@ und Foto muss **genau dieses Format** erzeugen, inklusive Platzhalter im Text.
 6. **Windows-Version** (Abschnitt 4.8, Version 1.3.0) –
    eigenständige .exe ohne Home Assistant, Einkaufsliste drucken, lokale Timer
    mit Ton
+7. **Release 2.0** (Abschnitt 4.10–4.16) – Lebensmittel-Datenbank,
+   Nährwerte/Nutri-Score, Profil mit Ampel und Ersatz, Training & Fitness,
+   Gewürze/Rubs, „Was koche ich heute?“, Kochstart-Benachrichtigung,
+   REST für HA, Import aus anderen Apps, Hilfe
 
 Nach Stufe 2 soll die App bereits im Alltag nutzbar sein.
 **Abnahme Stufe 2:** Das Köfte-Rezept lässt sich für 2, 4 und 8 Portionen
@@ -751,7 +888,8 @@ Schritt gespeichert und wird in der Rezept-Übersicht angezeigt.
 - [x] Projektname → **Granny's Kitchen Box** (13.12.2026)
 - [x] Windows-Version: eigenes Fenster (pywebview), Browser als Rückfall;
       .exe vorerst unsigniert (SmartScreen-Hinweis in der README)
-- [ ] Sollen bestehende Rezepte aus Mealie/Tandoor importierbar sein?
+- [x] Sollen bestehende Rezepte aus Mealie/Tandoor importierbar sein? → ja,
+      Release 2.0 (4.16), dazu Paprika, Nextcloud Cookbook, Copy Me That, Plan to Eat
 - [x] Screenshots der Claude-Rezeptkarte in `docs/vorbild/` ablegen
 - [x] Screenshot der ausgeklappten Ansicht mit Portionen-Regler und
       Zutatenliste (`04_desktop_rezeptansicht.png`, 13.12.2026, Fotos durch Platzhalter ersetzt)
@@ -873,3 +1011,18 @@ in `style.css` sind CSS-Variablen; `html[data-thema="hell"]` überschreibt sie.
 `hilfen.js`), merkt Wahl und letzten Modus in localStorage gegen Aufblitzen.
 Getestet mit Playwright: System hell/dunkel, Schalter, und eine nachgebaute
 HA-Seite mit `<home-assistant>` und iframe (Umschalten wird erkannt).
+
+**Release 2.0 (15.12.2026, Version 2.0.0, Stufe 7):** nach 4.10–4.16.
+Neue Module: `lebensmittel.py` (Datenbank, Zuordnung, Gramm-Umrechnung),
+`naehrwerte.py` (Analyse, Nutri-Score, Profil-Ampel), `migration.py`
+(Sicherung + Umstellung beim ersten Start, Bericht in `meta`), `ersatz.py`,
+`gewuerze.py`, `vorschlag.py`, `hintergrund.py` (Kochstart-Benachrichtigung
+und Tagesbilanz-Sensor, Schleife alle 30 s), `fremdimport.py`, Routen in
+`routen2.py`. `ki.json_anfrage` als allgemeine KI-Anfrage mit Prüfung,
+Wiederholung und Ersatz-Dienst. Frontend: `naehrwerte.js`, `anpassen.js`
+(Ersatz, Meal-Prep), `profil.js`, `gewuerze.js`, `heute.js`,
+`lebensmittel.js`, `fremdimport.js`, `hilfe.js` + Screenshots in
+`static/hilfe/`. 105 automatische Tests (davon 30 in `tests/test_release2.py`), im
+Browser durchgeklickt (Playwright, hell/dunkel). **Noch nicht mit echtem
+HA und echten KI-Keys getestet** (Kochstart-Push, Sensoren, KI-Vorschläge).
+

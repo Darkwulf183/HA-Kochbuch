@@ -22,6 +22,11 @@ from .ha import HAFehler, HomeAssistant
 from .organisation import Kochbuch, Organisation, PlanEintrag, zusammenfuehren
 from . import sicherung
 from .kochen import Kochen
+from .hintergrund import Hintergrund
+from .lebensmittel import LebensmittelSpeicher, zutaten_zuordnen
+from .migration import auf_2_0
+from .naehrwerte import rezept_analysieren
+from . import routen2
 from .mengen import skalieren, zahl_de
 from .models import ImportAnfrage, Rezept, RezeptBasis, RezeptEingabe, Umrechnen
 
@@ -39,20 +44,31 @@ def daten_ordner() -> Path:
 async def lebenszyklus(app: FastAPI):
     ordner = daten_ordner()
     db = Datenbank(ordner / "kochbuch.db")
-    if os.environ.get("KOCHBUCH_TESTREZEPT", "1") == "1":
-        db.testrezept_anlegen()
+    app.state.datenordner = ordner
     app.state.db = db
-    app.state.einst = EinstellungsSpeicher(db.con)
-    app.state.org = Organisation(db.con)
+    app.state.lebensmittel = LebensmittelSpeicher(db.con)
     app.state.dateien = Dateiablage(ordner / "dateien")
+    app.state.einst = EinstellungsSpeicher(db.con)
+    app.state.org = Organisation(db.con, lambda: app.state.einst.laden().essenszeiten)
     app.state.vorgemerkt = {}
     app.state.ha_transport = getattr(app.state, "ha_transport", None)
     app.state.ki_transport = getattr(app.state, "ki_transport", None)
     app.state.bild_transport = getattr(app.state, "bild_transport", None)
     app.state.kochen = Kochen(db.con, app.state.einst.laden, lambda e: _ha_aus(app, e))
+    if not db.con.execute("SELECT COUNT(*) FROM rezepte").fetchone()[0] and db.meta("schema_version") is None:
+        db.meta_setzen("schema_version", "2")  # neue Installation: nichts umzustellen
+    # Release 2.0: Zutaten der Lebensmittel-Datenbank zuordnen (vorher automatische Sicherung)
+    auf_2_0(db, app.state.lebensmittel, ordner / "dateien", ordner, app.version)
+    if os.environ.get("KOCHBUCH_TESTREZEPT", "1") == "1":
+        db.testrezept_anlegen(lambda zutaten: zutaten_zuordnen(zutaten, app.state.lebensmittel))
+    app.state.hintergrund = Hintergrund(
+        db.con, app.state.org, lambda rid: (lambda r: r.model_dump() if r else None)(db.holen(rid)),
+        lambda r: _analyse(app, r), app.state.kochen.statistik, app.state.einst.laden, lambda e: _ha_aus(app, e))
     if os.environ.get("KOCHBUCH_TIMER_SCHLEIFE", "1") == "1":
         app.state.kochen.starten()
+        app.state.hintergrund.starten()
     yield
+    await app.state.hintergrund.stoppen()
     await app.state.kochen.stoppen()
     db.con.close()
 
@@ -61,7 +77,13 @@ def _ha_aus(app: FastAPI, e: Einstellungen) -> HomeAssistant:
     return HomeAssistant(e.ha_url, e.ha_token, transport=app.state.ha_transport)
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="1.5.0", lifespan=lebenszyklus)
+def _analyse(app: FastAPI, r: dict) -> dict:
+    db = app.state.db
+    return rezept_analysieren(r, app.state.lebensmittel, app.state.einst.laden().profil,
+                              lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
+
+
+app = FastAPI(title="Granny's Kitchen Box", version="2.0.0", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
@@ -87,6 +109,12 @@ def _rezept(request: Request, rid: int) -> Rezept:
     return r
 
 
+def _mit_analyse(request: Request, r: Optional[Rezept]) -> Optional[Rezept]:
+    if r:
+        r.analyse = _analyse(request.app, r.model_dump())
+    return r
+
+
 def _basis(r: Rezept) -> RezeptBasis:
     return RezeptBasis(**r.model_dump(exclude={"id", "erstellt", "geaendert", "warnungen"}))
 
@@ -108,12 +136,12 @@ async def validierungsfehler(request: Request, exc: RequestValidationError):
 
 @app.get("/api/rezepte", response_model=list[Rezept])
 async def rezepte(request: Request):
-    return _db(request).alle()
+    return [_mit_analyse(request, r) for r in _db(request).alle()]
 
 
 @app.get("/api/rezepte/{rid}", response_model=Rezept)
 async def rezept(rid: int, request: Request):
-    return _rezept(request, rid)
+    return _mit_analyse(request, _rezept(request, rid))
 
 
 MAX_WEBBILD = 10 * 1024 * 1024
@@ -157,16 +185,18 @@ async def _bild_lokal(request: Request, daten: RezeptEingabe) -> None:
 @app.post("/api/rezepte", response_model=Rezept, status_code=201)
 async def anlegen(daten: RezeptEingabe, request: Request):
     await _bild_lokal(request, daten)
-    return _db(request).anlegen(daten)
+    zutaten_zuordnen(daten.zutaten, request.app.state.lebensmittel)
+    return _mit_analyse(request, _db(request).anlegen(daten))
 
 
 @app.put("/api/rezepte/{rid}", response_model=Rezept)
 async def speichern(rid: int, daten: RezeptEingabe, request: Request):
     await _bild_lokal(request, daten)
+    zutaten_zuordnen(daten.zutaten, request.app.state.lebensmittel)
     r = _db(request).speichern(rid, daten)
     if not r:
         raise HTTPException(404, "Rezept nicht gefunden")
-    return r
+    return _mit_analyse(request, r)
 
 
 @app.delete("/api/rezepte/{rid}", status_code=204)
@@ -356,15 +386,17 @@ async def pruefen(daten: RezeptBasis):
 # ====================================================================== Import
 
 @app.post("/api/import/link")
-async def import_link(a: ImportAnfrage):
+async def import_link(a: ImportAnfrage, request: Request):
     try:
-        return await importer.entwurf_aus_url(a.url.strip())
+        entwurf = await importer.entwurf_aus_url(a.url.strip())
     except importer.ImportFehler as e:
         raise HTTPException(422, str(e)) from e
+    zutaten_zuordnen(entwurf["zutaten"], request.app.state.lebensmittel)
+    return entwurf
 
 
 @app.post("/api/import/ki")
-async def import_ki(request: Request, dateien: list[UploadFile] = File(...), wunsch: str = Form("")):
+async def import_ki(request: Request, dateien: list[UploadFile] = File(...), wunsch: str = Form(""), mischung: bool = Form(False)):
     ablage: Dateiablage = request.app.state.dateien
     eingaben, namen = [], []
     for f in dateien:
@@ -375,10 +407,11 @@ async def import_ki(request: Request, dateien: list[UploadFile] = File(...), wun
         namen.append(name)
         eingaben.append(ki.Datei(inhalt, mime))
     try:
-        entwurf = await ki.auslesen(_einst(request), eingaben, wunsch, transport=request.app.state.ki_transport)
+        entwurf = await ki.auslesen(_einst(request), eingaben, wunsch, transport=request.app.state.ki_transport, mischung=mischung)
     except ki.KIFehler as e:
         raise HTTPException(422, str(e)) from e
     entwurf["originale"] = namen
+    zutaten_zuordnen(entwurf["zutaten"], request.app.state.lebensmittel)
     erstes_bild = next((n for n in namen if n.endswith(".jpg")), None)
     entwurf["bild"] = f"api/dateien/{erstes_bild}" if erstes_bild else None
     return entwurf
@@ -447,7 +480,7 @@ async def info(request: Request):
         modus = "windows"
     else:
         modus = "server"
-    return {"version": app.version, "modus": modus, "ha": _ha(request).eingerichtet}
+    return {"version": app.version, "modus": modus, "ha": _ha(request).eingerichtet, "ki": bool(_einst(request).ki_anbieter)}
 
 
 @app.get("/api/ha/status")
@@ -661,6 +694,9 @@ async def rezept_sitzungen(rid: int, request: Request):
 @app.get("/api/rezepte/{rid}/statistik")
 async def rezept_statistik(rid: int, request: Request):
     return _kochen(request).statistik(rid)
+
+
+app.include_router(routen2.router)
 
 
 # ====================================================================== Frontend (PWA)

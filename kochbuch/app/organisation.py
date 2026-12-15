@@ -28,6 +28,12 @@ CREATE TABLE IF NOT EXISTS plan (
     notiz TEXT NOT NULL DEFAULT '',
     erstellt TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS benachrichtigungen (
+    plan_id INTEGER NOT NULL,
+    stufe TEXT NOT NULL,
+    zeit TEXT NOT NULL,
+    PRIMARY KEY (plan_id, stufe)
+);
 CREATE INDEX IF NOT EXISTS plan_datum ON plan(datum);
 """
 
@@ -47,13 +53,21 @@ class PlanEintrag(BaseModel):
     titel: str = ""  # freier Eintrag ohne Rezept („Pizza bestellen“)
     portionen: Optional[float] = Field(default=None, gt=0)
     notiz: str = ""
+    uhrzeit: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")  # Essenszeit (2.0)
 
 
 class Organisation:
-    def __init__(self, con: sqlite3.Connection):
+    def __init__(self, con: sqlite3.Connection, essenszeiten=None):
         self.con = con
         con.executescript(SCHEMA)
+        if "uhrzeit" not in {r[1] for r in con.execute("PRAGMA table_info(plan)")}:  # Release 2.0
+            con.execute("ALTER TABLE plan ADD COLUMN uhrzeit TEXT")
         con.commit()
+        self.essenszeiten = essenszeiten or (lambda: {})
+
+    def essenszeit(self, e: dict) -> str:
+        """Uhrzeit eines Plan-Eintrags: eigene Uhrzeit, sonst die der Mahlzeit aus den Einstellungen."""
+        return e.get("uhrzeit") or self.essenszeiten().get(e["mahlzeit"]) or MAHLZEITEN.get(e["mahlzeit"], ("18:30", 60))[0]
 
     # ---------- Kochbücher ----------
     def kochbuecher(self) -> list[dict]:
@@ -98,6 +112,7 @@ class Organisation:
     def _eintrag(self, r: sqlite3.Row) -> dict:
         d = dict(r)
         d["anzeige"] = d.get("rezept_titel") or d["titel"] or "(gelöschtes Rezept)"
+        d["essenszeit"] = self.essenszeit(d)
         return d
 
     def plan_holen(self, pid: int) -> Optional[dict]:
@@ -108,20 +123,21 @@ class Organisation:
 
     def plan_anlegen(self, e: PlanEintrag) -> dict:
         cur = self.con.execute(
-            "INSERT INTO plan (datum, mahlzeit, rezept_id, titel, portionen, notiz, erstellt) VALUES (?,?,?,?,?,?,?)",
-            (e.datum.isoformat(), e.mahlzeit, e.rezept_id, e.titel, e.portionen, e.notiz, _jetzt()))
+            "INSERT INTO plan (datum, mahlzeit, rezept_id, titel, portionen, notiz, erstellt, uhrzeit) VALUES (?,?,?,?,?,?,?,?)",
+            (e.datum.isoformat(), e.mahlzeit, e.rezept_id, e.titel, e.portionen, e.notiz, _jetzt(), e.uhrzeit))
         self.con.commit()
         return self.plan_holen(cur.lastrowid)
 
     def plan_aendern(self, pid: int, e: PlanEintrag) -> Optional[dict]:
         cur = self.con.execute(
-            "UPDATE plan SET datum=?, mahlzeit=?, rezept_id=?, titel=?, portionen=?, notiz=? WHERE id=?",
-            (e.datum.isoformat(), e.mahlzeit, e.rezept_id, e.titel, e.portionen, e.notiz, pid))
+            "UPDATE plan SET datum=?, mahlzeit=?, rezept_id=?, titel=?, portionen=?, notiz=?, uhrzeit=? WHERE id=?",
+            (e.datum.isoformat(), e.mahlzeit, e.rezept_id, e.titel, e.portionen, e.notiz, e.uhrzeit, pid))
         self.con.commit()
         return self.plan_holen(pid) if cur.rowcount else None
 
     def plan_loeschen(self, pid: int) -> bool:
         cur = self.con.execute("DELETE FROM plan WHERE id=?", (pid,))
+        self.con.execute("DELETE FROM benachrichtigungen WHERE plan_id=?", (pid,))
         self.con.commit()
         return cur.rowcount > 0
 
@@ -134,7 +150,8 @@ class Organisation:
                   "CALSCALE:GREGORIAN", "X-WR-CALNAME:Wochenplan"]
         stempel = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         for e in eintraege:
-            uhr, minuten = MAHLZEITEN.get(e["mahlzeit"], ("18:30", 60))
+            _, minuten = MAHLZEITEN.get(e["mahlzeit"], ("18:30", 60))
+            uhr = e["essenszeit"]
             start = datetime.fromisoformat(f"{e['datum']}T{uhr}")
             ende = start + timedelta(minutes=minuten)
             text = []

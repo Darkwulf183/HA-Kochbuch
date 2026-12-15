@@ -16,6 +16,11 @@ class Zutat(BaseModel):
     menge: Optional[float] = Field(default=None, ge=0)
     einheit: Optional[str] = None
     name: str = Field(min_length=1)
+    # Release 2.0: Zuordnung zur Lebensmittel-Datenbank (Schlüssel, z. B. „zwiebel“).
+    # None = noch nicht zugeordnet (wird automatisch versucht), "" = bewusst ohne.
+    lebensmittel: Optional[str] = None
+    pruefen: bool = False            # Zuordnung unsicher → im Editor prüfen
+    rezept_id: Optional[int] = None  # verlinkte Mischung/Rub (eigenes Rezept)
 
     @field_validator("einheit")
     @classmethod
@@ -52,6 +57,10 @@ class RezeptBasis(BaseModel):
     zuletzt_gewaehlte_portionen: Optional[float] = None
     # Originalfotos/PDFs aus dem KI-Import (Erinnerungswert, Abschnitt 2.2)
     originale: list[str] = []
+    # Release 2.0: „gericht“ oder „mischung“ (Rub, Gewürzmischung); Varianten
+    # (z. B. glutenfrei) verweisen auf ihr Original.
+    art: str = Field(default="gericht", pattern=r"^(gericht|mischung)$")
+    variante_von: Optional[int] = None
 
     @model_validator(mode="after")
     def ids_eindeutig(self):
@@ -95,6 +104,7 @@ class Rezept(RezeptBasis):
     erstellt: str
     geaendert: str
     warnungen: list[str] = []
+    analyse: Optional[dict] = None   # Nährwerte, Ampel … (berechnet, nicht gespeichert)
 
 
 class ImportAnfrage(BaseModel):

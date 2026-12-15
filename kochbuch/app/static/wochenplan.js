@@ -1,6 +1,6 @@
 // Stufe 4: Wochenplan und Einkauf für mehrere Rezepte (CLAUDE.md 4.2 „Mehrere Rezepte“, 7).
 import { esc, zahlDe, einkaufRunden } from "./mengen.js";
-import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste, teilen, kopierenOderZeigen } from "./hilfen.js";
+import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste, teilen, kopierenOderZeigen, lebensmittelDaten, nachAbteilung, hilfeKnopf } from "./hilfen.js";
 import { istGrundvorrat } from "./einkauf.js";
 
 const app = document.getElementById("app");
@@ -15,7 +15,15 @@ const datumKurz = (d) => d.toLocaleDateString("de-DE", { day: "numeric", month: 
 export async function zeigeWochenplan(startIso) {
   const start = montag(startIso ? new Date(startIso + "T12:00") : new Date());
   const ende = plusTage(start, 6);
-  const [eintraege, rezepte, info] = await Promise.all([api(`plan?von=${iso(start)}&bis=${iso(ende)}`), api("rezepte"), appInfo()]);
+  const bereich = `von=${iso(start)}&bis=${iso(ende)}`;
+  const [eintraege, rezepte, info, e] = await Promise.all([api(`plan?${bereich}`), api("rezepte"), appInfo(), einstellungen()]);
+  // 2.0: Tagesbilanz (Kalorien gegen Tagesziel) und Kochstart je Gericht
+  let bilanz = { tage: {}, ziel: {} }, kochstart = [];
+  async function zusatzLaden() {
+    [bilanz, kochstart] = await Promise.all([api(`plan/bilanz?${bereich}`).catch(() => bilanz), api(`plan/kochstart?${bereich}`).catch(() => [])]);
+  }
+  await zusatzLaden();
+  const uhr = (isoZeit) => isoZeit.slice(11, 16);
   const ohne = ohneHA(info);
   const heute = iso(new Date());
   let offenFuer = null; // Datum, für das das Hinzufügen-Formular offen ist
@@ -27,6 +35,7 @@ export async function zeigeWochenplan(startIso) {
       <div class="kopf">
         <h1>Wochenplan</h1>
         <div class="aktionen">
+          ${hilfeKnopf("wochenplan")}
           <a class="knopf symbol" href="#/plan/${iso(plusTage(start, -7))}" aria-label="Vorige Woche">‹</a>
           <a class="knopf" href="#/plan">Diese Woche</a>
           <a class="knopf symbol" href="#/plan/${iso(plusTage(start, 7))}" aria-label="Nächste Woche">›</a>
@@ -37,8 +46,11 @@ export async function zeigeWochenplan(startIso) {
         ${TAGE.map((tag, i) => {
           const d = iso(plusTage(start, i));
           const liste = eintraege.filter((e) => e.datum === d).sort((a, b) => MAHLZEITEN.indexOf(a.mahlzeit) - MAHLZEITEN.indexOf(b.mahlzeit));
+          const b = bilanz.tage[d];
+          const ziel = bilanz.ziel?.kcal;
+          const kcal = b && b.mahlzeiten.length ? `<span class="tag-kcal ${ziel && b.kcal > ziel * 1.1 ? "drueber" : ""}" title="pro Person, eine Portion je Mahlzeit">${b.kcal} kcal${ziel ? ` / ${ziel}` : ""}</span>` : "";
           return `<section class="tag ${d === heute ? "heute" : ""}">
-            <h2>${tag} <span>${datumKurz(plusTage(start, i))}</span></h2>
+            <h2>${tag} <span>${datumKurz(plusTage(start, i))}</span>${kcal}</h2>
             ${liste.map((e) => `
               <div class="plan-eintrag">
                 ${e.bild ? `<img src="${esc(e.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
@@ -46,6 +58,9 @@ export async function zeigeWochenplan(startIso) {
                   <span class="feldhinweis">${esc(e.mahlzeit)}</span>
                   ${e.rezept_titel ? `<a href="#/rezept/${e.rezept_id}">${esc(e.anzeige)}</a>` : `<b>${esc(e.anzeige)}</b>`}
                   ${e.portionen ? `<span class="feldhinweis">für ${zahlDe(e.portionen)} ${esc(e.portionen_einheit || "Personen")}</span>` : ""}
+                  ${(() => { const k = kochstart.find((x) => x.plan_id === e.id); return k
+                    ? `<span class="feldhinweis kochstart">Essen ${uhr(k.essen)} · anfangen ${uhr(k.start)}${k.eigene_zeit ? "" : " (geschätzt)"}</span>`
+                    : `<span class="feldhinweis">${esc(e.essenszeit || "")}</span>`; })()}
                 </div>
                 <button class="mini" data-a="weg" data-id="${e.id}" aria-label="Aus dem Plan entfernen">✕</button>
               </div>`).join("")}
@@ -68,6 +83,8 @@ export async function zeigeWochenplan(startIso) {
         <select name="mahlzeit">${MAHLZEITEN.map((m) => `<option ${m === "Abendessen" ? "selected" : ""}>${m}</option>`).join("")}</select>
         <label class="klein-label">für <input name="portionen" type="number" min="1" step="1" inputmode="numeric" placeholder="–"> Pers.</label>
       </div>
+      <div class="zeile"><label class="klein-label">Essen um <input name="uhrzeit" type="time" placeholder="${esc(e.essenszeiten?.Abendessen || "")}"></label>
+        <span class="feldhinweis">leer = Standard aus den Einstellungen</span></div>
       <div class="zeile"><button type="submit" class="haupt klein">Eintragen</button><button type="button" class="klein" data-a="abbrechen">Abbrechen</button></div>
     </form>`;
   }
@@ -80,6 +97,7 @@ export async function zeigeWochenplan(startIso) {
     else if (b.dataset.a === "weg") {
       await api(`plan/${b.dataset.id}`, { method: "DELETE" });
       eintraege.splice(eintraege.findIndex((e) => e.id === +b.dataset.id), 1);
+      await zusatzLaden();
       zeichnen();
     } else if (b.dataset.a === "kopie") {
       kopierenOderZeigen("Kalender-Adresse", b.dataset.url, "Adresse kopiert");
@@ -103,9 +121,11 @@ export async function zeigeWochenplan(startIso) {
     try {
       const neu = await api("plan", { method: "POST", body: {
         datum: f.dataset.d, mahlzeit: f.mahlzeit.value, rezept_id: frei ? null : +f.rezept.value,
-        titel: frei ? f.titel.value.trim() : "", portionen: f.portionen.value ? +f.portionen.value : null } });
+        titel: frei ? f.titel.value.trim() : "", portionen: f.portionen.value ? +f.portionen.value : null,
+        uhrzeit: f.uhrzeit.value || null } });
       eintraege.push(neu);
       offenFuer = null;
+      await zusatzLaden();
       zeichnen();
     } catch (err) { hinweis(err.message); }
   };
@@ -117,7 +137,7 @@ export async function zeigeWochenplan(startIso) {
       <b>Einstellungen → Geräte &amp; Dienste → Integration hinzufügen → „Remote Calendar“</b>, Name „Wochenplan“ und diese Adresse eintragen:</p>
       <p><code class="kopierbar">${esc(k.url || "(Adresse nicht ermittelbar)")}</code> <button class="klein" data-a="kopie" data-url="${esc(k.url)}">Kopieren</button></p>
       <p class="feldhinweis">${k.addon ? "Die Adresse funktioniert innerhalb von Home Assistant (internes Add-on-Netz)." : "Home Assistant muss diesen Rechner unter der Adresse erreichen können."}
-      Frühstück steht um 8:00, Mittagessen um 12:30, Abendessen um 18:30 im Kalender. Home Assistant holt Änderungen regelmäßig ab.</p>`;
+      Die Gerichte stehen zur eingestellten Essenszeit im Kalender (änderbar in den Einstellungen oder je Eintrag). Home Assistant holt Änderungen regelmäßig ab.</p>`;
   }
   zeichnen();
 }
@@ -129,7 +149,8 @@ const BASIS = { g: ["g", 1], kg: ["g", 1000], ml: ["ml", 1], l: ["ml", 1000] };
 const kern = (name) => name.split(/[,(]/)[0].trim();
 
 export async function oeffneEinkaufMehrere(planEintraege, anlass) {
-  const e = await einstellungen(true);
+  const [e, LM] = await Promise.all([einstellungen(true), lebensmittelDaten().catch(() => null)]);
+  const sortiert = e.einkauf_nach_abteilung !== false && LM;
   // gleiche Rezepte (z. B. zweimal Köfte) zusammenfassen
   const posten = [];
   for (const p of planEintraege) {
@@ -157,8 +178,10 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
       const f = portionen / r.grund_portionen;
       for (const x of r.zutaten) {
         const [einheit, mal] = BASIS[x.einheit] || [x.einheit || "", 1];
-        const schluessel = `${kern(x.name).toLowerCase()}|${einheit}`;
-        const zeile = zeilen.get(schluessel) || { schluessel, name: zeilen.has(schluessel) ? "" : x.name, einheit, menge: null, rezepte: [] };
+        // 2.0: gleiche Lebensmittel-Zuordnung zählt als gleiche Zutat („Zwiebel“ + „Zwiebeln, gewürfelt“)
+        const schluessel = `${x.lebensmittel || kern(x.name).toLowerCase()}|${einheit}`;
+        const abteilung = (x.lebensmittel && LM?.nach[x.lebensmittel]?.abteilung) || "sonstiges";
+        const zeile = zeilen.get(schluessel) || { schluessel, name: zeilen.has(schluessel) ? "" : x.name, einheit, menge: null, rezepte: [], abteilung };
         if (!zeile.name) zeile.name = x.name;
         if (x.menge !== null && x.menge !== undefined) zeile.menge = (zeile.menge || 0) + x.menge * mal * f;
         if (!zeile.rezepte.includes(r.titel)) zeile.rezepte.push(r.titel);
@@ -189,12 +212,12 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
           <div class="regler"><button data-a="minus" data-i="${i}" ${p.portionen <= 1 ? "disabled" : ""}>−</button><span class="zahl">${zahlDe(p.portionen)}</span><button data-a="plus" data-i="${i}">+</button><span class="feldhinweis">${esc(p.r.portionen_einheit)}</span></div></div>`).join("")}
       </div>
       <label class="check"><input type="checkbox" data-a="aufrunden" ${z.aufrunden ? "checked" : ""}> Einkaufsgerecht aufrunden</label>
-      <div class="e-liste">${liste.map((x) => `
+      <div class="e-liste">${(sortiert ? nachAbteilung(liste, LM.info) : [["", liste]]).map(([abt, teil]) => `${abt ? `<h3 class="abteilung">${esc(abt)}</h3>` : ""}${teil.map((x) => `
         <label class="e-zeile ${z.ab.has(x.schluessel) ? "aus" : ""} ${x.vorrat ? "vorrat" : ""}">
           <input type="checkbox" data-k="${esc(x.schluessel)}" ${z.ab.has(x.schluessel) ? "" : "checked"}>
           <span>${x.mengeText ? `<b>${esc(x.mengeText)}</b> ` : ""}${esc(x.name)}
             ${x.exakt ? `<small>${esc(x.exakt)}</small>` : ""}${x.rezepte.length > 1 ? `<small>${esc(x.rezepte.join(" + "))}</small>` : ""}${x.vorrat ? "<small>Grundvorrat</small>" : ""}</span>
-        </label>`).join("")}</div>
+        </label>`).join("")}`).join("")}</div>
       <div class="sheet-fuss">
         ${ohne ? "" : z.listen === null ? '<p class="laedt">Lade Einkaufslisten aus Home Assistant …</p>'
           : z.listen.length ? `<label>Einkaufsliste <select id="liste">${z.listen.map((l) => `<option value="${esc(l.entity_id)}" ${l.entity_id === z.liste ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>
@@ -241,7 +264,8 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
       }
       case "drucken":
         druckeEinkaufsliste({ titel: anlass, unterzeile: posten.map((x) => `${x.r.titel} (${zahlDe(x.portionen)} ${x.r.portionen_einheit})`).join(", "),
-          zeilen: auswahl().map((x) => ({ menge: x.mengeText, name: x.name, hinweis: x.rezepte.length > 1 ? x.rezepte.join(" + ") : "" })) });
+          zeilen: auswahl().map((x) => ({ menge: x.mengeText, name: x.name, abteilung: x.abteilung, hinweis: x.rezepte.length > 1 ? x.rezepte.join(" + ") : "" })),
+          abteilungen: sortiert ? LM.info : null });
         return;
       case "teilen": {
         const text = `Einkauf ${anlass} (${posten.map((x) => `${x.r.titel} ${zahlDe(x.portionen)}×`).join(", ")}):\n` + auswahl().map((x) => `- ${x.text}`).join("\n");
