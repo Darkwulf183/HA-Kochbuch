@@ -677,7 +677,7 @@ Grundsätze für alle Teile:
   Lebensmittel anlegen (bleiben bei Updates erhalten), optional per KI schätzen.
 - Zuordnung automatisch über Name, Synonyme, Mehrzahl und Wortteile.
   Offene Zutaten (`lebensmittel: null`) werden bei jedem Start und nach dem
-  Speichern eines Lebensmittels neu zugeordnet (2.0.2); unbekannter Name im
+  Speichern eines Lebensmittels neu zugeordnet (2.0.2), noch gelbe bei sicherem Treffer ersetzt (2.0.5); unbekannter Name im
   Editor-Feld → Fenster „Neues Lebensmittel“ mit KI-Schätzung.
   Unsichere Treffer → `pruefen: true`, im Editor gelb markiert, im
   Rezeptlisten-Filter „Zu prüfen“. `lebensmittel: ""` = bewusst ohne Zuordnung.

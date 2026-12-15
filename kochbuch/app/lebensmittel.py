@@ -146,7 +146,8 @@ ZUSATZ = re.compile(r"\b(optional|nach (?:geschmack|belieben)|zum (?:bestreuen|g
                     r"frisch(?:e|er|es)?|gehackt(?:e|er|es)?|gerieben(?:e|er|es)?|gewürfelt(?:e|er|es)?|fein(?:e|er|es)?|grob(?:e|er|es)?|"
                     r"gemahlen(?:e|er|es)?|getrocknet(?:e|er|es)?|gerebelt(?:e|er|es)?|zerstoßen(?:e|er|es)?|ganz(?:e|er|es)?|"
                     r"geschält(?:e|er|es)?|geschnitten(?:e|er|es)?|abgetropft(?:e|er|es)?|zimmerwarm(?:e|er|es)?|"
-                    r"aus der (?:mühle|dose|tube)|aus dem glas|in (?:scheiben|würfeln|streifen|ringen))\b")
+                    r"eingelegt(?:e|er|es)?|geröstet(?:e|er|es)?|entsteint(?:e|er|es)?|ohne stein|aus der (?:mühle|dose|tube|packung)|aus dem glas|"
+                    r"in (?:scheiben|würfeln|streifen|ringen))\b")
 
 
 def norm(text: str) -> str:
@@ -184,7 +185,10 @@ def kandidaten(name: str) -> list[str]:
         k.append(norm(ZUSATZ.sub(" ", t)))
     # Mengenwörter am Anfang („Dose Tomaten“, „Bund Petersilie“)
     for t in list(k):
-        m = re.match(r"^(dosen?|becher|gläser|glas|packungen?|päckchen|pck\.?|pk\.?|bund|beutel|tüten?|stücke?|scheiben?|zweige?|handvoll|würfel|tassen?|stangen?|knollen?|köpfe?|kopf)\s+(.*)$", t)
+        t = re.sub(r"^\d+(?:[.,/]\d+)?\s+", "", t)  # „1 Glas Kirschen“
+        m = re.match(r"^(dosen?|becher|gläser|glas|packung(?:en)?|päckchen|pck\.?|pk\.?|bund|beutel|tüten?|stücke?|scheiben?|zweige?|"
+                     r"handvoll|würfel|tassen?|stangen?|knollen?|köpfe?|kopf|flaschen?|konserven?|netz|schalen?|kugeln?|"
+                     r"prisen?|msp\.?|messerspitzen?|spritzer|schuss|tropfen|blätter|blatt|zehen?|el|tl|ess?löffel|teelöffel)\s+(.*)$", t)
         if m:
             k.append(norm(m.group(2)))
     sauber = []
@@ -338,7 +342,7 @@ EINHEIT_G = {"g": 1, "kg": 1000, "oz": 28.35, "lb": 453.6, "Prise": 0.4}
 BEHAELTER = [  # Menge ohne Einheit, Mengenwort im Namen
     (r"^(dosen?)\b", 400), (r"^(kleine dosen?)\b", 200), (r"^(becher)\b", 200), (r"^(gläser|glas)\b", 350),
     (r"^(bund)\b", 40), (r"^(handvoll)\b", 30), (r"^(scheiben?)\b", 25), (r"^(zweige?)\b", 1),
-    (r"^(stangen?)\b", None), (r"^(beutel|tüten?)\b", 125), (r"^(packungen?|päckchen|pck\.?|pk\.?)\b", None),
+    (r"^(stangen?)\b", None), (r"^(beutel|tüten?)\b", 125), (r"^(packung(?:en)?|päckchen|pck\.?|pk\.?)\b", None),
 ]
 
 

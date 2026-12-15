@@ -50,17 +50,27 @@ def auf_2_0(db: Datenbank, speicher: LebensmittelSpeicher, dateiordner: Path, or
 
 
 def offene_nachzuordnen(db: Datenbank, speicher: LebensmittelSpeicher) -> int:
-    """Zutaten ohne Lebensmittel (lebensmittel = None) in allen Rezepten neu
-    zuordnen – nötig, wenn die Liste gewachsen ist (Update oder eigenes
-    Lebensmittel angelegt). Bewusst „ohne Zuordnung“ ("") bleibt unberührt.
-    → Anzahl der neu zugeordneten Zutaten."""
+    """Offene Zutaten in allen Rezepten neu zuordnen – nötig, wenn die Liste
+    gewachsen ist (Update oder eigenes Lebensmittel angelegt):
+    - ohne Lebensmittel (lebensmittel = None) → automatische Zuordnung
+    - noch nicht bestätigt (pruefen, gelb) → nur ersetzen, wenn es jetzt
+      einen sicheren Treffer gibt (2.0.5)
+    Bewusst „ohne Zuordnung“ ("") und bestätigte Zutaten bleiben unberührt.
+    → Anzahl der geänderten Zutaten."""
     gesamt = 0
     for r in db.alle():
-        offen = [z for z in r.zutaten if z.lebensmittel is None and not z.rezept_id]
-        if not offen:
-            continue
-        zutaten_zuordnen(offen, speicher)
-        neu = sum(1 for z in offen if z.lebensmittel)
+        neu = 0
+        for z in r.zutaten:
+            if z.rezept_id or z.lebensmittel == "":
+                continue
+            if z.lebensmittel is None:
+                zutaten_zuordnen([z], speicher)
+                neu += bool(z.lebensmittel)
+            elif z.pruefen:
+                k, sicher = speicher.zuordnen(z.name or "")
+                if k and sicher:
+                    z.lebensmittel, z.pruefen = k, False
+                    neu += 1
         if neu:
             gesamt += neu
             db.speichern(r.id, RezeptBasis(**r.model_dump(include=set(RezeptBasis.model_fields))))

@@ -107,7 +107,9 @@ def test_cola_und_currywurst_werden_erkannt():
                        ("Prosecco", "sekt"), ("Espresso", "kaffee"), ("Sauce Hollandaise", "sosse_hell"),
                        ("Kohlrabi", "kohlrabi"), ("Zwiebelmett", "hack_gemischt"),
                        ("Chilliflocken", "chiliflocken"), ("Chili-Flocken", "chiliflocken"), ("Kumin", "kreuzkuemmel"),
-                       ("Zimt gemahlen", "zimt"), ("getrockneter Thymian", "thymian"), ("Getrocknete Tomaten", "tomaten_getr")]:
+                       ("Zimt gemahlen", "zimt"), ("getrockneter Thymian", "thymian"), ("Getrocknete Tomaten", "tomaten_getr"),
+                       ("Glas eingelegte Peperoni", "peperoni"), ("Cornichons", "gewuerzgurken"), ("Packung Nudeln", "nudeln"),
+                       ("1 Glas Kirschen", "kirschen"), ("Msp. Muskat", "muskat")]:
         assert s.zuordnen(name) == (ziel, True), name
 
 
@@ -142,6 +144,13 @@ def test_nachzuordnen_beim_start():
     assert offene_nachzuordnen(db, s) == 1
     assert db.holen(r.id).zutaten[0].lebensmittel == "cola"
     assert offene_nachzuordnen(db, s) == 0
+    # gelb (unbestätigt) mit falschem Treffer → sicherer Treffer ersetzt ihn; bestätigte bleiben
+    r2 = db.anlegen(RezeptBasis(titel="Pizza", grund_portionen=2, portionen_bestaetigt=True, schritte=[], zutaten=[
+        {"id": "0001", "menge": 1, "name": "Glas eingelegte Peperoni", "lebensmittel": "paprika_gruen", "pruefen": True},
+        {"id": "0002", "menge": 1, "name": "Peperoni", "lebensmittel": "paprika_gruen", "pruefen": False}]))
+    assert offene_nachzuordnen(db, s) == 1
+    z = db.holen(r2.id).zutaten
+    assert (z[0].lebensmittel, z[0].pruefen) == ("peperoni", False) and z[1].lebensmittel == "paprika_gruen"
 
 
 # ---------------------------------------------------------------- Profil und Ampel

@@ -19,7 +19,7 @@ lauch	Lauch	Porree|Lauchstange|Lauchstangen	obst_gemuese	30	2	3.3	2.5	0.3	0	2.3	
 tomate	Tomaten	Tomate|Rispentomaten|Strauchtomaten|Fleischtomate|Fleischtomaten	obst_gemuese	19	1	2.6	2.6	0.2	0	1.2	0		2	100	0.8	O	gemuese
 kirschtomate	Kirschtomaten	Cherrytomaten|Cocktailtomaten|Kirschtomate|Cherrytomate	obst_gemuese	22	1	3	3	0.3	0	1.3	0		2	15	0.8	O	gemuese
 paprika_rot	Paprika	Paprikaschote|Paprikaschoten|rote Paprika|gelbe Paprika|Paprika rot|Paprika gelb	obst_gemuese	31	1	5	4.5	0.3	0	3.6	0		1	160	0.5	O	gemuese
-paprika_gruen	grüne Paprika	Spitzpaprika|grüne Spitzpaprika|Sivri Biber|Peperoni|Paprika grün	obst_gemuese	20	1	3	2.4	0.2	0	1.7	0		1	40	0.5	O	gemuese
+paprika_gruen	grüne Paprika	Spitzpaprika|grüne Spitzpaprika|Sivri Biber|Paprika grün	obst_gemuese	20	1	3	2.4	0.2	0	1.7	0		1	40	0.5	O	gemuese
 chili	Chilischote	Chilischoten|Chili|Peperoncino|Jalapeño|Jalapeños	obst_gemuese	40	2	7	5	0.4	0	1.5	0		2	10	0.5	O	
 gurke	Gurke	Salatgurke|Gurken|Salatgurken	obst_gemuese	15	0.6	2	1.7	0.1	0	0.5	0		0	400	0.9	O	gemuese
 zucchini	Zucchini	Zucchino	obst_gemuese	19	1.6	2	1.7	0.4	0.1	1.1	0		0	250	0.8	O	gemuese
@@ -29,7 +29,7 @@ blumenkohl	Blumenkohl	Karfiol|Blumenkohlröschen	obst_gemuese	25	2.4	2.3	2.4	0.3
 spinat	Spinat	Blattspinat|Babyspinat|Rahmspinat	obst_gemuese	23	2.7	0.6	0.4	0.4	0.1	2.6	0.2		2		0.3	O	gemuese
 salat	Blattsalat	Kopfsalat|Eisbergsalat|Feldsalat|Rucola|Romanasalat|Salat|Pflücksalat|Salatherz	obst_gemuese	16	1.3	1.5	1.2	0.2	0	1.5	0		0	300	0.2	O	gemuese
 weisskohl	Weißkohl	Kohl|Weißkraut|Spitzkohl|Rotkohl|Blaukraut|Wirsing	obst_gemuese	27	1.4	4.2	3.8	0.2	0	3	0		0	1000	0.4	O	gemuese
-sauerkraut	Sauerkraut		konserven	20	1.5	0.8	0.8	0.3	0	2.1	1.2		2		0.9	O	gemuese
+sauerkraut	Sauerkraut	Kimchi|Weinsauerkraut	konserven	20	1.5	0.8	0.8	0.3	0	2.1	1.2		2		0.9	O	gemuese
 rosenkohl	Rosenkohl		obst_gemuese	43	4.5	3.3	2.2	0.3	0	4.4	0		0	15	0.5	O	gemuese
 gruene_bohnen	grüne Bohnen	Bohnen grün|Brechbohnen|Prinzessbohnen|Buschbohnen	obst_gemuese	32	2.4	5	2.5	0.2	0	2	0		1		0.5	O	gemuese
 erbsen	Erbsen	TK-Erbsen|grüne Erbsen|Zuckerschoten	tiefkuehl	81	5.4	12	5.7	0.4	0.1	5	0		1		0.6	O	huelsen
@@ -41,7 +41,7 @@ radieschen	Radieschen		obst_gemuese	16	0.7	2	1.9	0.1	0	1.6	0		0	10	0.6	O	gemuese
 fenchel	Fenchel	Fenchelknolle	obst_gemuese	31	1.2	3	3	0.2	0	3.3	0.1		0	250	0.5	O	gemuese
 spargel	Spargel	weißer Spargel|grüner Spargel	obst_gemuese	20	2.2	2	1.9	0.1	0	1.5	0		0	20	0.5	O	gemuese
 avocado	Avocado	Avocados	obst_gemuese	160	2	2	0.7	15	2.1	6.7	0		2	150	0.9	O	
-oliven	Oliven	schwarze Oliven|grüne Oliven|Kalamata-Oliven	konserven	145	1	3.8	0.5	15	2	3.3	2.5	sulfit	2	4	0.6	O	
+oliven	Oliven	schwarze Oliven|grüne Oliven|Kalamata-Oliven|Kalamata Oliven|Oliven aus dem Glas|Olivenringe	konserven	145	1	3.8	0.5	15	2	3.3	2.5	sulfit	2	4	0.6	O	
 apfel	Apfel	Äpfel|Apfelstücke	obst_gemuese	52	0.3	12	10	0.2	0	2.4	0		0	150	0.6	O	
 banane	Banane	Bananen	obst_gemuese	89	1.1	20	12	0.3	0.1	2.6	0		2	120	0.6	O	
 birne	Birne	Birnen	obst_gemuese	57	0.4	13	10	0.1	0	3.1	0		1	170	0.6	O	
@@ -153,7 +153,7 @@ senf	Senf	mittelscharfer Senf|Dijon-Senf|Dijonsenf|süßer Senf|grober Senf|Senf
 ketchup	Ketchup	Tomatenketchup|BBQ-Sauce|Barbecuesauce|Grillsauce|Sweet-Chili-Sauce|Curryketchup|Currysauce|Gewürzketchup|Sweet Chili Sauce	konserven	110	1.3	25	22	0.2	0	0.8	2		2		1.15		
 mayonnaise	Mayonnaise	Mayo|Remoulade|Aioli	konserven	680	1.3	1.5	1	75	6	0	1.2	ei,senf	1		0.95		
 worcestershire	Worcestersauce	Worcestershiresauce|Worcester-Sauce	konserven	80	0	19	10	0	0	0	3.5	fisch	2		1.1		
-kapern	Kapern	Kapernäpfel|Gewürzgurken|Essiggurken|Cornichons	konserven	25	2	2	1	0.5	0	3	3		2		0.7	O	
+kapern	Kapern	Kapernäpfel	konserven	25	2	2	1	0.5	0	3	3		2		0.7	O	
 pesto	Pesto	Pesto Genovese|Basilikumpesto|rotes Pesto	konserven	460	5	6	2	46	6.5	2	2.2	milch,nuss	2		1		
 curry_paste	Currypaste	rote Currypaste|grüne Currypaste|Harissa|Sambal Oelek|Sriracha|Chilisauce	konserven	120	2	12	7	7	0.6	4	6		2		1.1		
 salz	Salz	Meersalz|Speisesalz|Jodsalz|Fleur de Sel|grobes Salz|Kräutersalz|Steinsalz|Himalayasalz|Selleriesalz|Rauchsalz|Salzflocken	gewuerze	0	0	0	0	0	0	0	99		0		1.2	G	
@@ -293,3 +293,8 @@ buttermilch	Buttermilch	Kefir|Ayran|Dickmilch|Sauermilch|Molke	kuehlregal	38	3.4
 kaese_weich	Ziegenkäse	Roquefort|Münsterkäse|Limburger|Romadur|Taleggio	kuehlregal	330	20	1	0.5	28	18	0	1.6	milch	2		1	L	
 roestzwiebeln	Röstzwiebeln	Röstzwiebel|Röstzwiebeln aus dem Becher|Crispy Onions	trocken	590	6	40	8	44	20	5	1.5	gluten	0		0.3		
 tomaten_getr	Getrocknete Tomaten	Sonnengetrocknete Tomaten|Tomaten getrocknet|getrocknete Tomaten in Öl	konserven	220	5	20	12	13	1.8	5	2		2		1	O	
+peperoni	Peperoni (eingelegt)	Peperoni|eingelegte Peperoni|Peperoni aus dem Glas|Pfefferoni|Pepperoncini|Friggitelli|eingelegte Jalapeños|Jalapeños aus dem Glas|Jalapeño-Ringe|Chili eingelegt|Tursu	konserven	25	1	3	2	0.3	0	2	2.5		1	10	1	O	
+gewuerzgurken	Gewürzgurken	Gewürzgurke|Essiggurken|Essiggurke|Cornichons|Saure Gurken|Senfgurken|Salzgurken|Gurken aus dem Glas|Gurkensticks|Mixed Pickles|Pickles	konserven	20	0.5	3.5	3	0.1	0	1	1.8		1	40	1	O	
+silberzwiebeln	Silberzwiebeln	Perlzwiebeln|Perlzwiebel|Silberzwiebel|Borettane	konserven	35	1	7	6	0.1	0	1.5	1.5		1	5	1	O	
+antipasti	Antipasti	Antipasti-Gemüse|eingelegtes Gemüse|Grillgemüse eingelegt|Artischockenherzen|Artischocken|eingelegte Paprika|geröstete Paprika|Paprika aus dem Glas|geröstete Paprika aus dem Glas|eingelegte Champignons|eingelegte Auberginen	konserven	120	1.5	6	4	10	1.5	3	1.5		1		1	O	
+ingwer_eingelegt	Ingwer (eingelegt)	eingelegter Ingwer|Sushi-Ingwer|Gari	konserven	50	0.3	11	10	0.2	0	1	2		1		1		

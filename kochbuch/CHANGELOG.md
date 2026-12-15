@@ -1,5 +1,19 @@
 # Änderungen
 
+## 2.0.5 (15.12.2026)
+
+- **Eingelegtes als eigene Lebensmittel:** Peperoni (eingelegt, auch
+  Jalapeños aus dem Glas), Gewürzgurken/Cornichons/Mixed Pickles,
+  Silberzwiebeln, Antipasti (Artischocken, eingelegte Paprika …) und
+  eingelegter Ingwer. „Peperoni“ wird nicht mehr als grüne Paprika erkannt.
+- **Gebinde- und Mengenwörter werden beim Suchen ignoriert:** Glas, Dose,
+  Packung (war fehlerhaft), Flasche, Becher, Netz, Schale, Kugel, Prise,
+  Msp., Spritzer, Schuss, auch mit Zahl davor („1 Glas Kirschen“), ebenso
+  „eingelegt“, „geröstet“, „entsteint“, „ohne Stein“.
+- **Gelbe Zutaten werden nachgebessert:** Gibt es nach einem Update einen
+  sicheren Treffer, ersetzt er eine noch nicht bestätigte (gelbe) Zuordnung.
+  Bestätigte Zuordnungen bleiben unangetastet.
+
 ## 2.0.4 (15.12.2026)
 
 - **Gewürze und Kräuter werden zuverlässiger erkannt:** Schreibvarianten wie
