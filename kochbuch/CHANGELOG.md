@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.0.1 (15.12.2026)
+
+- **Mehr Obst** in der Lebensmittel-Datenbank: Himbeeren, Heidelbeeren,
+  Johannisbeeren, Brombeeren, Stachelbeeren, Süßkirschen, Kiwi, Pfirsich/Nektarine,
+  Aprikose, Pflaume/Zwetschge, Mandarine/Clementine, Grapefruit, Wassermelone,
+  Honigmelone, Granatapfel, Papaya, Feige, Rhabarber, Physalis, Maracuja, Quitte,
+  Kokosnuss, Apfelmus sowie getrocknete Aprikosen, Feigen, Pflaumen und Cranberries.
+  Neue Rezepte bekommen damit genauere Nährwerte. Bei schon gespeicherten Rezepten
+  bleibt die bisherige Zuordnung; im Editor lässt sie sich unter der Zutat ändern.
+
 ## 2.0.0 (15.12.2026)
 
 Großes Update. **Beim ersten Start legt die App automatisch eine Sicherung an**

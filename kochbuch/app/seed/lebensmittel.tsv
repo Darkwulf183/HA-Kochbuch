@@ -50,12 +50,12 @@ zitronensaft	Zitronensaft	Saft einer Zitrone|frisch gepresster Zitronensaft	obst
 limette	Limette	Limetten|Limettensaft|Limettenschale	obst_gemuese	30	0.7	8	1.7	0.2	0	2.8	0		2	60	1	O	
 orange	Orange	Orangen|Apfelsine|Orangensaft|Orangenschale	obst_gemuese	47	0.9	9	9	0.1	0	2.2	0		2	180	1	O	
 erdbeeren	Erdbeeren	Erdbeere	obst_gemuese	32	0.7	5.5	4.9	0.3	0	2	0		2	15	0.6	O	
-beeren	Beeren	Himbeeren|Heidelbeeren|Blaubeeren|Brombeeren|Johannisbeeren|TK-Beeren|Beerenmischung	obst_gemuese	45	1	7	6	0.4	0	5	0		1		0.6	O	
+beeren	Beeren	TK-Beeren|Beerenmischung|Waldbeeren	obst_gemuese	45	1	7	6	0.4	0	5	0		1		0.6	O	
 kirschen	Kirschen	Sauerkirschen|Schattenmorellen	konserven	60	0.9	13	12	0.3	0	1.6	0		1		0.7	O	
 ananas	Ananas		obst_gemuese	50	0.5	12	10	0.1	0	1.4	0		2		0.8	O	
 mango	Mango	Mangos	obst_gemuese	60	0.8	13	14	0.4	0.1	1.6	0		1	300	0.8	O	
 weintrauben	Weintrauben	Trauben	obst_gemuese	69	0.7	16	16	0.2	0	0.9	0		1		0.7	O	
-rosinen	Rosinen	Sultaninen	trocken	300	3	66	59	0.5	0	3.7	0.1	sulfit	2		0.6	O	
+rosinen	Rosinen	Sultaninen|Korinthen	trocken	300	3	66	59	0.5	0	3.7	0.1	sulfit	2		0.6	O	
 datteln	Datteln	getrocknete Datteln	trocken	280	2.5	65	63	0.4	0	8	0		2	8	0.6	O	
 kichererbsen	Kichererbsen	Kichererbsen aus der Dose|Kichererbsen gegart	konserven	120	7	16	1	2.6	0.3	6	0.3		1		0.7	O	huelsen
 linsen	Linsen	rote Linsen|Berglinsen|Tellerlinsen|Belugalinsen|Linsen getrocknet	trocken	330	24	50	2	1.5	0.2	11	0		1		0.85	O	huelsen
@@ -129,7 +129,7 @@ haselnuesse	Haselnüsse	gemahlene Haselnüsse|Walnüsse|Walnusskerne|Pekannüsse
 erdnuesse	Erdnüsse	Erdnussbutter|Erdnussmus|Erdnusskerne	trocken	600	25	12	5	49	8	8	0.1	erdnuss	2		0.6		
 sesam	Sesam	Sesamsaat|Tahin|Tahini|Sesampaste	trocken	580	18	10	0.3	50	7	12	0	sesam	1		0.6		
 leinsamen	Saaten	Leinsamen|Chiasamen|Sonnenblumenkerne|Kürbiskerne	trocken	500	22	10	1.5	40	4	20	0		1		0.6		
-kokosmilch	Kokosmilch	Kokosnussmilch|Kokoscreme|Kokosraspel	konserven	190	1.8	3	2	19	17	0.5	0		0		1		
+kokosmilch	Kokosmilch	Kokosnussmilch|Kokoscreme	konserven	190	1.8	3	2	19	17	0.5	0		0		1		
 olivenoel	Olivenöl	natives Olivenöl|Olivenöl extra vergine	oele	884	0	0	0	100	14	0	0		0		0.92		
 oel	Öl	Pflanzenöl|Rapsöl|Sonnenblumenöl|neutrales Öl|Bratöl|Öl zum Braten|Erdnussöl|Sesamöl|Kokosöl|Frittieröl	oele	884	0	0	0	100	8	0	0		0		0.92		
 essig	Essig	Weißweinessig|Rotweinessig|Apfelessig|Balsamico|Aceto Balsamico|Balsamessig|Kräuteressig|Branntweinessig|Reisessig	oele	20	0	0.6	0.4	0	0	0	0	sulfit	2		1.01		
@@ -189,3 +189,30 @@ italienische_kraeuter	Italienische Kräuter	Kräuter der Provence|Pizzagewürz|g
 cajun	Cajun-Gewürz	Cajun|Gyrosgewürz|Grillgewürz|Fajita-Gewürz|Taco-Gewürz|Chili con Carne Gewürz|Steakgewürz|Hähnchengewürz|Rub|BBQ-Rub	gewuerze	270	10	40	10	8	1	20	20		1		0.55	G	
 tk_gemuese	Gemüsemischung	TK-Gemüse|Suppengemüse|Suppengrün|Wokgemüse|Gemüse	obst_gemuese	35	2	5	3	0.3	0	3	0.1	sellerie	1		0.5	O	gemuese
 pommes	Pommes frites	Pommes|TK-Pommes|Kroketten|Rösti|Kartoffelpuffer	tiefkuehl	160	2.5	26	0.5	5	0.6	2.4	0.4		0		0.5		kartoffel
+himbeeren	Himbeeren	Himbeere|TK-Himbeeren	obst_gemuese	43	1.3	5	4.5	0.3	0	6.5	0		2		0.6	O	
+heidelbeeren	Heidelbeeren	Blaubeeren|Heidelbeere|Blaubeere	obst_gemuese	44	0.7	8	7.5	0.6	0	4.9	0		0		0.6	O	
+johannisbeeren	Johannisbeeren	rote Johannisbeeren|schwarze Johannisbeeren|Johannisbeere	obst_gemuese	45	1.1	7	6	0.2	0	6.8	0		1		0.6	O	
+brombeeren	Brombeeren	Brombeere	obst_gemuese	44	1.2	6	5	1	0	3.2	0		1		0.6	O	
+suesskirschen	Süßkirschen	frische Kirschen|Kirsche	obst_gemuese	63	0.9	14	13	0.3	0	1.3	0		1	6	0.7	O	
+kiwi	Kiwi	Kiwis|Kiwifrucht	obst_gemuese	61	1	11	9	0.6	0	2.1	0		2	75	0.8	O	
+pfirsich	Pfirsich	Pfirsiche|Nektarine|Nektarinen	obst_gemuese	41	0.8	9	8.5	0.1	0	1.9	0		1	150	0.8	O	
+aprikose	Aprikose	Aprikosen|Marille|Marillen	obst_gemuese	43	0.9	8.5	8	0.1	0	1.5	0		1	45	0.8	O	
+aprikosen_getr	getrocknete Aprikosen	Trockenaprikosen|Softaprikosen	trocken	250	3.5	55	50	0.5	0	9	0	sulfit	2	8	0.6	O	
+pflaume	Pflaume	Pflaumen|Zwetschge|Zwetschgen|Zwetschen|Mirabellen	obst_gemuese	47	0.6	10	9	0.2	0	1.6	0		2	35	0.8	O	
+trockenpflaumen	Trockenpflaumen	getrocknete Pflaumen|Backpflaumen	trocken	230	2.2	52	38	0.4	0	9	0		2	10	0.6	O	
+mandarine	Mandarine	Mandarinen|Clementine|Clementinen|Satsuma	obst_gemuese	50	0.7	10	10	0.3	0	1.7	0		2	70	1	O	
+grapefruit	Grapefruit	Grapefruits|Pampelmuse|Pomelo	obst_gemuese	38	0.6	7.5	7	0.1	0	1.6	0		2	300	1	O	
+wassermelone	Wassermelone	Wassermelonen	obst_gemuese	30	0.6	7	6.5	0.2	0	0.4	0		1		1	O	
+honigmelone	Honigmelone	Zuckermelone|Cantaloupe|Galiamelone|Melone	obst_gemuese	54	0.9	12	12	0.1	0	1	0		1		1	O	
+granatapfel	Granatapfel	Granatapfelkerne|Granatäpfel	obst_gemuese	74	1.7	14	14	1.2	0.1	4	0		1	250	0.8	O	
+papaya	Papaya	Papayas	obst_gemuese	32	0.5	7	7	0.1	0	1.9	0		2	400	0.8	O	
+feige	Feige	Feigen|frische Feigen	obst_gemuese	65	1.3	13	13	0.4	0.1	2.3	0		1	50	0.8	O	
+feigen_getr	getrocknete Feigen	Trockenfeigen	trocken	250	3.5	55	48	1.3	0.2	10	0		2	20	0.6	O	
+cranberries_getr	getrocknete Cranberries	Cranberries|Moosbeeren	trocken	310	0.1	77	65	1.4	0.1	5.7	0		1		0.6	O	
+rhabarber	Rhabarber	Rhabarberstangen	obst_gemuese	15	0.6	1.4	1	0.1	0	3.2	0		1	150	0.6	O	
+stachelbeeren	Stachelbeeren	Stachelbeere	obst_gemuese	40	0.8	7	7	0.2	0	3	0		1		0.6	O	
+physalis	Physalis	Kapstachelbeeren|Andenbeeren	obst_gemuese	70	1.9	13	10	0.7	0	1	0		1	4	0.6	O	
+maracuja	Maracuja	Passionsfrucht|Passionsfrüchte	obst_gemuese	70	2.4	9	9	0.4	0	1.5	0		1	30	1	O	
+quitte	Quitte	Quitten	obst_gemuese	38	0.4	7	7	0.5	0	6	0		1	250	0.7	O	
+kokosnuss	Kokosnuss	Kokosraspel|Kokosflocken|Kokosfleisch	trocken	600	6	6	6	62	55	16	0		1		0.4		
+apfelmus	Apfelmus	Apfelkompott|Apfelmark	konserven	75	0.2	17	16	0.1	0	1.5	0		0		1	O	
