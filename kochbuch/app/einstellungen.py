@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+import re
+
+from pydantic import BaseModel, Field, field_validator
 
 GEHEIM = ("ha_token", "ki_api_key", "ki_ersatz_api_key")
 MASKE = "••••••••"
@@ -91,6 +93,14 @@ class Einstellungen(BaseModel):
     tagesbilanz_sensor: bool = True           # sensor.kochbuch_tagesbilanz
     wetter_entitaet: str = ""                 # für „Was koche ich heute?“ (leer = erste weather.*)
     einkauf_nach_abteilung: bool = True
+
+    @field_validator("essenszeiten")
+    @classmethod
+    def _uhrzeiten(cls, v: dict[str, str]) -> dict[str, str]:
+        for m, t in v.items():
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t or ""):
+                raise ValueError(f"Essenszeit für {m} bitte als HH:MM angeben")
+        return v
 
     # --- KI-Import (Abschnitt 6) ---
     ki_anbieter: str = ""                     # claude | openai | gemini | ollama | openai_kompatibel

@@ -46,7 +46,8 @@ TABELLE: dict[tuple[str, str], tuple[str, Optional[str], float]] = {
     ("milch", "joghurt"): ("Pflanzenjoghurt (z. B. Kokos)", None, 1),
     ("milch", "gouda"): ("vegane Käsealternative", None, 1),
     ("milch", "parmesan"): ("Hefeflocken", None, 0.5),
-    ("ei", "ei"): ("Eiersatz: je Ei 1 EL gemahlene Leinsamen + 3 EL Wasser", "leinsamen", 0.15),
+    # 4. Wert (optional): neue Einheit – je Ei 1 EL Leinsamen
+    ("ei", "ei"): ("gemahlene Leinsamen, mit 3 EL Wasser je EL verrührt (Eiersatz)", "leinsamen", 1, "EL"),
     ("nuss", "mandeln"): ("gemahlene Sonnenblumenkerne", "leinsamen", 1),
     ("nuss", "haselnuesse"): ("Sonnenblumenkerne oder Kürbiskerne", "leinsamen", 1),
     ("erdnuss", "erdnuesse"): ("Sonnenblumenkernmus", "leinsamen", 1),
@@ -89,9 +90,11 @@ def vorschlaege(rezept: dict, speicher: LebensmittelSpeicher, profil: Profil) ->
         treffer = None
         for code, text in gruende:
             if lm and (code, lm.schluessel) in TABELLE:
-                name, schl, faktor = TABELLE[(code, lm.schluessel)]
+                name, schl, faktor, *einheit = TABELLE[(code, lm.schluessel)]
                 treffer = {"zutat_id": z["id"], "zutat": z["name"], "grund": text, "ersatz": name,
                            "lebensmittel": schl, "faktor": faktor, "quelle": "liste"}
+                if einheit:
+                    treffer["einheit"] = einheit[0]
                 break
         if treffer:
             erg.append(treffer)
@@ -161,4 +164,6 @@ def anwenden(rezept: dict, auswahl: list[dict]) -> dict:
         f = a.get("faktor") or 1
         if z.get("menge") is not None and f != 1:
             z["menge"] = round(z["menge"] * f, 2)
+        if a.get("einheit"):
+            z["einheit"] = a["einheit"]
     return neu

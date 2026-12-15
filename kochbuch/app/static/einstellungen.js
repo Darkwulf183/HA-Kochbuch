@@ -1,5 +1,5 @@
 // Einstellungen: Home Assistant, Timer, Ansage, Push, Licht, Einkauf, Anzeige, KI.
-import { api, hinweis, esc, einstellungen, appInfo, ohneHA } from "./hilfen.js";
+import { api, hinweis, esc, einstellungen, appInfo, ohneHA, hilfeKnopf } from "./hilfen.js";
 import { themaSetzen } from "./thema.js";
 
 const app = document.getElementById("app");
@@ -14,8 +14,8 @@ export async function zeigeEinstellungen() {
   const ha = { tts: [], media: [], licht: [], todo: [], notify: [] };
   if (status.verbunden) {
     const holen = (p) => api(`ha/entitaeten?praefix=${p}`).catch(() => []);
-    [ha.tts, ha.media, ha.licht, ha.todo, ha.notify] = await Promise.all([
-      holen("tts."), holen("media_player."), holen("light."), holen("todo."), api("ha/notify-dienste").catch(() => [])]);
+    [ha.tts, ha.media, ha.licht, ha.todo, ha.notify, ha.wetter] = await Promise.all([
+      holen("tts."), holen("media_player."), holen("light."), holen("todo."), api("ha/notify-dienste").catch(() => []), holen("weather.")]);
   }
 
   const auswahl = (name, liste, wert, leer = "– keine –") => `
@@ -39,7 +39,12 @@ export async function zeigeEinstellungen() {
 
   app.innerHTML = `
     <a class="zurueck" href="#/">‹ Alle Rezepte</a>
-    <div class="kopf"><h1>Einstellungen</h1></div>
+    <div class="kopf"><h1>Einstellungen</h1><div class="aktionen">${hilfeKnopf("einstellungen")}</div></div>
+    <nav class="unternav">
+      <a class="knopf klein" href="#/profil">Mein Profil (Allergien, Ziele)</a>
+      <a class="knopf klein" href="#/gewuerze">Gewürzschrank &amp; Rubs</a>
+      <a class="knopf klein" href="#/lebensmittel">Lebensmittel &amp; Nährwerte</a>
+    </nav>
     <form id="f" class="einstellungen">
       ${ohne ? `<details class="block ha-optional"><summary>Home Assistant verbinden (optional)</summary>
         <p class="feldhinweis">Ohne Home Assistant läuft alles außer Sprachansage, Push und HA-Einkaufslisten. Timer klingeln hier am Rechner.</p>` : ""}
@@ -80,11 +85,27 @@ export async function zeigeEinstellungen() {
           <button type="button" data-a="test" ${status.verbunden ? "" : "disabled"}>Alles testen (Ansage, Push, Licht)</button></div>
       </div>
 
+      <div class="block">
+        <h2>Kochstart-Erinnerung</h2>
+        <p class="feldhinweis">Für Gerichte im Wochenplan rechnet die App aus, wann du anfangen musst – mit deiner eigenen gemessenen Kochzeit, sonst geschätzt. Die Nachricht geht an die Handys oben (Push).</p>
+        ${schalter("kochstart_erinnerung", e.kochstart_erinnerung, "1. Erinnerung „bald anfangen“")}
+        <label class="klein-label">so viele Minuten vor dem Kochstart <input type="number" name="kochstart_vorlauf_min" min="0" max="600" step="5" value="${e.kochstart_vorlauf_min}"></label>
+        ${schalter("kochstart_letzter_aufruf", e.kochstart_letzter_aufruf, "2. Letzter Aufruf „jetzt anfangen, sonst reicht die Zeit nicht“")}
+        ${schalter("kochstart_ansage", e.kochstart_ansage, "Zusätzlich als Sprachansage")}
+        <h3>Essenszeiten</h3>
+        <div class="faktoren">${["Frühstück", "Mittagessen", "Abendessen"].map((m) => `<label>${m}<input type="time" name="essen_${m}" value="${esc(e.essenszeiten?.[m] || "")}"></label>`).join("")}</div>
+        <p class="feldhinweis">Im Wochenplan kannst du für einzelne Tage eine andere Uhrzeit eintragen.</p>
+        ${schalter("tagesbilanz_sensor", e.tagesbilanz_sensor, "Sensor „Kalorien heute“ in Home Assistant (sensor.kochbuch_tagesbilanz)")}
+        <label>Wetter für „Was koche ich heute?“ ${auswahl("wetter_entitaet", ha.wetter || [], e.wetter_entitaet, "– automatisch –")}</label>
+        <div class="knopfzeile"><button type="button" data-a="kochstart-test" ${status.verbunden ? "" : "disabled"}>Kochstart-Nachricht testen</button></div>
+      </div>
+
       ${ohne ? "</details>" : ""}
       <div class="block">
         <h2>Einkaufen</h2>
         ${ohne ? "" : `<label>Standard-Einkaufsliste ${auswahl("einkauf_zielliste", ha.todo, e.einkauf_zielliste, "– zuletzt gewählte –")}</label>`}
         ${schalter("einkauf_aufrunden", e.einkauf_aufrunden, "Einkaufsgerecht aufrunden (2,5 Zwiebeln → 3, 375 g → 400 g)")}
+        ${schalter("einkauf_nach_abteilung", e.einkauf_nach_abteilung, "Einkaufsliste nach Abteilungen im Laden sortieren (Obst &amp; Gemüse, Kühlregal …)")}
         <label>Grundvorrat – startet im Einkaufsfenster abgewählt (eine Zutat pro Zeile)
           <textarea name="grundvorrat" rows="6">${esc(e.grundvorrat.join("\n"))}</textarea></label>
         <h3>Faktoren Erwachsene + Kinder</h3>
@@ -119,6 +140,7 @@ export async function zeigeEinstellungen() {
       </div>
       <p class="feldhinweis">Beim Einspielen wird nur ergänzt: Vorhandenes bleibt, doppelte Rezepte werden übersprungen.</p>
       <p id="sicherung-status"></p>
+      <details id="auto-sicherungen"><summary>Automatische Sicherungen (vor Updates)</summary><div><p class="laedt">…</p></div></details>
     </div>`;
 
   document.getElementById("sicherung-datei").onchange = async (ev) => {
@@ -136,16 +158,29 @@ export async function zeigeEinstellungen() {
     ev.target.value = "";
   };
 
+  document.getElementById("auto-sicherungen").ontoggle = async (ev) => {
+    if (!ev.target.open) return;
+    const liste = await api("sicherungen").catch(() => []);
+    ev.target.querySelector("div").innerHTML = liste.length
+      ? `<ul class="schlicht">${liste.map((x) => `<li><a href="api/sicherungen/${encodeURIComponent(x.name)}" download>${esc(x.name)}</a> <span class="feldhinweis">${Math.round(x.groesse / 1024)} KB</span></li>`).join("")}</ul>
+         <p class="feldhinweis">Diese Sicherungen legt die App selbst an, bevor sie die Datenbank umstellt (z. B. beim Update auf 2.0). Einspielen wie oben.</p>`
+      : '<p class="feldhinweis">Noch keine automatische Sicherung vorhanden.</p>';
+  };
+
   const f = document.getElementById("f");
 
   function sammeln() {
     const d = {};
     const text = (n) => (f[n] ? f[n].value.trim() : undefined);
     for (const n of ["ha_url", "ha_token", "tts_entitaet", "tts_media_player", "ansage_text", "licht_entitaet", "einkauf_zielliste",
-      "thema", "ki_anbieter", "ki_modell", "ki_api_key", "ki_basis_url", "ki_ersatz_anbieter", "ki_ersatz_modell", "ki_ersatz_api_key", "ki_ersatz_basis_url"]) {
+      "thema", "wetter_entitaet", "ki_anbieter", "ki_modell", "ki_api_key", "ki_basis_url", "ki_ersatz_anbieter", "ki_ersatz_modell", "ki_ersatz_api_key", "ki_ersatz_basis_url"]) {
       if (f[n]) d[n] = text(n);
     }
-    for (const n of ["tts_aktiv", "push_aktiv", "licht_aktiv", "status_sensor", "einkauf_aufrunden", "brueche"]) d[n] = f[n].checked;
+    for (const n of ["tts_aktiv", "push_aktiv", "licht_aktiv", "status_sensor", "einkauf_aufrunden", "brueche",
+      "kochstart_erinnerung", "kochstart_letzter_aufruf", "kochstart_ansage", "tagesbilanz_sensor", "einkauf_nach_abteilung"]) d[n] = f[n].checked;
+    d.kochstart_vorlauf_min = Math.max(0, parseInt(f.kochstart_vorlauf_min.value, 10) || 0);
+    d.essenszeiten = { ...e.essenszeiten };
+    for (const m of ["Frühstück", "Mittagessen", "Abendessen"]) if (f[`essen_${m}`].value) d.essenszeiten[m] = f[`essen_${m}`].value;
     d.timer_entitaeten = text("timer_entitaeten").split(/[,\s]+/).filter(Boolean);
     d.push_dienste = f.push_dienste_text ? text("push_dienste_text").split(/[,\s]+/).filter(Boolean)
       : [...f.querySelectorAll("input[name=push_dienste]:checked")].map((x) => x.value);
@@ -191,6 +226,10 @@ export async function zeigeEinstellungen() {
         await speichern(true);
         const r = await api("ha/test-meldung?nur=push", { method: "POST" });
         hinweis(r.meldungen.length ? `Problem: ${r.meldungen.join(" ")}` : "Push gesendet – schau aufs Handy");
+      } else if (b.dataset.a === "kochstart-test") {
+        await speichern(true);
+        const r = await api("ha/kochstart-test", { method: "POST" });
+        hinweis(`Gesendet: ${r.text}`);
       } else if (b.dataset.a === "ki-test") {
         await speichern(true);
         const s = document.getElementById("ki-status");

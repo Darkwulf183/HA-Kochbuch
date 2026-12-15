@@ -144,6 +144,16 @@ def test_ersatz_und_variante(client):
     assert "Gluten" not in {t["grund"] for t in neu["analyse"]["profil"]["treffer"]}
     # Original unverändert
     assert client.get(f"/api/rezepte/{KOEFTE}").json()["zutaten"][3]["lebensmittel"] == "paniermehl"
+    # Eiersatz wechselt die Einheit: 1 Ei → 1 EL Leinsamen
+    ei = client.post("/api/ersatz/anwenden", json={"rezept_id": KOEFTE, "auswahl": [nach["Ei"]], "als_variante": True,
+                                                   "titel": "ohne Ei"}).json()
+    z = ei["zutaten"][4]
+    assert (z["menge"], z["einheit"], z["lebensmittel"]) == (1, "EL", "leinsamen")
+
+
+def test_einstellungen_essenszeit_pruefung(client):
+    assert client.put("/api/einstellungen", json={"essenszeiten": {"Abendessen": "19:00"}}).status_code == 200
+    assert client.put("/api/einstellungen", json={"essenszeiten": {"Abendessen": "abends"}}).status_code == 422
 
 
 def test_ersatz_mit_ki(client):

@@ -142,8 +142,49 @@ export async function appInfo(neu = false) {
 /** Ohne Home Assistant (Windows-Version ohne Verbindung) entfallen HA-Listen. */
 export const ohneHA = (info) => info.modus === "windows" && !info.ha;
 
+// ---------- Lebensmittel-Datenbank (2.0) ----------
+let lmCache = null;
+export async function lebensmittelDaten(neu = false) {
+  if (!lmCache || neu) {
+    const [liste, info] = await Promise.all([api("lebensmittel"), api("lebensmittel/info")]);
+    lmCache = { liste, info, nach: Object.fromEntries(liste.map((x) => [x.schluessel, x])) };
+  }
+  return lmCache;
+}
+export const ABTEILUNG_REIHENFOLGE = ["obst_gemuese", "brot", "fleisch_fisch", "kuehlregal", "trocken", "konserven", "gewuerze", "oele", "suesses", "getraenke", "tiefkuehl", "sonstiges"];
+/** Zeilen [{…, abteilung}] nach Abteilung gruppieren → [[name, zeilen], …] in Ladenreihenfolge. */
+export function nachAbteilung(zeilen, info) {
+  const gruppen = new Map();
+  for (const z of zeilen) {
+    const a = z.abteilung || "sonstiges";
+    if (!gruppen.has(a)) gruppen.set(a, []);
+    gruppen.get(a).push(z);
+  }
+  return ABTEILUNG_REIHENFOLGE.filter((a) => gruppen.has(a)).map((a) => [info?.abteilungen?.[a] || a, gruppen.get(a)]);
+}
+
+/** Fenster von unten (Bottom Sheet) mit Schließen per ✕, Esc, Hintergrund und Seitenwechsel. */
+export function sheetOeffnen(label) {
+  const huelle = document.createElement("div");
+  huelle.className = "sheet-huelle";
+  huelle.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}"></div>`;
+  document.body.appendChild(huelle);
+  requestAnimationFrame(() => huelle.classList.add("offen"));
+  const taste = (ev) => { if (ev.key === "Escape") schliessen(); };
+  const schliessen = () => {
+    huelle.classList.remove("offen"); setTimeout(() => huelle.remove(), 250);
+    document.removeEventListener("keydown", taste); window.removeEventListener("hashchange", schliessen);
+  };
+  document.addEventListener("keydown", taste);
+  window.addEventListener("hashchange", schliessen);
+  huelle.addEventListener("click", (ev) => { if (ev.target === huelle || ev.target.closest("[data-a=zu]")) schliessen(); });
+  return { huelle, sheet: huelle.firstChild, schliessen };
+}
+
+export const hilfeKnopf = (thema = "") => `<a class="knopf symbol hilfe-knopf" href="#/hilfe${thema ? "/" + thema : ""}" title="Hilfe" aria-label="Hilfe">?</a>`;
+
 // ---------- Einkaufsliste drucken (4.8) ----------
-export function druckeEinkaufsliste({ titel, unterzeile, zeilen }) {
+export function druckeEinkaufsliste({ titel, unterzeile, zeilen, abteilungen = null }) {
   document.getElementById("druck-einkauf")?.remove();
   const el = document.createElement("section");
   el.id = "druck-einkauf";
@@ -151,7 +192,8 @@ export function druckeEinkaufsliste({ titel, unterzeile, zeilen }) {
   el.innerHTML = `
     <h1>Einkaufsliste</h1>
     <p class="druck-unter"><b>${esc(titel)}</b>${unterzeile ? ` · ${esc(unterzeile)}` : ""} · ${esc(datum)}</p>
-    <ul>${zeilen.map((z) => `<li><span class="kaestchen"></span><span>${z.menge ? `<b>${esc(z.menge)}</b> ` : ""}${esc(z.name)}${z.hinweis ? `<small>${esc(z.hinweis)}</small>` : ""}</span></li>`).join("")}</ul>
+    ${(abteilungen ? nachAbteilung(zeilen, abteilungen) : [["", zeilen]]).map(([name, liste]) => `${name ? `<h2>${esc(name)}</h2>` : ""}
+    <ul>${liste.map((z) => `<li><span class="kaestchen"></span><span>${z.menge ? `<b>${esc(z.menge)}</b> ` : ""}${esc(z.name)}${z.hinweis ? `<small>${esc(z.hinweis)}</small>` : ""}</span></li>`).join("")}</ul>`).join("")}
     <p class="druck-fuss">Granny's Kitchen Box</p>`;
   document.body.appendChild(el);
   document.body.classList.add("druck-einkauf");

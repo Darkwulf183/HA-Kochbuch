@@ -1,6 +1,6 @@
 // Einkaufsfenster (CLAUDE.md 4.2): schnell für mehr oder weniger Personen umrechnen.
 import { esc, zahlDe, zutatText, einkaufRunden } from "./mengen.js";
-import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste, teilen } from "./hilfen.js";
+import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste, teilen, lebensmittelDaten, nachAbteilung, hilfeKnopf } from "./hilfen.js";
 
 const GRUPPEN = [
   ["erwachsen", "Erwachsene"], ["1-3", "Kinder 1–3 J."], ["4-6", "Kinder 4–6 J."],
@@ -19,7 +19,10 @@ export function istGrundvorrat(name, grundvorrat) {
 }
 
 export async function oeffneEinkauf(r, beiAenderung) {
-  const [e, info] = await Promise.all([einstellungen(true), appInfo()]);
+  const [e, info, LM] = await Promise.all([einstellungen(true), appInfo(), lebensmittelDaten().catch(() => null)]);
+  // 2.0: Abteilung im Laden aus der Lebensmittel-Datenbank (Einkaufsliste sortiert)
+  const abteilung = (x) => (x.lebensmittel && LM?.nach[x.lebensmittel]?.abteilung) || "sonstiges";
+  const sortiert = e.einkauf_nach_abteilung !== false && LM;
   const ohne = ohneHA(info);
   const z = {
     modus: "personen",
@@ -85,7 +88,7 @@ export async function oeffneEinkauf(r, beiAenderung) {
       <div class="sheet-griff"></div>
       <div class="sheet-kopf">
         <div><h2>${esc(r.titel)}</h2><span class="feldhinweis">Grundrezept: ${zahlDe(r.grund_portionen)} ${esc(r.portionen_einheit)}</span></div>
-        <button class="rund" data-a="zu" aria-label="Schließen">✕</button>
+        <div class="aktionen">${hilfeKnopf("einkauf")}<button class="rund" data-a="zu" aria-label="Schließen">✕</button></div>
       </div>
       ${r.portionen_einheit === "Personen" || r.portionen_einheit === "Portionen" ? `
       <div class="umschalter breit" role="group">
@@ -108,7 +111,9 @@ export async function oeffneEinkauf(r, beiAenderung) {
         <p class="feldhinweis">Die Faktoren sind Richtwerte nach dem ungefähren Energiebedarf, keine Ernährungsempfehlung. Anpassen in den Einstellungen.</p>
       `}
       <label class="check"><input type="checkbox" data-a="aufrunden" ${z.aufrunden ? "checked" : ""}> Einkaufsgerecht aufrunden</label>
-      <div class="e-liste">${r.zutaten.map(zeile).join("")}</div>
+      <div class="e-liste">${sortiert
+        ? nachAbteilung(r.zutaten.map((x) => ({ ...x, abteilung: abteilung(x) })), LM.info).map(([name, l]) => `<h3 class="abteilung">${esc(name)}</h3>${l.map(zeile).join("")}`).join("")
+        : r.zutaten.map(zeile).join("")}</div>
       <div class="sheet-fuss">
         ${ohne ? "" : z.listen === null ? '<p class="laedt">Lade Einkaufslisten aus Home Assistant …</p>'
           : z.listen.length ? `<label>Einkaufsliste <select id="liste">${z.listen.map((l) => `<option value="${esc(l.entity_id)}" ${l.entity_id === z.liste ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></label>`
@@ -124,7 +129,7 @@ export async function oeffneEinkauf(r, beiAenderung) {
       let menge;
       if (z.aufrunden) { const g = einkaufRunden(x, faktor(), "metrisch"); menge = g.menge === null ? "" : `${zahlDe(g.menge)}${g.einheit ? " " + g.einheit : ""}`; }
       else menge = zutatText(x, faktor(), "metrisch").menge;
-      return { menge, name: x.name };
+      return { menge, name: x.name, abteilung: abteilung(x) };
     });
   }
 
@@ -191,7 +196,7 @@ export async function oeffneEinkauf(r, beiAenderung) {
         beiAenderung?.(portionen());
         const p = portionen();
         druckeEinkaufsliste({ titel: r.titel, unterzeile: `${zahlDe(Math.round(p * 2) / 2)} ${r.portionen_einheit}`,
-          zeilen: ausgewaehlt() });
+          zeilen: ausgewaehlt(), abteilungen: sortiert ? LM.info : null });
         return;
       }
       case "teilen": {

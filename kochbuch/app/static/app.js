@@ -1,6 +1,14 @@
 // HA-Kochbuch – Frontend. Einfacher Hash-Router, kein Build-Schritt.
 import { esc, zutatText, textAufloesen, dauerText, dauerWort, zahlDe } from "./mengen.js";
-import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten, kopierenOderZeigen, rezeptTeilenFenster } from "./hilfen.js";
+import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten, kopierenOderZeigen, rezeptTeilenFenster, lebensmittelDaten, hilfeKnopf, appInfo } from "./hilfen.js";
+import { naehrwertBlock, ampelBlock, ampelPunkt, nutriBadge, zutatMarke } from "./naehrwerte.js";
+import { oeffneErsatz, oeffneMealPrep } from "./anpassen.js";
+import { zeigeProfil } from "./profil.js";
+import { zeigeGewuerze } from "./gewuerze.js";
+import { zeigeHeute } from "./heute.js";
+import { zeigeLebensmittel } from "./lebensmittel.js";
+import { zeigeHilfe } from "./hilfe.js";
+import { zeigeFremdVorschau } from "./fremdimport.js";
 import { zeigeKochmodus } from "./kochmodus.js";
 import { oeffneEinkauf } from "./einkauf.js";
 import { zeigeEinstellungen } from "./einstellungen.js";
@@ -27,7 +35,7 @@ async function route() {
   app.onclick = null; app.onchange = null; app.onsubmit = null; app.oninput = null;
   try {
     await einstellungen();
-    if (["", "rezept", "bearbeiten", "neu", "entwurf"].includes(teile[0])) await kochbuecherLaden();
+    if (["", "rezept", "bearbeiten", "neu", "entwurf", "fremd"].includes(teile[0])) await kochbuecherLaden();
     if (teile[0] === "plan") return await zeigeWochenplan(teile[1]);
     if (teile[0] === "rezept" && teile[1]) return await zeigeRezept(+teile[1]);
     if (teile[0] === "kochen" && teile[1]) return await zeigeKochmodus(+teile[1], teile[2] !== undefined ? +teile[2] : undefined);
@@ -35,6 +43,13 @@ async function route() {
     if (teile[0] === "neu") return zeigeEditor(null);
     if (teile[0] === "import") return zeigeImport();
     if (teile[0] === "einstellungen") return await zeigeEinstellungen();
+    if (teile[0] === "profil") return await zeigeProfil();
+    if (teile[0] === "gewuerze") return await zeigeGewuerze();
+    if (teile[0] === "heute") return await zeigeHeute();
+    if (teile[0] === "lebensmittel") return await zeigeLebensmittel(teile[1] ? decodeURIComponent(teile[1]) : "");
+    if (teile[0] === "hilfe") return zeigeHilfe(teile[1] || "");
+    if (teile[0] === "fremd") return await zeigeFremdVorschau(KOCHBUECHER);
+    if (teile[0] === "neu" && teile[1] === "mischung") return zeigeEditor({ titel: "", beschreibung: "", notizen: "", grund_portionen: 1, portionen_einheit: "Glas", art: "mischung", tags: [], kochbuch_ids: [], zutaten: [], schritte: [], originale: [], bild: null, quelle_url: null });
     if (teile[0] === "datei" && teile[1]) {
       // Doppelklick auf eine .granny-Datei (Windows): vom Startprogramm vorgemerkt
       const d = await api(`import/vorgemerkt/${teile[1]}`);
@@ -69,16 +84,27 @@ leiste.addEventListener("click", (ev) => {
 // ---------- Liste (mit Suche, Kochbüchern und Tags – Stufe 4/5) ----------
 async function zeigeListe() {
   app.innerHTML = '<p class="laedt">Lade Rezepte …</p>';
-  const rezepte = await api("rezepte");
+  const [rezepte, migration, e] = await Promise.all([api("rezepte"), api("migration").catch(() => ({})), einstellungen()]);
   const filter = JSON.parse(sessionStorage.getItem("listenfilter") || "{}");
-  const z = { q: filter.q || "", kochbuch: filter.kochbuch ?? null, tag: filter.tag ?? null, sort: filter.sort || "name", verwalten: false };
+  const z = { q: filter.q || "", kochbuch: filter.kochbuch ?? null, tag: filter.tag ?? null, sort: filter.sort || "name", verwalten: false, extra: filter.extra ?? null };
+  const profilAktiv = rezepte.some((r) => r.analyse?.profil?.ampel);
+  // Release 2.0: Filter nach Profil, Fitness und Art
+  const EXTRA = [
+    ...(profilAktiv ? [["profil", "Passt zu meinem Profil", (r) => r.analyse?.profil?.ampel === "gruen" && !r.analyse.profil.mag_nicht.length]] : []),
+    ["High Protein", "High Protein", (r) => r.analyse?.auto_tags.includes("High Protein")],
+    ["Low Carb", "Low Carb", (r) => r.analyse?.auto_tags.includes("Low Carb")],
+    ["unter 500 kcal", "unter 500 kcal", (r) => r.analyse?.auto_tags.includes("unter 500 kcal")],
+    ["mischung", "Rubs & Mischungen", (r) => r.art === "mischung"],
+    ["pruefen", "Zutaten prüfen", (r) => r.zutaten.some((x) => x.pruefen)],
+  ].filter(([k, , f]) => k === "profil" || rezepte.some(f));
   const alleTags = [...new Set(rezepte.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b, "de"));
   const suchtext = (r) => [r.titel, r.beschreibung, ...r.tags, ...r.zutaten.map((x) => x.name)].join(" ").toLowerCase();
 
   function treffer() {
     const woerter = z.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const extra = EXTRA.find(([k]) => k === z.extra);
     let liste = rezepte.filter((r) => (z.kochbuch === null || r.kochbuch_ids.includes(z.kochbuch))
-      && (z.tag === null || r.tags.includes(z.tag)) && woerter.every((w) => suchtext(r).includes(w)));
+      && (z.tag === null || r.tags.includes(z.tag)) && woerter.every((w) => suchtext(r).includes(w)) && (!extra || extra[2](r)));
     if (z.sort === "neu") liste = [...liste].sort((a, b) => b.erstellt.localeCompare(a.erstellt));
     return liste;
   }
@@ -90,14 +116,14 @@ async function zeigeListe() {
       <a class="kachel" href="#/rezept/${r.id}">
         ${r.bild ? `<img src="${esc(r.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="kachel-leer"></div>'}
         <div class="inhalt">
-          <h2>${esc(r.titel)}</h2>
-          <p>Für ${esc(einheitText(r.grund_portionen, r.portionen_einheit))} · ${r.schritte.length} Schritte</p>
+          <h2>${ampelPunkt(r.analyse?.profil?.ampel)}${esc(r.titel)}${r.art === "mischung" ? ' <span class="art-marke">Rub</span>' : ""}</h2>
+          <p>Für ${esc(einheitText(r.grund_portionen, r.portionen_einheit))} · ${r.schritte.length} Schritte${r.analyse?.portion?.kcal && r.analyse.abdeckung.zuverlaessig && r.art !== "mischung" ? ` · ${Math.round(r.analyse.portion.kcal)} kcal` : ""}</p>
           ${r.tags.length ? `<p class="tags">${r.tags.map((t) => `<span>#${esc(t)}</span>`).join(" ")}</p>` : ""}
         </div>
       </a>`).join("");
   }
 
-  function merken() { sessionStorage.setItem("listenfilter", JSON.stringify({ q: z.q, kochbuch: z.kochbuch, tag: z.tag, sort: z.sort })); }
+  function merken() { sessionStorage.setItem("listenfilter", JSON.stringify({ q: z.q, kochbuch: z.kochbuch, tag: z.tag, sort: z.sort, extra: z.extra })); }
 
   function filterLeiste() {
     if (!rezepte.length) return "";
@@ -111,6 +137,7 @@ async function zeigeListe() {
         ${KOCHBUECHER.map((k) => `<button data-a="kb" data-id="${k.id}" class="${z.kochbuch === k.id ? "aktiv" : ""}">${esc(k.name)} <small>${k.anzahl}</small></button>`).join("")}
         <button data-a="verwalten" class="leise">${KOCHBUECHER.length ? "Kochbücher bearbeiten" : "+ Kochbuch anlegen"}</button>
       </div>
+      ${EXTRA.length ? `<div class="filter-chips extra">${EXTRA.map(([k, n]) => `<button data-a="extra" data-k="${esc(k)}" class="${z.extra === k ? "aktiv" : ""}">${esc(n)}</button>`).join("")}</div>` : ""}
       ${alleTags.length ? `<div class="filter-chips tags">${alleTags.map((t) => `<button data-a="tag" data-tag="${esc(t)}" class="${z.tag === t ? "aktiv" : ""}">#${esc(t)}</button>`).join("")}</div>` : ""}
       ${z.verwalten ? `<div class="block kb-verwalten">
         <h2>Kochbücher</h2>
@@ -121,17 +148,34 @@ async function zeigeListe() {
       </div>` : ""}`;
   }
 
+  function migrationsHinweis() {
+    const b = migration?.bericht;
+    if (!b || migration.gesehen) return "";
+    return `<div class="block migration">
+      <h2>Update auf Version 2.0</h2>
+      <p>Deine ${b.rezepte} Rezepte wurden auf die neue Zutaten-Datenbank umgestellt – dadurch gibt es jetzt Kalorien, Nährwerte, die Profil-Ampel und eine Einkaufsliste nach Abteilungen.
+      ${b.zu_pruefen ? `<b>${b.zu_pruefen} Zutaten</b> konnte die App nicht sicher zuordnen. Bitte kurz prüfen (im Editor gelb markiert):` : "Alle Zutaten wurden sicher zugeordnet."}</p>
+      ${b.rezepte_pruefen.length ? `<ul>${b.rezepte_pruefen.slice(0, 12).map((x) => `<li><a href="#/bearbeiten/${x.id}">${esc(x.titel)}</a> <span class="feldhinweis">${x.anzahl} ${x.anzahl === 1 ? "Zutat" : "Zutaten"}</span></li>`).join("")}${b.rezepte_pruefen.length > 12 ? `<li>… und ${b.rezepte_pruefen.length - 12} weitere (Filter „Zutaten prüfen“)</li>` : ""}</ul>` : ""}
+      ${b.sicherung ? `<p class="feldhinweis">Vor der Umstellung wurde automatisch eine Sicherung angelegt: <a href="api/sicherungen/${esc(b.sicherung)}" download>${esc(b.sicherung)}</a></p>` : ""}
+      <div class="knopfzeile"><button class="haupt klein" data-a="migration-ok">Verstanden</button><a class="knopf klein" href="#/hilfe/neu-in-2">Was ist neu?</a></div>
+    </div>`;
+  }
+
   function zeichnen() {
     app.innerHTML = `
       <div class="kopf">
         <h1>Granny's Kitchen Box</h1>
         <div class="aktionen">
+          ${hilfeKnopf()}
           <a class="knopf symbol" href="#/einstellungen" title="Einstellungen" aria-label="Einstellungen">${ICON.zahnrad}</a>
+          <a class="knopf" href="#/heute">Was koche ich heute?</a>
           <a class="knopf" href="#/plan">Wochenplan</a>
           <a class="knopf" href="#/import">Importieren</a>
           <a class="knopf haupt" href="#/neu">+ Neues Rezept</a>
         </div>
       </div>
+      <nav class="unternav"><a href="#/profil">Mein Profil${e.profil && (e.profil.allergien.length || e.profil.gluten || e.profil.laktose || e.profil.histamin || e.profil.mag_nicht.length || e.profil.ziel_kcal) ? " ✓" : ""}</a><a href="#/gewuerze">Gewürzschrank & Rubs</a><a href="#/lebensmittel">Lebensmittel</a></nav>
+      ${migrationsHinweis()}
       ${rezepte.length ? filterLeiste() : '<p class="leer">Noch keine Rezepte. Leg eins an oder importiere es aus einem Link oder Foto.</p>'}
       <div class="liste" id="liste">${rezepte.length ? kacheln() : ""}</div>`;
   }
@@ -153,6 +197,8 @@ async function zeigeListe() {
       switch (b.dataset.a) {
         case "kb": z.kochbuch = b.dataset.id ? +b.dataset.id : null; break;
         case "tag": z.tag = z.tag === b.dataset.tag ? null : b.dataset.tag; break;
+        case "extra": z.extra = z.extra === b.dataset.k ? null : b.dataset.k; break;
+        case "migration-ok": await api("migration/gesehen", { method: "POST" }); migration.gesehen = true; break;
         case "verwalten": z.verwalten = !z.verwalten; break;
         case "kb-neu": {
           const name = document.getElementById("kb-neu").value.trim();
@@ -179,7 +225,10 @@ async function zeigeListe() {
 
 // ---------- Rezept-Übersicht (Abschnitt 4.1, Vorbild Bild 4) ----------
 async function zeigeRezept(id) {
-  const [r, statistik, sitzungen] = await Promise.all([api(`rezepte/${id}`), api(`rezepte/${id}/statistik`), api(`rezepte/${id}/sitzungen`)]);
+  const [r, statistik, sitzungen, e] = await Promise.all([api(`rezepte/${id}`), api(`rezepte/${id}/statistik`), api(`rezepte/${id}/sitzungen`), einstellungen()]);
+  const original = r.variante_von ? await api(`rezepte/${r.variante_von}`).catch(() => null) : null;
+  let wuerzen = null; // Würztipps und Gewürzersatz (lädt nach)
+  api(`rezepte/${id}/gewuerze`).then((w) => { wuerzen = w; const el = document.getElementById("wuerzen"); if (el) el.outerHTML = wuerzBlock(); }).catch(() => {});
   const zustand = {
     portionen: r.zuletzt_gewaehlte_portionen || r.grund_portionen,
     system: localStorage.getItem("einheiten") || "metrisch",
@@ -213,6 +262,8 @@ async function zeigeRezept(id) {
           ${r.beschreibung ? `<p class="beschreibung">${esc(r.beschreibung)}</p>` : ""}
           <div class="infozeile">Für ${esc(einheitText(zustand.portionen, r.portionen_einheit))} · ${r.schritte.length} Schritte${warten ? ` · Rezept: ca. ${dauerKurz(warten)} Wartezeit` : ""}${anders ? ` <span class="nur-druck">(Grundrezept: ${esc(einheitText(r.grund_portionen, r.portionen_einheit))})</span>` : ""}</div>
           ${statistikZeile()}
+          ${original ? `<p class="feldhinweis variante">Variante von <a href="#/rezept/${original.id}">${esc(original.titel)}</a></p>` : ""}
+          ${ampelBlock(r.analyse)}
           ${r.kochbuch_ids.length || r.tags.length ? `<div class="einordnung nicht-drucken">${KOCHBUECHER.filter((k) => r.kochbuch_ids.includes(k.id)).map((k) => `<span class="kb">${esc(k.name)}</span>`).join("")}${r.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</div>` : ""}
           ${zustand.planen ? `<form class="plan-form nicht-drucken" id="planen">
               <div class="zeile"><input type="date" name="datum" required value="${new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)}">
@@ -242,6 +293,7 @@ async function zeigeRezept(id) {
               <button class="symbol" data-a="kopieren" title="Als Text kopieren" aria-label="Als Text kopieren">${ICON.kopieren}</button>
               <button class="klein" data-a="einkaufen">${ICON.korb} Einkaufen</button>
               <button class="klein" data-a="planen">Planen</button>
+              ${r.art !== "mischung" ? '<button class="klein" data-a="mealprep" title="Mehrere Portionen vorkochen und auf Tage verteilen">Meal-Prep</button>' : ""}
               <a class="knopf haupt klein" href="#/kochen/${r.id}">Mit dem Kochen beginnen</a>
             </div>
           </div>
@@ -253,7 +305,7 @@ async function zeigeRezept(id) {
                 ${r.zutaten.map((z) => {
                   const t = zutatText(z, faktor, zustand.system);
                   const klassen = [/optional/i.test(z.name) ? "optional" : "", zustand.abgehakt.has(z.id) ? "abgehakt" : ""].join(" ");
-                  return `<li class="${klassen}"><label><input type="checkbox" data-z="${esc(z.id)}" ${zustand.abgehakt.has(z.id) ? "checked" : ""}><span>${t.menge ? `<b>${esc(t.menge)}</b> ` : ""}${esc(t.name)}</span></label></li>`;
+                  return `<li class="${klassen}"><label><input type="checkbox" data-z="${esc(z.id)}" ${zustand.abgehakt.has(z.id) ? "checked" : ""}><span>${t.menge ? `<b>${esc(t.menge)}</b> ` : ""}${esc(t.name)}${zutatMarke(r.analyse, z.name)}</span></label>${z.rezept_id ? ` <a class="rub-link nicht-drucken" href="#/rezept/${z.rezept_id}">Mischung ansehen ›</a>` : ""}</li>`;
                 }).join("")}
               </ul>
             </section>
@@ -270,6 +322,8 @@ async function zeigeRezept(id) {
             </section>
           </div>
 
+          ${naehrwertBlock(r, r.analyse, zustand.portionen, e)}
+          ${wuerzBlock()}
           ${r.notizen ? `<section class="notizen"><h3>Notizen</h3><p>${esc(r.notizen)}</p></section>` : ""}
           ${r.originale?.length ? `<section class="originale nicht-drucken"><h3>Original</h3><div>${r.originale.map((n) => n.endsWith(".pdf")
             ? `<a class="knopf klein" href="api/dateien/${esc(n)}" target="_blank" rel="noopener">PDF öffnen</a>`
@@ -284,6 +338,27 @@ async function zeigeRezept(id) {
             ${s.bewertung ? ` · ${"★".repeat(s.bewertung)}` : ""}${s.notiz ? ` · „${esc(s.notiz)}“` : ""}</span>
             <button class="klein" data-a="sitzung-weg" data-sid="${s.id}">löschen</button></li>`).join("")}</ul>
         </details>` : ""}`;
+  }
+
+  function wuerzBlock() {
+    if (!wuerzen) return '<div id="wuerzen"></div>';
+    const w = wuerzen;
+    const teile = [];
+    if (w.mischung) {
+      teile.push(`<p>${w.mischung.mischbar ? "✓ Diese Mischung kannst du aus deinem Gewürzschrank mischen." : `Für diese Mischung fehlt dir: <b>${esc(w.mischung.fehlt.join(", "))}</b>`} <a href="#/gewuerze">Gewürzschrank</a></p>`);
+    }
+    if (w.empfehlung) {
+      teile.push(`<p><b>Passt gut zu ${esc(w.empfehlung.gruppe_name)}:</b> ${w.empfehlung.gewuerze.map((g) => `<span class="gewuerz-chip ${g.im_rezept ? "drin" : ""} ${g.im_schrank ? "da" : ""}" title="${g.im_rezept ? "schon im Rezept" : g.im_schrank ? "hast du im Schrank" : ""}">${esc(g.name)}${g.im_rezept ? " ✓" : ""}</span>`).join(" ")}</p>`);
+    }
+    for (const x of w.ersatz) {
+      teile.push(`<p class="gewuerz-ersatz">Statt ${esc(x.ersetzt.join(", "))} kannst du ${x.menge_tl ? `ca. <b>${zahlDe(x.menge_tl)} TL</b> ` : ""}<a href="#/rezept/${x.mischung_id}">${esc(x.mischung)}</a> nehmen${x.weiterhin.length ? ` – zusätzlich weiter: ${esc(x.weiterhin.join(", "))}` : ""}${x.zusaetzlich.length ? `. Bringt außerdem ${esc(x.zusaetzlich.join(", "))} mit` : ""}.</p>`);
+    }
+    for (const m of w.selbst_mischen) {
+      if (m.im_schrank) continue;
+      teile.push(`<p class="gewuerz-ersatz">„${esc(m.mischung)}“ nicht da? Selbst mischen (für die Grundmenge): ${m.gewuerze.map((g) => `${g.menge_tl ? zahlDe(g.menge_tl) + " TL " : ""}${esc(g.name)}${g.im_schrank ? "" : " (fehlt)"}`).join(", ")}.</p>`);
+    }
+    if (!teile.length) return '<div id="wuerzen"></div>';
+    return `<section class="wuerzen nicht-drucken" id="wuerzen"><h2 class="abschnitt">Würzen</h2>${teile.join("")}</section>`;
   }
 
   function alsText() {
@@ -321,6 +396,9 @@ async function zeigeRezept(id) {
       case "planen": zustand.planen = !zustand.planen; return zeichnen();
       case "einkaufen":
         return oeffneEinkauf(r, (p) => { zustand.portionen = p; r.zuletzt_gewaehlte_portionen = p; zeichnen(); });
+      case "ersatz": return oeffneErsatz(r);
+      case "mealprep": return oeffneMealPrep(r, zustand.portionen);
+      case "ziel-portion": zustand.portionen = +b.dataset.p; break;
       case "timer": {
         const s = r.schritte[+b.dataset.i];
         try { await timerStarten({ name: s.titel, sekunden: s.timer_sekunden, rezept_id: r.id, schritt_id: s.id }); hinweis(`Timer „${s.titel}“ läuft`); }
@@ -354,7 +432,7 @@ function zeigeImport() {
   const dateien = [];
   app.innerHTML = `
     <a class="zurueck" href="#/">‹ Alle Rezepte</a>
-    <div class="kopf"><h1>Importieren</h1></div>
+    <div class="kopf"><h1>Importieren</h1><div class="aktionen">${hilfeKnopf("import")}</div></div>
     <div class="import-raster">
       <form id="ki" class="block">
         <h2>Foto, Handschrift oder PDF</h2>
@@ -364,6 +442,7 @@ function zeigeImport() {
         </label>
         <div id="vorschau" class="vorschau-bilder"></div>
         <label>Hinweis an die KI (optional) <input name="wunsch" placeholder="z. B. nimm die Spalte für 2 Personen"></label>
+        <label class="check"><input type="checkbox" name="mischung"> Das ist eine Gewürzmischung / ein Rub (auch Etikett oder Zutatenliste einer Packung)</label>
         <div><button class="haupt" id="ki-los" disabled>Mit KI auslesen</button></div>
         <p id="ki-status"></p>
       </form>
@@ -371,6 +450,12 @@ function zeigeImport() {
         <h2>Aus einer Rezept-Datei</h2>
         <p class="feldhinweis">Eine geteilte Rezept-Datei (.granny, ältere auch .json) – mit Foto, falls dabei.</p>
         <label class="knopf datei-wahl">Datei wählen<input type="file" accept=".granny,.json,application/json,application/octet-stream" id="rezeptdatei" hidden></label>
+      </div>
+      <div class="block">
+        <h2>Aus einer anderen App</h2>
+        <p class="feldhinweis">Export-Datei aus <b>Mealie</b> (ZIP oder JSON), <b>Paprika</b> (.paprikarecipes), <b>Tandoor</b> (ZIP), <b>Nextcloud Cookbook</b> (ZIP), <b>Copy Me That</b> (ZIP mit HTML) oder <b>Plan to Eat</b> (CSV). Du siehst vorher eine Vorschau.</p>
+        <label class="knopf datei-wahl">Export-Datei wählen<input type="file" id="fremddatei" accept=".zip,.json,.csv,.html,.htm,.paprikarecipes,.paprikarecipe,application/zip,application/json,text/csv" hidden></label>
+        <p id="fremd-status"></p>
       </div>
       <form id="link" class="block">
         <h2>Aus einem Link</h2>
@@ -392,6 +477,20 @@ function zeigeImport() {
     try { d = JSON.parse(await ev.target.files[0].text()); } catch { return hinweis("Das ist keine gültige Rezept-Datei."); }
     dateiAlsEntwurf(d);
   };
+  document.getElementById("fremddatei").onchange = async (ev) => {
+    const datei = ev.target.files[0];
+    if (!datei) return;
+    const status = document.getElementById("fremd-status");
+    status.className = "laedt"; status.textContent = "Lese die Datei …";
+    const form = new FormData();
+    form.append("datei", datei, datei.name);
+    try {
+      const erg = await api("import/fremd", { method: "POST", body: form });
+      sessionStorage.setItem("fremdimport", JSON.stringify(erg));
+      location.hash = "#/fremd";
+    } catch (e) { status.className = "fehler"; status.textContent = e.message; }
+    ev.target.value = "";
+  };
   document.getElementById("dateien").onchange = (ev) => { dateien.push(...ev.target.files); ev.target.value = ""; vorschau(); };
   document.getElementById("vorschau").onclick = (ev) => { const b = ev.target.closest("[data-weg]"); if (b) { dateien.splice(+b.dataset.weg, 1); vorschau(); } };
 
@@ -405,6 +504,7 @@ function zeigeImport() {
     const form = new FormData();
     dateien.forEach((d) => form.append("dateien", d, d.name));
     form.append("wunsch", ev.target.wunsch.value);
+    form.append("mischung", ev.target.mischung.checked ? "true" : "false");
     try {
       const entwurf = await api("import/ki", { method: "POST", body: form });
       sessionStorage.setItem("entwurf", JSON.stringify(entwurf));
@@ -451,13 +551,24 @@ function dateiAlsEntwurf(d) {
 }
 
 // ---------- Editor ----------
-function zeigeEditor(vorlage, ausImport = false) {
+async function zeigeEditor(vorlage, ausImport = false) {
   if (ausImport && !vorlage) { location.hash = "#/import"; return; }
+  const [LM, alleRezepte, e] = await Promise.all([lebensmittelDaten(), api("rezepte").catch(() => []), einstellungen()]);
+  const mischungen = alleRezepte.filter((x) => x.art === "mischung" && x.id !== vorlage?.id);
+  const lmNachName = new Map(LM.liste.flatMap((x) => [[x.name.toLowerCase(), x.schluessel]]));
+  const OHNE = "– ohne Zuordnung –";
+  const lmAnzeige = (z) => z.rezept_id ? `Mischung: ${mischungen.find((m) => m.id === z.rezept_id)?.titel || z.rezept_id}`
+    : z.lebensmittel === "" ? OHNE : z.lebensmittel ? (LM.nach[z.lebensmittel]?.name || z.lebensmittel) : "";
+  const p = e.profil || {};
+  const profilAktiv = p.allergien?.length || p.allergien_eigene?.length || p.gluten || p.laktose || p.histamin || p.ausloeser?.length || p.mag_nicht?.length;
+  let profilCheck = null; // Ersatz-Hinweis beim Import
+  let nwVorschau = "";
   const neu = !vorlage || !vorlage.id;
   const r = structuredClone(vorlage || {
     titel: "", beschreibung: "", notizen: "", grund_portionen: null, portionen_einheit: "Personen",
-    bild: null, quelle_url: null, tags: [], kochbuch_ids: [], zutaten: [], schritte: [], originale: [],
+    bild: null, quelle_url: null, tags: [], kochbuch_ids: [], zutaten: [], schritte: [], originale: [], art: "gericht",
   });
+  r.art = r.art || "gericht";
   r.originale = r.originale || [];
   if (!r.zutaten.length && !ausImport) r.zutaten.push({ id: "0001", menge: null, einheit: null, name: "" });
   if (!r.schritte.length && !ausImport) r.schritte.push({ id: "s1", titel: "", text: "" });
@@ -510,6 +621,11 @@ function zeigeEditor(vorlage, ausImport = false) {
         <select data-f="einheit" aria-label="Einheit">${EINHEITEN.map((e) => `<option value="${e}" ${e === (z.einheit || "") ? "selected" : ""}>${e || "Stück"}</option>`).join("")}</select>
         <input class="name" data-f="name" placeholder="Name, z. B. Zwiebel, fein gerieben" aria-label="Name" value="${esc(z.name)}">
         <button type="button" class="symbol" data-a="z-weg" title="Zutat entfernen" aria-label="Zutat entfernen">✕</button>
+        <div class="lm-zeile">
+          <span class="feldhinweis">Lebensmittel</span>
+          <input class="lm ${z.pruefen ? "pruefen" : ""}" data-f="lm" list="lm-liste" value="${esc(lmAnzeige(z))}" placeholder="wird automatisch zugeordnet" aria-label="Lebensmittel für Nährwerte und Allergene">
+          ${z.pruefen ? `<button type="button" class="klein" data-a="lm-ok" title="Zuordnung stimmt">${z.lebensmittel ? "✓ stimmt" : "✓ ohne Zuordnung"}</button>` : ""}
+        </div>
       </div>`;
   }
 
@@ -559,6 +675,7 @@ function zeigeEditor(vorlage, ausImport = false) {
     if (bildUrl && bildUrl !== r.bild_quelle && bildUrl !== r.bild) { r.bild = bildUrl; r.bild_quelle = null; }
     else if (!bildUrl && !istEigenesBild(r)) { r.bild = null; r.bild_quelle = null; }
     r.portionen_einheit = f.portionen_einheit.value;
+    r.art = f.art.value;
     if (f.grund_portionen) r.grund_portionen = f.grund_portionen.value ? parseInt(f.grund_portionen.value, 10) : null;
     if (f.bestaetigt) bestaetigt = f.bestaetigt.checked;
     f.querySelectorAll(".zeile-zutat").forEach((row) => {
@@ -567,6 +684,18 @@ function zeigeEditor(vorlage, ausImport = false) {
       z.menge = m === "" || isNaN(Number(m)) ? null : Number(m);
       z.einheit = row.querySelector('[data-f="einheit"]').value || null;
       z.name = row.querySelector('[data-f="name"]').value.trim();
+      const lmFeld = row.querySelector('[data-f="lm"]');
+      const wert = lmFeld.value.trim();
+      if (lmFeld.dataset.geaendert === "1") {
+        z.pruefen = false;
+        lmFeld.dataset.geaendert = "";
+        if (wert.startsWith("Mischung: ")) {
+          const m = mischungen.find((x) => x.titel === wert.slice(10));
+          z.rezept_id = m ? m.id : null; z.lebensmittel = null;
+        } else if (wert === OHNE) { z.lebensmittel = ""; z.rezept_id = null; }
+        else if (!wert) { z.lebensmittel = null; z.rezept_id = null; }
+        else { z.rezept_id = null; z.lebensmittel = lmNachName.get(wert.toLowerCase()) ?? null; z.pruefen = !lmNachName.has(wert.toLowerCase()); }
+      }
     });
     f.querySelectorAll(".schritt-edit").forEach((row) => {
       const s = r.schritte.find((x) => x.id === row.dataset.sid);
@@ -590,6 +719,8 @@ function zeigeEditor(vorlage, ausImport = false) {
         ? `<a class="knopf klein" href="api/dateien/${esc(n)}" target="_blank" rel="noopener">PDF</a>`
         : `<a href="api/dateien/${esc(n)}" target="_blank" rel="noopener"><img src="api/dateien/${esc(n)}" alt="Originalfoto"></a>`).join("")}</div>` : ""}
       <form id="f" novalidate>
+      ${profilCheck ? `<div class="erkannt profil-check">${profilCheck}</div>` : ""}
+      ${r._variante ? `<p class="erkannt">Nach dem Speichern wird zusätzlich die Variante „${esc(r._variante.titel)}“ angelegt.</p>` : ""}
         <label>Titel <input name="titel" required value="${esc(r.titel)}" placeholder="z. B. İzmir Köfte"></label>
         ${portionenBlock()}
         <label>Beschreibung (ein Satz) <input name="beschreibung" value="${esc(r.beschreibung)}"></label>
@@ -597,8 +728,11 @@ function zeigeEditor(vorlage, ausImport = false) {
         <div class="block">
           <h2>Zutaten</h2>
           ${r.zutaten.map(zutatZeile).join("")}
-          <div><button type="button" data-a="z-neu">+ Zutat</button></div>
-          <p class="feldhinweis">Stückzutaten ohne Einheit, Zählwort in den Namen („2 | Knoblauchzehen, gepresst“). Zusatzinfos nach Komma.</p>
+          <div><button type="button" data-a="z-neu">+ Zutat</button> <button type="button" data-a="nw">Nährwerte berechnen</button></div>
+          <p class="feldhinweis">Stückzutaten ohne Einheit, Zählwort in den Namen („2 | Knoblauchzehen, gepresst“). Zusatzinfos nach Komma.
+            Das <b>Lebensmittel</b> bestimmt Nährwerte, Allergene und die Abteilung im Einkauf. <span class="pruefen-text">Gelb</span> = bitte prüfen. Fehlt eins? <a href="#/lebensmittel">Lebensmittel anlegen</a>.</p>
+          <div id="nw-vorschau">${nwVorschau}</div>
+          <datalist id="lm-liste"><option value="${OHNE}">${LM.liste.map((x) => `<option value="${esc(x.name)}">`).join("")}${mischungen.map((m) => `<option value="Mischung: ${esc(m.titel)}">`).join("")}</datalist>
         </div>
 
         <div class="block">
@@ -613,6 +747,8 @@ function zeigeEditor(vorlage, ausImport = false) {
           <h2>Einordnen</h2>
           <div class="checkliste">${KOCHBUECHER.map((k) => `<label class="check"><input type="checkbox" name="kochbuch" value="${k.id}" ${(r.kochbuch_ids || []).includes(k.id) ? "checked" : ""}> ${esc(k.name)}</label>`).join("") || '<p class="feldhinweis">Noch keine Kochbücher – lege eins in der Rezeptliste an.</p>'}</div>
           <label>Tags (durch Komma getrennt) <input name="tags" value="${esc((r.tags || []).join(", "))}" placeholder="z. B. schnell, vegetarisch, Oma"></label>
+          <label>Art <select name="art"><option value="gericht" ${r.art !== "mischung" ? "selected" : ""}>Gericht</option><option value="mischung" ${r.art === "mischung" ? "selected" : ""}>Gewürzmischung / Rub</option></select></label>
+          <p class="feldhinweis">Mischungen erscheinen im Gewürzschrank und lassen sich in anderen Rezepten als Zutat verlinken (Feld „Lebensmittel“: „Mischung: …“).</p>
         </div>
         <label>Quelle (optional) <input name="quelle_url" value="${esc(r.quelle_url || "")}"></label>
 
@@ -637,7 +773,16 @@ function zeigeEditor(vorlage, ausImport = false) {
       }
     });
     f.addEventListener("change", async (ev) => {
-      if (ev.target.dataset.f === "name") { einlesen(); zeichnen(); }
+      if (ev.target.dataset.f === "lm") { ev.target.dataset.geaendert = "1"; einlesen(); zeichnen(); return; }
+      if (ev.target.dataset.f === "name") {
+        // neuer Name → Zuordnung neu versuchen, wenn noch nicht bestätigt
+        const z = r.zutaten.find((x) => x.id === ev.target.closest(".zeile-zutat").dataset.zid);
+        einlesen();
+        if (z && (z.pruefen || !z.lebensmittel) && !z.rezept_id && z.name) {
+          try { const t = await api("lebensmittel/zuordnen", { method: "POST", body: { name: z.name } }); z.lebensmittel = t.schluessel; z.pruefen = !t.sicher; } catch { /* egal */ }
+        }
+        zeichnen();
+      }
       if (ev.target.dataset.a === "bild" && ev.target.files[0]) {
         einlesen();
         const form = new FormData();
@@ -662,6 +807,31 @@ function zeigeEditor(vorlage, ausImport = false) {
       case "p-plus": r.grund_portionen = (r.grund_portionen || 0) + 1; break;
       case "z-neu": r.zutaten.push({ id: naechsteZutatId(), menge: null, einheit: null, name: "" }); break;
       case "z-weg": r.zutaten = r.zutaten.filter((z) => z.id !== zrow.dataset.zid); break;
+      case "lm-ok": { const z = r.zutaten.find((x) => x.id === zrow.dataset.zid); z.pruefen = false; if (!z.lebensmittel) z.lebensmittel = ""; break; }
+      case "nw": {
+        try {
+          const a = (await api("analyse", { method: "POST", body: { ...r, zutaten: r.zutaten.filter((z) => z.name) } })).analyse;
+          nwVorschau = `<p class="nw-kurz">≈ <b>${Math.round(a.portion.kcal)} kcal</b> pro Portion · Eiweiß ${Math.round(a.portion.eiweiss)} g · Kohlenhydrate ${Math.round(a.portion.kh)} g · Fett ${Math.round(a.portion.fett)} g ${nutriBadge(a.nutri_score, true)}
+            ${a.abdeckung.fehlend.length ? `<br><span class="feldhinweis">Nicht berechnet: ${esc(a.abdeckung.fehlend.join(", "))}</span>` : ""}</p>${ampelBlock(a, false)}`;
+        } catch (err) { nwVorschau = `<p class="fehler">${esc(err.message)}</p>`; }
+        break;
+      }
+      case "profil-ersatz":
+        return oeffneErsatz(r, { beiEntwurf: (auswahl, variante, titel) => {
+          if (variante) { r._variante = { auswahl, titel }; hinweis("Die Variante wird nach dem Speichern zusätzlich angelegt"); }
+          else {
+            for (const a of auswahl) {
+              const z = r.zutaten.find((x) => x.id === a.zutat_id);
+              if (!z) continue;
+              z.name = a.ersatz; z.lebensmittel = a.lebensmittel ?? null; z.pruefen = false;
+              if (z.menge != null && a.faktor && a.faktor !== 1) z.menge = Math.round(z.menge * a.faktor * 100) / 100;
+              if (a.einheit) z.einheit = a.einheit;
+            }
+            profilCheck = null;
+            hinweis("Im Entwurf ersetzt");
+          }
+          zeichnen();
+        } });
       case "s-neu": r.schritte.push({ id: naechsteSchrittId(), titel: "", text: "" }); break;
       case "s-weg": r.schritte = r.schritte.filter((s) => s.id !== srow.dataset.sid); break;
       case "s-hoch": {
@@ -751,12 +921,16 @@ function zeigeEditor(vorlage, ausImport = false) {
       zutaten: r.zutaten.filter((z) => z.name),
       schritte: r.schritte.filter((s) => s.titel || s.text).map((s, i) => ({ ...s, titel: s.titel || `Schritt ${i + 1}` })),
     };
-    for (const k of ["portionen_quelle", "quelle_domain", "unsicher", "ki_dienst", "ki_versuche"]) delete daten[k];
+    for (const k of ["portionen_quelle", "quelle_domain", "unsicher", "ki_dienst", "ki_versuche", "_variante", "analyse", "warnungen", "quelle_app"]) delete daten[k];
     try {
       const gespeichert = neu
         ? await api("rezepte", { method: "POST", body: daten })
         : await api(`rezepte/${r.id}`, { method: "PUT", body: daten });
       sessionStorage.removeItem("entwurf");
+      if (r._variante) {
+        try { await api("ersatz/anwenden", { method: "POST", body: { rezept_id: gespeichert.id, auswahl: r._variante.auswahl, als_variante: true, titel: r._variante.titel } }); }
+        catch (err) { hinweis(`Variante nicht angelegt: ${err.message}`); }
+      }
       hinweis("Gespeichert");
       location.hash = `#/rezept/${gespeichert.id}`;
     } catch (e) {
@@ -765,6 +939,17 @@ function zeigeEditor(vorlage, ausImport = false) {
   }
 
   zeichnen();
+  // Beim Import: passt das Rezept zum Profil? (Ersatz anbieten)
+  if (ausImport && profilAktiv && r.zutaten.length) {
+    api("ersatz", { method: "POST", body: { rezept: r } }).then((v) => {
+      const n = v.vorschlaege.length + v.ohne_vorschlag.length;
+      if (!n) return;
+      profilCheck = `<b>${n} ${n === 1 ? "Zutat passt" : "Zutaten passen"} nicht zu deinem Profil</b> (${esc([...v.vorschlaege, ...v.ohne_vorschlag].map((x) => x.zutat).join(", "))}).
+        <button type="button" class="klein" data-a="profil-ersatz">Ersatz ansehen</button> <span class="feldhinweis">Du kannst das Original behalten, ersetzen oder zusätzlich eine Variante speichern.</span>`;
+      einlesen();
+      zeichnen();
+    }).catch(() => {});
+  }
 }
 
 // ---------- PWA ----------
