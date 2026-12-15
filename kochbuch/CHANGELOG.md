@@ -1,5 +1,40 @@
 # Änderungen
 
+## 2.0.0 (15.12.2026)
+
+Großes Update. **Beim ersten Start legt die App automatisch eine Sicherung an**
+(Einstellungen → Sicherung → Automatische Sicherungen) und ordnet danach alle
+Zutaten einem Lebensmittel zu. Deine Rezepte bleiben, wie sie sind.
+
+- **Kalorien und Nährwerte** pro Portion und gesamt, **Nutri-Score** (Schätzung),
+  BE/KE bei Diabetes, Makros als Kreisdiagramm.
+- **Mein Profil**: Allergien (14 EU-Hauptallergene + eigene), Unverträglichkeiten
+  (Gluten, Laktose, Histamin, Diabetes) und „Mag ich nicht“. Jedes Rezept zeigt
+  eine **Ampel** mit den betroffenen Zutaten. Automatische Einschätzung, keine
+  ärztliche Beratung.
+- **Ersatz vorschlagen** passend zum Profil – im Rezept ersetzen oder als
+  Variante speichern, auch schon in der Import-Vorschau.
+- **Lebensmittel-Datenbank** mit Nährwerten, Allergenen und Abteilung im Laden;
+  Werte änderbar, eigene Lebensmittel, KI-Schätzung.
+- **Einkaufsliste nach Abteilungen** sortiert; im Wochenplan werden gleiche
+  Lebensmittel zusammengezählt.
+- **Training & Fitness**: Tagesziele, Filter High Protein / Low Carb / unter
+  500 kcal, Portion passend zum Ziel, **Meal-Prep**, Tagesbilanz im Wochenplan
+  und als Sensor `sensor.kochbuch_tagesbilanz`.
+- **Gewürzschrank & Rubs**: Mischungen als eigene Rezepte, in Gerichten
+  verlinkbar, Würzempfehlungen, Rub statt Einzelgewürze, Rubs per Foto.
+- **„Was koche ich heute?“** – Vorschläge nach Profil, Vorräten (auch per
+  Kühlschrank-Foto), Zeit und Wetter; mit KI auch ein ganz neues Rezept.
+- **Kochstart-Erinnerung** aufs Handy in zwei Stufen („bald anfangen“ mit
+  frei wählbarem Vorlauf, „letzter Aufruf“), Essenszeiten je Mahlzeit und je
+  Gericht im Wochenplan.
+- **Schnittstelle für Home Assistant** (Sprachassistent, Dashboard):
+  `/api/ha/heute`, `/api/ha/vorschlag`, `/api/ha/rezepte`, Ereignis
+  `kochbuch_kochstart` – Beispiele in der Dokumentation.
+- **Import aus anderen Apps**: Mealie, Paprika, Tandoor, Nextcloud Cookbook,
+  Copy Me That, Plan to Eat – mit Vorschau und Auswahl.
+- **Hilfe in der App** über das „?“, mit Bildern; README überarbeitet.
+
 ## 1.5.0 (13.12.2026)
 
 - **Heller Modus**: Unter Einstellungen → Anzeige → Farbschema „Automatisch“,

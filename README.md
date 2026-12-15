@@ -5,9 +5,75 @@ Programm für Windows auch ganz ohne Home Assistant. Die vollständige
 Spezifikation steht in [CLAUDE.md](CLAUDE.md), Beispiel-Screenshots des
 Vorbilds in [`docs/vorbild/`](docs/vorbild).
 
-**Stand: Ausbaustufen 1–6 umgesetzt** (Grundgerüst, Kochmodus, KI-Import, Organisation, Feinschliff, Windows-Version)
+**Stand: Version 2.0** – Ausbaustufen 1–7 umgesetzt (Grundgerüst, Kochmodus,
+KI-Import, Organisation, Feinschliff, Windows-Version, Release 2.0 mit
+Nährwerten, Profil-Ampel, Gewürzen, Vorschlägen und Import aus anderen Apps)
 
-## Was die App kann
+<p>
+  <img src="kochbuch/app/static/hilfe/rezept.png" alt="Rezeptansicht mit Ampel und Portionen-Regler" width="420">
+  <img src="kochbuch/app/static/hilfe/naehrwerte.png" alt="Nährwerte mit Nutri-Score und Makro-Kreis" width="420">
+</p>
+
+*Alle Bilder sind Screenshots der App selbst (Testrezept ohne Foto).*
+
+## Neu in 2.0
+
+**Nährwerte und Gesundheit**
+- **Kalorien und Nährwerte** pro Portion und gesamt, passend zur gewählten
+  Portionenzahl – Eiweiß, Kohlenhydrate, Zucker, Fett, Ballaststoffe, Salz
+- **Nutri-Score A–E** (als Schätzung gekennzeichnet), bei Diabetes **BE/KE**
+- **Mein Profil** mit drei Stufen: Allergien (14 EU-Hauptallergene + eigene,
+  Ampel rot), Unverträglichkeiten (Gluten, Laktose, Histamin mit eigener
+  Liste, Diabetes; gelb) und „Mag ich nicht“ (dezent)
+- **Ampel** an jedem Rezept mit den betroffenen Zutaten, Filter „Passt zu
+  meinem Profil“ – *automatische Einschätzung, keine ärztliche Beratung*
+- **Ersatz vorschlagen** (z. B. glutenfreies Paniermehl, Haferdrink):
+  im Rezept ersetzen oder als Variante speichern, auch schon beim Import
+
+**Lebensmittel-Datenbank**
+- Jede Zutat ist einem Lebensmittel zugeordnet: Nährwerte, Allergene,
+  Histamin, Stückgewicht, Abteilung im Laden
+- ~180 Grundlebensmittel mit eigenen gerundeten Durchschnittswerten;
+  Werte änderbar, eigene Lebensmittel anlegen, auf Wunsch per KI schätzen
+- Bestehende Rezepte werden beim Update automatisch umgestellt (vorher
+  automatische Sicherung); Unklares ist zum Prüfen markiert
+- Einkaufsliste **nach Abteilungen sortiert**, gleiche Lebensmittel aus
+  mehreren Rezepten zusammengezählt
+
+**Training & Fitness**
+- Makros als Kreisdiagramm, Filter „High Protein“, „Low Carb“, „unter 500 kcal“
+- Tagesziele im Profil, „Portion passend zu meinem Ziel“, Wochenplan zeigt
+  jeden Tag gegen das Ziel
+- **Meal-Prep**: einmal kochen, auf mehrere Tage im Wochenplan verteilen
+- Sensor `sensor.kochbuch_tagesbilanz` für das HA-Dashboard
+
+**Gewürze**
+- Gewürzschrank („habe ich“), Rubs und Gewürzmischungen als eigene Rezepte,
+  in Gerichten als Zutat verlinkbar
+- Würzempfehlungen passend zu Fleisch, Fisch, Gemüse …
+- Rub statt mehrerer Einzelgewürze vorschlagen – und umgekehrt einen Rub aus
+  Einzelgewürzen selbst mischen; Rubs auch per Foto (Etikett) einlesen
+
+**„Was koche ich heute?“**
+- Vorschläge aus den eigenen Rezepten nach Profil, Vorräten (eintippen oder
+  Kühlschrank-Foto), verfügbarer Zeit und Wetter; lange nicht Gekochtes zuerst
+- Mit KI: Begründung und auf Wunsch ein ganz neues Rezept als Entwurf
+
+**Home Assistant**
+- **Kochstart-Erinnerung** aufs Handy: „bald anfangen“ (Vorlauf frei
+  wählbar) und „letzter Aufruf“, einzeln schaltbar, mit eigener Kochzeit
+- Essenszeiten je Mahlzeit, je Gericht im Wochenplan änderbar
+- REST-Schnittstelle für Sprachassistent und Dashboard (siehe
+  [DOCS.md](kochbuch/DOCS.md))
+
+**Umzug aus anderen Apps**
+- Import aus **Mealie, Paprika, Tandoor, Nextcloud Cookbook, Copy Me That
+  und Plan to Eat** mit Vorschau und Auswahl
+
+**Hilfe**
+- Bebilderte Hilfe in der App über das **„?“** oben rechts
+
+## Was die App sonst kann
 
 **Rezepte**
 - Anlegen, ansehen, bearbeiten, löschen; Übersicht nach Vorbild der
@@ -137,6 +203,12 @@ und nie wieder angezeigt.
 | Gemini | `gemini-3.8-flash` | aistudio.google.com |
 | Ollama (lokal) | `qwen3-vl` | kein Key, Server-Adresse z. B. `http://unraid:11434` |
 
+## Bilder
+
+| Einkaufen nach Abteilungen | Wochenplan mit Kalorien und Kochstart | Mein Profil |
+|---|---|---|
+| ![Einkaufsfenster](kochbuch/app/static/hilfe/einkauf.png) | ![Wochenplan](kochbuch/app/static/hilfe/wochenplan.png) | ![Profil](kochbuch/app/static/hilfe/profil.png) |
+
 ## Aufbau
 
 ```
@@ -153,8 +225,18 @@ kochbuch/             das Add-on (config.yaml, Dockerfile, App)
     ha.py             Home-Assistant-Anbindung (REST + WebSocket)
     ki.py             KI-Schnittstelle mit Adaptern je Dienst
     dateien.py        Fotos und PDFs
-    einstellungen.py  Einstellungen
-    static/           PWA (Vanilla JS, kein Build-Schritt)
+    einstellungen.py  Einstellungen (inkl. Profil)
+    lebensmittel.py   Lebensmittel-Datenbank und Zuordnung (2.0)
+    naehrwerte.py     Nährwerte, Nutri-Score, Profil-Ampel (2.0)
+    ersatz.py         Ersatz passend zum Profil (2.0)
+    gewuerze.py       Gewürzschrank, Rubs, Empfehlungen (2.0)
+    vorschlag.py      „Was koche ich heute?“ (2.0)
+    hintergrund.py    Kochstart-Erinnerung, Tagesbilanz-Sensor (2.0)
+    fremdimport.py    Import aus anderen Apps (2.0)
+    migration.py      Sicherung + Umstellung beim Update (2.0)
+    routen2.py        API der neuen Funktionen (2.0)
+    seed/             mitgelieferte Lebensmittel (eigene Durchschnittswerte)
+    static/           PWA (Vanilla JS, kein Build-Schritt), hilfe/ = Screenshots
 windows/              Windows-Version: start.py (Startprogramm), bauen.py
                       (PyInstaller), installer.iss (Inno Setup)
 tests/                pytest, inkl. HA-Simulator (fake_ha.py)
