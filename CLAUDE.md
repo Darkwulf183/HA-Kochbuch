@@ -1008,7 +1008,7 @@ und Tagesbilanz-Sensor, Schleife alle 30 s), `fremdimport.py`, Routen in
 Wiederholung und Ersatz-Dienst. Frontend: `naehrwerte.js`, `anpassen.js`
 (Ersatz, Meal-Prep), `profil.js`, `gewuerze.js`, `heute.js`,
 `lebensmittel.js`, `fremdimport.js`, `hilfe.js` + Screenshots in
-`static/hilfe/`. 107 automatische Tests (`tests/test_release2.py`), im
+`static/hilfe/`. 105 automatische Tests (davon 30 in `tests/test_release2.py`), im
 Browser durchgeklickt (Playwright, hell/dunkel). **Noch nicht mit echtem
 HA und echten KI-Keys getestet** (Kochstart-Push, Sensoren, KI-Vorschläge).
 
