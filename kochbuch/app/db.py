@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS rezepte (
 
 JSON_FELDER = ("tags", "kochbuch_ids", "zutaten", "schritte", "originale")
 
+META = "CREATE TABLE IF NOT EXISTS meta (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL)"
+
 
 def _jetzt() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -57,15 +59,32 @@ class Datenbank:
             self.con.execute("ALTER TABLE rezepte ADD COLUMN kochbuch_ids TEXT NOT NULL DEFAULT '[]'")
         if "bild_quelle" not in spalten:
             self.con.execute("ALTER TABLE rezepte ADD COLUMN bild_quelle TEXT")
+        if "art" not in spalten:  # Release 2.0
+            self.con.execute("ALTER TABLE rezepte ADD COLUMN art TEXT NOT NULL DEFAULT 'gericht'")
+        if "variante_von" not in spalten:
+            self.con.execute("ALTER TABLE rezepte ADD COLUMN variante_von INTEGER")
+        self.con.execute(META)
         self.con.commit()
 
-    def testrezept_anlegen(self) -> None:
+    def meta(self, schluessel: str, standard: Optional[str] = None) -> Optional[str]:
+        row = self.con.execute("SELECT wert FROM meta WHERE schluessel=?", (schluessel,)).fetchone()
+        return row[0] if row else standard
+
+    def meta_setzen(self, schluessel: str, wert: str) -> None:
+        self.con.execute("INSERT INTO meta (schluessel, wert) VALUES (?, ?) ON CONFLICT(schluessel) DO UPDATE SET wert=excluded.wert",
+                         (schluessel, wert))
+        self.con.commit()
+
+    def testrezept_anlegen(self, zuordnen=None) -> None:
         """Köfte-Rezept (CLAUDE.md 3.3) beim allerersten Start einspielen."""
         if self.con.execute("SELECT COUNT(*) FROM rezepte").fetchone()[0]:
             return
         daten = json.loads(SEED.read_text(encoding="utf-8"))
         daten["portionen_bestaetigt"] = True
-        self.anlegen(RezeptBasis(**daten))
+        basis = RezeptBasis(**daten)
+        if zuordnen:
+            zuordnen(basis.zutaten)
+        self.anlegen(basis)
 
     def _zu_rezept(self, row: sqlite3.Row) -> Rezept:
         d = dict(row)
@@ -85,7 +104,7 @@ class Datenbank:
         return self._zu_rezept(row) if row else None
 
     def _werte(self, r: RezeptBasis) -> dict:
-        d = r.model_dump()
+        d = r.model_dump(include=set(RezeptBasis.model_fields))
         for f in JSON_FELDER:
             d[f] = json.dumps(d[f], ensure_ascii=False)
         d["portionen_bestaetigt"] = int(d["portionen_bestaetigt"])

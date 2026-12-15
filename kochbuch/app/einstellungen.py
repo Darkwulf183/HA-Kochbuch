@@ -22,6 +22,35 @@ class Haushaltsprofil(BaseModel):
     letzte_pruefung: Optional[str] = None
 
 
+class Profil(BaseModel):
+    """Gesundheitsprofil (CLAUDE.md 4.11) – drei Stufen. Keine Namen, keine
+    medizinischen Angaben außer dem, was der Nutzer selbst ankreuzt."""
+    # Stufe 1: Allergien (strengste Stufe, rot)
+    allergien: list[str] = []                 # Codes aus lebensmittel.ALLERGENE
+    allergien_eigene: list[str] = []          # freie Einträge, z. B. „Kiwi“
+    # Stufe 2: Unverträglichkeiten (gelb)
+    gluten: bool = False
+    laktose: bool = False
+    histamin: bool = False
+    histamin_liste: dict[str, int] = {}       # Lebensmittel-Schlüssel → 0 verträglich, 1 kleine Mengen, 2 meiden
+    ausloeser: list[str] = []                 # eigene Auslöser (Unverträglichkeit)
+    diabetes: bool = False
+    diabetes_einheit: Literal["BE", "KE"] = "BE"
+    # Stufe 3: mag ich nicht (dezent)
+    mag_nicht: list[str] = []
+    # Training & Fitness: Tagesziele (pro Person)
+    ziel_kcal: Optional[float] = None
+    ziel_eiweiss: Optional[float] = None
+    ziel_kh: Optional[float] = None
+    ziel_fett: Optional[float] = None
+    mahlzeiten_pro_tag: int = Field(default=3, ge=1, le=8)
+
+    @property
+    def aktiv(self) -> bool:
+        return bool(self.allergien or self.allergien_eigene or self.gluten or self.laktose
+                    or self.histamin or self.ausloeser or self.mag_nicht)
+
+
 class Einstellungen(BaseModel):
     # --- Home Assistant (im Add-on automatisch über den Supervisor) ---
     ha_url: str = ""
@@ -49,6 +78,19 @@ class Einstellungen(BaseModel):
     # --- Anzeige (4.6) ---
     brueche: bool = False
     thema: Literal["auto", "hell", "dunkel"] = "auto"                       # auto | hell | dunkel (auto: HA-Design bzw. System)
+
+    # --- Release 2.0: Profil, Gewürze, Kochstart, Tagesbilanz ---
+    profil: Profil = Field(default_factory=Profil)
+    gewuerzschrank: list[str] = []            # Lebensmittel-Schlüssel „habe ich im Schrank“
+    essenszeiten: dict[str, str] = Field(default_factory=lambda: {
+        "Frühstück": "08:00", "Mittagessen": "12:30", "Abendessen": "18:30"})
+    kochstart_erinnerung: bool = False        # Stufe 1: „bald anfangen“
+    kochstart_vorlauf_min: int = Field(default=30, ge=0, le=600)
+    kochstart_letzter_aufruf: bool = False    # Stufe 2: „jetzt anfangen“
+    kochstart_ansage: bool = False            # zusätzlich per Sprachansage
+    tagesbilanz_sensor: bool = True           # sensor.kochbuch_tagesbilanz
+    wetter_entitaet: str = ""                 # für „Was koche ich heute?“ (leer = erste weather.*)
+    einkauf_nach_abteilung: bool = True
 
     # --- KI-Import (Abschnitt 6) ---
     ki_anbieter: str = ""                     # claude | openai | gemini | ollama | openai_kompatibel

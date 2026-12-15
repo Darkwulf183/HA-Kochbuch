@@ -1,0 +1,191 @@
+# Lebensmittel-Grunddaten für Granny's Kitchen Box
+# Eigene Zusammenstellung gerundeter Durchschnittswerte je 100 g (essbarer Anteil, roh, wenn nicht anders genannt).
+# Keine Herstellerangaben, keine Kopie einer Datenbank. Werte sind Näherungen für Schätzungen.
+# Spalten: schluessel, name, synonyme (|), abteilung, kcal, eiweiss, kh, zucker, fett, ges_fett, ballaststoffe, salz,
+#          allergene (,), histamin (0 verträglich, 1 kleine Mengen, 2 meiden), stueck_g, dichte (g/ml), merkmale, gruppe
+# Merkmale: G = Gewürz/Kraut, O = Obst/Gemüse/Hülsenfrucht (Nutri-Score), L = enthält Laktose
+# Gruppe: Hauptzutat für Würzempfehlungen (rind, schwein, gefluegel, lamm, fisch, meeresfruechte, gemuese, kartoffel, huelsen, ei, tofu, pilze, reis, nudeln)
+zwiebel	Zwiebel	Zwiebeln|Gemüsezwiebel|rote Zwiebel|rote Zwiebeln|Speisezwiebel	obst_gemuese	40	1.2	8	5	0.2	0	1.8	0		0	80	0.6	O	gemuese
+schalotte	Schalotte	Schalotten	obst_gemuese	72	2.5	15	8	0.1	0	3	0		0	30	0.6	O	gemuese
+fruehlingszwiebel	Frühlingszwiebel	Frühlingszwiebeln|Lauchzwiebel|Lauchzwiebeln	obst_gemuese	32	1.8	5	2.3	0.2	0	2.6	0		0	15	0.4	O	gemuese
+knoblauch	Knoblauch	Knoblauchzehe|Knoblauchzehen|Zehe Knoblauch|Zehen Knoblauch	obst_gemuese	145	6	28	1	0.1	0	2	0		0	4	0.6	O	
+ingwer	Ingwer	Ingwerwurzel|frischer Ingwer	obst_gemuese	80	1.8	15	1.7	0.8	0.2	2	0		0	20	0.6	O	
+kartoffel	Kartoffeln	Kartoffel|festkochende Kartoffeln|mehligkochende Kartoffeln|Drillinge|Frühkartoffeln	obst_gemuese	72	2	15	0.8	0.1	0	2	0		0	120	0.7		kartoffel
+suesskartoffel	Süßkartoffel	Süßkartoffeln	obst_gemuese	86	1.6	20	4.2	0.1	0	3	0.1		0	250	0.7	O	kartoffel
+karotte	Karotte	Karotten|Möhre|Möhren|Mohrrübe|Mohrrüben	obst_gemuese	36	1	7	5	0.2	0	3	0.1		0	80	0.6	O	gemuese
+sellerie	Knollensellerie	Sellerie|Sellerieknolle	obst_gemuese	20	1.5	2.3	2	0.3	0	4	0.2	sellerie	0	600	0.6	O	gemuese
+staudensellerie	Staudensellerie	Stangensellerie|Selleriestange|Selleriestangen	obst_gemuese	16	1	2	1.5	0.2	0	1.6	0.2	sellerie	0	40	0.6	O	gemuese
+lauch	Lauch	Porree|Lauchstange|Lauchstangen	obst_gemuese	30	2	3.3	2.5	0.3	0	2.3	0		0	200	0.5	O	gemuese
+tomate	Tomaten	Tomate|Rispentomaten|Strauchtomaten|Fleischtomate|Fleischtomaten	obst_gemuese	19	1	2.6	2.6	0.2	0	1.2	0		2	100	0.8	O	gemuese
+kirschtomate	Kirschtomaten	Cherrytomaten|Cocktailtomaten|Kirschtomate|Cherrytomate	obst_gemuese	22	1	3	3	0.3	0	1.3	0		2	15	0.8	O	gemuese
+paprika_rot	Paprika	Paprikaschote|Paprikaschoten|rote Paprika|gelbe Paprika|Paprika rot|Paprika gelb	obst_gemuese	31	1	5	4.5	0.3	0	3.6	0		1	160	0.5	O	gemuese
+paprika_gruen	grüne Paprika	Spitzpaprika|grüne Spitzpaprika|Sivri Biber|Peperoni|Paprika grün	obst_gemuese	20	1	3	2.4	0.2	0	1.7	0		1	40	0.5	O	gemuese
+chili	Chilischote	Chilischoten|Chili|Peperoncino|Jalapeño|Jalapeños	obst_gemuese	40	2	7	5	0.4	0	1.5	0		2	10	0.5	O	
+gurke	Gurke	Salatgurke|Gurken|Salatgurken	obst_gemuese	15	0.6	2	1.7	0.1	0	0.5	0		0	400	0.9	O	gemuese
+zucchini	Zucchini	Zucchino	obst_gemuese	19	1.6	2	1.7	0.4	0.1	1.1	0		0	250	0.8	O	gemuese
+aubergine	Aubergine	Auberginen|Melanzani	obst_gemuese	20	1.2	2.5	2.3	0.2	0	2.8	0		2	300	0.5	O	gemuese
+brokkoli	Brokkoli	Broccoli|Brokkoliröschen	obst_gemuese	34	3.8	2.7	1.7	0.4	0.1	3	0		0	400	0.4	O	gemuese
+blumenkohl	Blumenkohl	Karfiol|Blumenkohlröschen	obst_gemuese	25	2.4	2.3	2.4	0.3	0	3	0		0	800	0.4	O	gemuese
+spinat	Spinat	Blattspinat|Babyspinat|Rahmspinat	obst_gemuese	23	2.7	0.6	0.4	0.4	0.1	2.6	0.2		2		0.3	O	gemuese
+salat	Blattsalat	Kopfsalat|Eisbergsalat|Feldsalat|Rucola|Romanasalat|Salat|Pflücksalat|Salatherz	obst_gemuese	16	1.3	1.5	1.2	0.2	0	1.5	0		0	300	0.2	O	gemuese
+weisskohl	Weißkohl	Kohl|Weißkraut|Spitzkohl|Rotkohl|Blaukraut|Wirsing	obst_gemuese	27	1.4	4.2	3.8	0.2	0	3	0		0	1000	0.4	O	gemuese
+sauerkraut	Sauerkraut		konserven	20	1.5	0.8	0.8	0.3	0	2.1	1.2		2		0.9	O	gemuese
+rosenkohl	Rosenkohl		obst_gemuese	43	4.5	3.3	2.2	0.3	0	4.4	0		0	15	0.5	O	gemuese
+gruene_bohnen	grüne Bohnen	Bohnen grün|Brechbohnen|Prinzessbohnen|Buschbohnen	obst_gemuese	32	2.4	5	2.5	0.2	0	2	0		1		0.5	O	gemuese
+erbsen	Erbsen	TK-Erbsen|grüne Erbsen|Zuckerschoten	tiefkuehl	81	5.4	12	5.7	0.4	0.1	5	0		1		0.6	O	huelsen
+mais	Mais	Zuckermais|Maiskörner|Mais aus der Dose	konserven	86	3.2	16	3	1.2	0.2	2.7	0.3		0		0.7	O	gemuese
+pilze	Champignons	Champignon|Pilze|Braune Champignons|Steinpilze|Pfifferlinge|Kräuterseitlinge|Austernpilze	obst_gemuese	22	3.1	0.6	0.3	0.3	0	2	0		1	20	0.4	O	pilze
+kuerbis	Kürbis	Hokkaido|Hokkaidokürbis|Butternut|Butternusskürbis	obst_gemuese	26	1	5	2.8	0.1	0	2	0		1	1200	0.6	O	gemuese
+rote_bete	Rote Bete	Rote Beete|Rote Rübe|Rote Rüben	obst_gemuese	43	1.6	8	7	0.1	0	2.8	0.2		0	150	0.7	O	gemuese
+radieschen	Radieschen		obst_gemuese	16	0.7	2	1.9	0.1	0	1.6	0		0	10	0.6	O	gemuese
+fenchel	Fenchel	Fenchelknolle	obst_gemuese	31	1.2	3	3	0.2	0	3.3	0.1		0	250	0.5	O	gemuese
+spargel	Spargel	weißer Spargel|grüner Spargel	obst_gemuese	20	2.2	2	1.9	0.1	0	1.5	0		0	20	0.5	O	gemuese
+avocado	Avocado	Avocados	obst_gemuese	160	2	2	0.7	15	2.1	6.7	0		2	150	0.9	O	
+oliven	Oliven	schwarze Oliven|grüne Oliven|Kalamata-Oliven	konserven	145	1	3.8	0.5	15	2	3.3	2.5	sulfit	2	4	0.6	O	
+apfel	Apfel	Äpfel|Apfelstücke	obst_gemuese	52	0.3	12	10	0.2	0	2.4	0		0	150	0.6	O	
+banane	Banane	Bananen	obst_gemuese	89	1.1	20	12	0.3	0.1	2.6	0		2	120	0.6	O	
+birne	Birne	Birnen	obst_gemuese	57	0.4	13	10	0.1	0	3.1	0		1	170	0.6	O	
+zitrone	Zitrone	Zitronen|Zitronenschale|Bio-Zitrone	obst_gemuese	29	1.1	3	2.5	0.3	0	2.8	0		2	100	1	O	
+zitronensaft	Zitronensaft	Saft einer Zitrone|frisch gepresster Zitronensaft	obst_gemuese	22	0.4	6.9	2.5	0.2	0	0.3	0		2		1.03	O	
+limette	Limette	Limetten|Limettensaft|Limettenschale	obst_gemuese	30	0.7	8	1.7	0.2	0	2.8	0		2	60	1	O	
+orange	Orange	Orangen|Apfelsine|Orangensaft|Orangenschale	obst_gemuese	47	0.9	9	9	0.1	0	2.2	0		2	180	1	O	
+erdbeeren	Erdbeeren	Erdbeere	obst_gemuese	32	0.7	5.5	4.9	0.3	0	2	0		2	15	0.6	O	
+beeren	Beeren	Himbeeren|Heidelbeeren|Blaubeeren|Brombeeren|Johannisbeeren|TK-Beeren|Beerenmischung	obst_gemuese	45	1	7	6	0.4	0	5	0		1		0.6	O	
+kirschen	Kirschen	Sauerkirschen|Schattenmorellen	konserven	60	0.9	13	12	0.3	0	1.6	0		1		0.7	O	
+ananas	Ananas		obst_gemuese	50	0.5	12	10	0.1	0	1.4	0		2		0.8	O	
+mango	Mango	Mangos	obst_gemuese	60	0.8	13	14	0.4	0.1	1.6	0		1	300	0.8	O	
+weintrauben	Weintrauben	Trauben	obst_gemuese	69	0.7	16	16	0.2	0	0.9	0		1		0.7	O	
+rosinen	Rosinen	Sultaninen	trocken	300	3	66	59	0.5	0	3.7	0.1	sulfit	2		0.6	O	
+datteln	Datteln	getrocknete Datteln	trocken	280	2.5	65	63	0.4	0	8	0		2	8	0.6	O	
+kichererbsen	Kichererbsen	Kichererbsen aus der Dose|Kichererbsen gegart	konserven	120	7	16	1	2.6	0.3	6	0.3		1		0.7	O	huelsen
+linsen	Linsen	rote Linsen|Berglinsen|Tellerlinsen|Belugalinsen|Linsen getrocknet	trocken	330	24	50	2	1.5	0.2	11	0		1		0.85	O	huelsen
+bohnen_weiss	weiße Bohnen	Cannellini-Bohnen|Kidneybohnen|rote Bohnen|schwarze Bohnen|Bohnen aus der Dose|Riesenbohnen	konserven	110	7	15	0.5	0.5	0.1	6	0.3		1		0.7	O	huelsen
+tofu	Tofu	Räuchertofu|Seidentofu	kuehlregal	120	12	2	0.6	7	1	0.5	0	soja	2		1	O	tofu
+rinderhack	Hackfleisch vom Rind	Rinderhack|Rinderhackfleisch|Hackfleisch Rind|Beefsteakhack	fleisch_fisch	210	20	0	0	14	6	0	0.2		0		1		rind
+hack_gemischt	gemischtes Hackfleisch	Hackfleisch|Hack|Gehacktes|Mett|Hackfleisch gemischt|gemischtes Hack|Schweinehack	fleisch_fisch	250	18	0	0	20	8	0	0.2		0		1		schwein
+lammhack	Lammhack	Lammhackfleisch	fleisch_fisch	280	17	0	0	23	10	0	0.2		0		1		lamm
+rindfleisch	Rindfleisch	Rindergulasch|Gulasch|Rinderbraten|Suppenfleisch|Rinderhüfte|Tafelspitz|Rinderbrust	fleisch_fisch	150	21	0	0	7	3	0	0.15		0		1		rind
+steak	Rindersteak	Steak|Rumpsteak|Entrecôte|Filetsteak|Rinderfilet|Hüftsteak|Roastbeef	fleisch_fisch	140	22	0	0	5.5	2.4	0	0.15		0	200	1		rind
+schweinefleisch	Schweinefleisch	Schweinegulasch|Schweinebraten|Schweinenacken|Nackensteak|Schweineschulter|Pulled Pork	fleisch_fisch	180	19	0	0	11	4	0	0.15		0		1		schwein
+schweinefilet	Schweinefilet	Schweinelende|Schnitzel|Schweineschnitzel|Kotelett|Schweinekotelett	fleisch_fisch	110	22	0	0	2.5	1	0	0.15		0	150	1		schwein
+haehnchenbrust	Hähnchenbrust	Hähnchenbrustfilet|Hühnerbrust|Hähnchenbrustfilets|Hähnchenfilet|Putenbrust|Putenschnitzel|Putenfleisch	fleisch_fisch	105	23	0	0	1.5	0.4	0	0.15		0	150	1		gefluegel
+haehnchenschenkel	Hähnchenschenkel	Hähnchenkeulen|Hähnchenkeule|Hähnchenunterschenkel|Chicken Wings|Hähnchenflügel|Hähnchen|ganzes Hähnchen|Hühnchen	fleisch_fisch	180	18	0	0	12	3.5	0	0.2		0	250	1		gefluegel
+lammfleisch	Lammfleisch	Lamm|Lammkeule|Lammkoteletts|Lammrücken|Lammschulter	fleisch_fisch	200	19	0	0	14	6	0	0.2		0		1		lamm
+speck	Speck	Bacon|Frühstücksspeck|Schinkenspeck|Speckwürfel|Bauchspeck	fleisch_fisch	400	13	0	0	38	14	0	3	sulfit	2		1		schwein
+schinken	Kochschinken	Schinken|gekochter Schinken|Schinkenwürfel	fleisch_fisch	120	19	1	1	4	1.5	0	2.3		1	20	1		schwein
+rohschinken	Rohschinken	Parmaschinken|Serrano|Serranoschinken|Schwarzwälder Schinken|Prosciutto	fleisch_fisch	250	27	0	0	16	5.5	0	5.5		2	15	1		schwein
+salami	Salami	Chorizo|Pepperoni|Peperoniwurst|Sucuk	fleisch_fisch	380	22	1	1	32	12	0	4.5	sulfit	2		1		schwein
+wurst	Bratwurst	Würstchen|Wiener Würstchen|Bockwurst|Bratwürste|Grillwurst|Merguez	fleisch_fisch	290	13	1	0.5	26	10	0	2	senf	1	100	1		schwein
+lachs	Lachs	Lachsfilet|Lachsfilets|Räucherlachs	fleisch_fisch	200	20	0	0	13	3	0	0.1	fisch	1	125	1		fisch
+weissfisch	Fischfilet	Kabeljau|Seelachs|Alaska-Seelachs|Rotbarsch|Dorsch|Zander|Forelle|Pangasius|Scholle|Fisch	fleisch_fisch	80	18	0	0	0.7	0.1	0	0.2	fisch	1	125	1		fisch
+thunfisch	Thunfisch	Thunfisch aus der Dose|Thunfisch in eigenem Saft	konserven	110	25	0	0	1	0.3	0	0.9	fisch	2		1		fisch
+garnelen	Garnelen	Shrimps|Krabben|Scampi|Riesengarnelen|Gambas	fleisch_fisch	90	19	0	0	1.2	0.3	0	0.6	krebs	2	15	1		meeresfruechte
+muscheln	Muscheln	Miesmuscheln|Venusmuscheln|Tintenfisch|Calamari|Oktopus	fleisch_fisch	80	13	3	0	2	0.4	0	0.8	weichtiere	2		1		meeresfruechte
+sardellen	Sardellen	Anchovis	konserven	200	25	0	0	11	2.5	0	10	fisch	2	4	1		fisch
+ei	Ei	Eier|Eigelb|Eiweiß|Eidotter	kuehlregal	140	12.5	0.7	0.7	10	2.8	0	0.35	ei	1	55	1		ei
+milch	Milch	Vollmilch|fettarme Milch|Frischmilch|H-Milch|Milch 3,5 %|Milch 1,5 %	kuehlregal	64	3.3	4.8	4.8	3.5	2.3	0	0.1	milch	0		1.03	L	
+milch_laktosefrei	laktosefreie Milch	Milch laktosefrei	kuehlregal	64	3.3	4.8	4.8	3.5	2.3	0	0.1	milch	0		1.03		
+hafermilch	Haferdrink	Hafermilch|Sojadrink|Sojamilch|Mandeldrink|Mandelmilch|Pflanzendrink	kuehlregal	45	0.8	7	4	1.5	0.2	0.8	0.1	gluten	0		1.03		
+sahne	Sahne	Schlagsahne|süße Sahne|Rahm|Kochsahne|Sahne 30 %	kuehlregal	300	2.4	3.2	3.2	31	20	0	0.1	milch	0		1	L	
+schmand	Schmand	saure Sahne|Sauerrahm|Crème fraîche|Creme fraiche|Crème double	kuehlregal	240	2.5	3.2	3.2	24	15	0	0.1	milch	1		1	L	
+joghurt	Joghurt	Naturjoghurt|griechischer Joghurt|Joghurt natur|Sahnejoghurt|türkischer Joghurt	kuehlregal	75	4	4.5	4.5	3.8	2.4	0	0.1	milch	1		1.03	L	
+quark	Quark	Magerquark|Speisequark|Skyr|Frischkäse light	kuehlregal	70	12	4	4	0.3	0.2	0	0.1	milch	1		1.05	L	
+frischkaese	Frischkäse	Doppelrahmfrischkäse|Philadelphia|Ricotta|Mascarpone|Hüttenkäse	kuehlregal	250	6	3	3	24	15	0	0.8	milch	1		1	L	
+butter	Butter	Süßrahmbutter|Kräuterbutter	kuehlregal	740	0.7	0.6	0.6	83	53	0	0	milch	0		0.91	L	
+butterschmalz	Butterschmalz	Ghee	oele	900	0.3	0	0	99.5	65	0	0	milch	0		0.9		
+margarine	Margarine	vegane Butter|Pflanzenmargarine	kuehlregal	720	0.2	0.4	0.4	80	25	0	0.2		0		0.91		
+parmesan	Parmesan	Parmigiano|Grana Padano|Pecorino|Hartkäse|Bergkäse|Gruyère	kuehlregal	400	35	0	0	28	18	0	1.6	milch	2		0.5		
+gouda	Gouda	Emmentaler|geriebener Käse|Reibekäse|Käse|Cheddar|Edamer|Raclettekäse|Gratinkäse|Pizzakäse|Tilsiter|Appenzeller	kuehlregal	360	25	0	0	29	19	0	1.8	milch	2		0.45		
+mozzarella	Mozzarella	Burrata|Büffelmozzarella	kuehlregal	250	18	1	1	19	13	0	0.6	milch	1	125	1	L	
+feta	Feta	Schafskäse|Hirtenkäse|Weißkäse|Beyaz Peynir|Halloumi	kuehlregal	260	16	0.7	0.7	21	14	0	2.7	milch	2		0.6		
+camembert	Camembert	Brie|Weichkäse|Gorgonzola|Blauschimmelkäse	kuehlregal	300	20	0	0	24	15	0	1.8	milch	2	125	1		
+mehl	Weizenmehl	Mehl|Mehl Type 405|Type 405|Mehl Type 550|Weizenmehl 405|Weizenmehl Type 550|Dinkelmehl|Dinkelmehl Type 630|Vollkornmehl|Weizenvollkornmehl	trocken	345	10	71	0.5	1	0.2	4	0	gluten	0		0.55		
+reismehl	Reismehl	glutenfreies Mehl|Mehl glutenfrei|Maismehl|Buchweizenmehl	trocken	360	6	79	0.2	1.4	0.4	2.4	0		0		0.6		
+speisestaerke	Speisestärke	Stärke|Maisstärke|Kartoffelstärke|Mondamin	trocken	350	0.3	86	0	0.1	0	0.9	0		0		0.6		
+paniermehl	Paniermehl	Semmelbrösel|Semmelmehl|Panko|Brösel|Paniermehl oder eingeweichtes Toastbrot	trocken	360	11	72	4	2	0.5	4	1.3	gluten	0		0.45		
+paniermehl_gf	glutenfreies Paniermehl	Paniermehl glutenfrei	trocken	370	6	80	2	2	0.4	3	1		0		0.45		
+haferflocken	Haferflocken	zarte Haferflocken|kernige Haferflocken|Hafer	trocken	370	13.5	59	0.7	7	1.3	10	0	gluten	0		0.4		
+reis	Reis	Basmatireis|Basmati|Jasminreis|Langkornreis|Risottoreis|Arborio|Milchreis|Parboiled Reis|Vollkornreis	trocken	350	7	78	0.2	0.6	0.2	1.4	0		0		0.85		reis
+reis_gekocht	gekochter Reis	Reis gekocht|Reste Reis	trocken	130	2.7	28	0	0.3	0.1	0.4	0		0		0.85		reis
+bulgur	Bulgur	Couscous|Weizengrieß|Grieß|Hartweizengrieß	trocken	350	12	70	0.5	1.5	0.3	7	0	gluten	0		0.75		reis
+quinoa	Quinoa	Hirse|Buchweizen|Amaranth	trocken	360	14	62	1	6	0.7	7	0		0		0.85		reis
+nudeln	Nudeln	Spaghetti|Penne|Fusilli|Pasta|Tagliatelle|Bandnudeln|Makkaroni|Farfalle|Rigatoni|Linguine|Lasagneplatten|Spätzle|Eierspätzle|Orzo|Fadennudeln	trocken	355	12.5	70	3	1.5	0.3	3	0	gluten	0		0.6		nudeln
+nudeln_gf	glutenfreie Nudeln	Reisnudeln|Glasnudeln|Nudeln glutenfrei|Linsennudeln	trocken	355	7	78	0.5	1	0.2	2	0		0		0.6		nudeln
+gnocchi	Gnocchi	Schupfnudeln|Kartoffelknödel|Knödel	kuehlregal	160	3.5	33	1	0.5	0.1	2	1.2	gluten	0		0.8		kartoffel
+toastbrot	Toastbrot	Toast|Toastbrotscheiben|Weißbrot|Sandwichbrot	brot	260	8	48	4	3.5	0.8	3	1.1	gluten	0	25	0.3		
+broetchen	Brötchen	Semmel|Semmeln|Schrippe|altbackene Brötchen|Brötchen vom Vortag|Baguette|Ciabatta	brot	270	9	54	2	1.8	0.4	3	1.3	gluten	0	60	0.3		
+brot	Brot	Mischbrot|Bauernbrot|Vollkornbrot|Roggenbrot|Sauerteigbrot|Brotscheiben|Fladenbrot|Pide	brot	240	8	46	3	1.5	0.3	6	1.2	gluten	1	50	0.3		
+tortilla	Tortillas	Wraps|Weizentortillas|Tortilla|Wrap|Lavash|Yufka	brot	310	8.5	51	3	7.5	3	3	1.2	gluten	0	60	0.4		
+blaetterteig	Blätterteig	Filoteig|Strudelteig|Pizzateig|Mürbeteig fertig	kuehlregal	390	6	36	2	25	12	1.5	1	gluten	0		0.5		
+zucker	Zucker	weißer Zucker|Kristallzucker|Rohrzucker|brauner Zucker|Puderzucker|Vanillezucker|Gelierzucker	trocken	400	0	100	100	0	0	0	0		0	8	0.85		
+honig	Honig	flüssiger Honig|Agavendicksaft|Ahornsirup|Sirup|Zuckerrübensirup	trocken	310	0.4	78	77	0	0	0	0		1		1.4		
+backpulver	Backpulver	Natron|Weinstein-Backpulver	trocken	100	0	26	0	0	0	0	25		0	15	0.9	G	
+hefe	Hefe	Trockenhefe|frische Hefe|Germ	kuehlregal	100	12	5	0	1.5	0.2	6	0.1		1	42	0.6		
+vanille	Vanille	Vanilleschote|Vanilleextrakt|Bourbon-Vanille|Vanillemark	gewuerze	290	0	13	13	0	0	0	0		1	3	1	G	
+schokolade	Schokolade	Zartbitterschokolade|Kuvertüre|Vollmilchschokolade|Schokotropfen|Schokoladenraspel	suesses	530	6	52	48	32	19	7	0.1	milch,soja	2		0.6		
+kakao	Kakaopulver	Backkakao|Kakao	trocken	360	20	11	1	22	13	33	0.1		2		0.4		
+mandeln	Mandeln	gemahlene Mandeln|Mandelblättchen|Mandelstifte|Mandelmehl	trocken	600	21	6	4	53	4	12	0	nuss	1		0.45		
+haselnuesse	Haselnüsse	gemahlene Haselnüsse|Walnüsse|Walnusskerne|Pekannüsse|Cashewkerne|Cashews|Pistazien|Pinienkerne|Nüsse	trocken	650	15	10	4	61	5	8	0	nuss	2		0.5		
+erdnuesse	Erdnüsse	Erdnussbutter|Erdnussmus|Erdnusskerne	trocken	600	25	12	5	49	8	8	0.1	erdnuss	2		0.6		
+sesam	Sesam	Sesamsaat|Tahin|Tahini|Sesampaste	trocken	580	18	10	0.3	50	7	12	0	sesam	1		0.6		
+leinsamen	Saaten	Leinsamen|Chiasamen|Sonnenblumenkerne|Kürbiskerne	trocken	500	22	10	1.5	40	4	20	0		1		0.6		
+kokosmilch	Kokosmilch	Kokosnussmilch|Kokoscreme|Kokosraspel	konserven	190	1.8	3	2	19	17	0.5	0		0		1		
+olivenoel	Olivenöl	natives Olivenöl|Olivenöl extra vergine	oele	884	0	0	0	100	14	0	0		0		0.92		
+oel	Öl	Pflanzenöl|Rapsöl|Sonnenblumenöl|neutrales Öl|Bratöl|Öl zum Braten|Erdnussöl|Sesamöl|Kokosöl|Frittieröl	oele	884	0	0	0	100	8	0	0		0		0.92		
+essig	Essig	Weißweinessig|Rotweinessig|Apfelessig|Balsamico|Aceto Balsamico|Balsamessig|Kräuteressig|Branntweinessig|Reisessig	oele	20	0	0.6	0.4	0	0	0	0	sulfit	2		1.01		
+tomatenmark	Tomatenmark	Tomatenpüree konzentriert|doppelt konzentriertes Tomatenmark	konserven	85	4.5	13	12	0.5	0.1	4	0.4		2		1.1	O	
+paprikamark	Paprikamark	Biber Salçası|Paprikapaste|Ajvar	konserven	70	2.5	10	8	1	0.1	3	4		2		1.1	O	
+passierte_tomaten	passierte Tomaten	Dose Tomaten|Dosen Tomaten|Passata|stückige Tomaten|gehackte Tomaten|Dosentomaten|Tomaten aus der Dose|geschälte Tomaten|Pizzatomaten|Tomatensoße|Tomatensauce	konserven	30	1.4	4.5	4	0.2	0	1.3	0.3		2		1.05	O	gemuese
+bruehe	Brühe	Gemüsebrühe|Hühnerbrühe|Rinderbrühe|Fleischbrühe|Fond|Instantbrühe|Bouillon|Kalbsfond|Gemüsefond	konserven	5	0.3	0.5	0.3	0.2	0.1	0	0.9	sellerie	1		1		
+bruehpulver	Brühpulver	Gemüsebrühe Pulver|Brühwürfel|gekörnte Brühe|Instant-Brühpulver	gewuerze	230	8	30	12	8	4	2	55	sellerie	1	10	0.7		
+wasser	Wasser	heißes Wasser|kaltes Wasser|lauwarmes Wasser|kochendes Wasser|Salzwasser|Mineralwasser|Eiswasser	getraenke	0	0	0	0	0	0	0	0		0		1		
+wein	Wein	Weißwein|Rotwein|trockener Weißwein|trockener Rotwein|Portwein|Sherry|Marsala	getraenke	75	0.1	2.5	1	0	0	0	0	sulfit	2		1		
+bier	Bier	Dunkelbier|Malzbier|Pils	getraenke	43	0.5	3.5	0.2	0	0	0	0	gluten	2		1		
+saft	Fruchtsaft	Apfelsaft|Traubensaft|Multivitaminsaft	getraenke	46	0.1	11	10	0.1	0	0.2	0		1		1.04	O	
+sojasosse	Sojasoße	Sojasauce|Shoyu|Kecap Manis|Teriyakisauce|Teriyaki|Austernsauce|Fischsauce	konserven	55	8	5	1	0.1	0	0.8	14	soja,gluten	2		1.15		
+tamari	Tamari	glutenfreie Sojasoße|Sojasauce glutenfrei	konserven	60	10	5.5	1	0.1	0	0.8	14	soja	2		1.15		
+senf	Senf	mittelscharfer Senf|Dijon-Senf|Dijonsenf|süßer Senf|grober Senf|Senfkörner|Senfsaat	konserven	90	6	5	3	5	0.3	3	3	senf	1		1.1		
+ketchup	Ketchup	Tomatenketchup|BBQ-Sauce|Barbecuesauce|Grillsauce|Sweet-Chili-Sauce	konserven	110	1.3	25	22	0.2	0	0.8	2		2		1.15		
+mayonnaise	Mayonnaise	Mayo|Remoulade|Aioli	konserven	680	1.3	1.5	1	75	6	0	1.2	ei,senf	1		0.95		
+worcestershire	Worcestersauce	Worcestershiresauce|Worcester-Sauce	konserven	80	0	19	10	0	0	0	3.5	fisch	2		1.1		
+kapern	Kapern	Kapernäpfel|Gewürzgurken|Essiggurken|Cornichons	konserven	25	2	2	1	0.5	0	3	3		2		0.7	O	
+pesto	Pesto	Pesto Genovese|Basilikumpesto|rotes Pesto	konserven	460	5	6	2	46	6.5	2	2.2	milch,nuss	2		1		
+curry_paste	Currypaste	rote Currypaste|grüne Currypaste|Harissa|Sambal Oelek|Sriracha|Chilisauce	konserven	120	2	12	7	7	0.6	4	6		2		1.1		
+salz	Salz	Meersalz|Speisesalz|Jodsalz|Fleur de Sel|grobes Salz|Kräutersalz|Steinsalz	gewuerze	0	0	0	0	0	0	0	99		0		1.2	G	
+pfeffer	Pfeffer	schwarzer Pfeffer|weißer Pfeffer|Pfefferkörner|Pfeffer aus der Mühle|frisch gemahlener Pfeffer|bunter Pfeffer	gewuerze	250	10	38	0.6	3.3	1.4	25	0		1		0.5	G	
+paprikapulver	Paprikapulver	Paprika edelsüß|Paprikapulver edelsüß|Paprika rosenscharf|Paprikapulver scharf|geräuchertes Paprikapulver|Pimentón|Pimenton de la Vera|Paprika geräuchert|Paprikapulver geräuchert	gewuerze	290	14	20	10	13	2	35	0.1		2		0.5	G	
+kreuzkuemmel	Kreuzkümmel	Cumin|Kreuzkümmel gemahlen|Kreuzkümmelsamen	gewuerze	375	18	34	2	22	1.5	11	0.4		1		0.5	G	
+kuemmel	Kümmel	Kümmelsamen|ganzer Kümmel	gewuerze	330	20	12	0.6	15	0.6	38	0		1		0.5	G	
+koriander_gemahlen	Koriander gemahlen	Koriandersamen|Koriandersaat|gemahlener Koriander	gewuerze	300	12	13	0	18	1	42	0.1		1		0.5	G	
+koriander	Koriandergrün	Koriander|frischer Koriander|Koriander frisch|Koriandergrün gehackt	obst_gemuese	23	2	1	0.9	0.5	0	3	0.1		0	30	0.25	GO	
+kurkuma	Kurkuma	Gelbwurz|Kurkumapulver	gewuerze	310	9.7	44	3	3.3	1.8	22	0.1		1		0.5	G	
+curry	Currypulver	Curry|Curry mild|Curry scharf|Madras-Curry|Garam Masala|Ras el-Hanout|Ras el Hanout	gewuerze	325	14	25	3	14	2.2	33	0.1	senf,sellerie	1		0.5	G	
+chiliflocken	Chiliflocken	Pul Biber|Chilipulver|Cayennepfeffer|Cayenne|Chiliflocken getrocknet|Pul Biber (Chiliflocken)|Urfa Biber|Isot|Piment d'Espelette	gewuerze	310	12	26	10	15	2.6	35	0.1		2		0.45	G	
+zimt	Zimt	Zimtpulver|Zimtstange|Zimtstangen|Ceylon-Zimt|Cassia	gewuerze	250	4	28	2	1.2	0.3	53	0		2		0.5	G	
+muskat	Muskatnuss	Muskat|geriebene Muskatnuss|Muskatblüte|Macis	gewuerze	525	6	28	3	36	26	21	0		1		0.5	G	
+nelken	Nelken	Gewürznelken|Gewürznelke	gewuerze	275	6	31	2.4	13	4	34	0.6		2		0.5	G	
+piment	Piment	Nelkenpfeffer	gewuerze	260	6	50	0	8.7	2.5	22	0.2		1		0.5	G	
+sternanis	Sternanis	Anis|Fenchelsamen|Fenchelsaat|Anissamen	gewuerze	340	17	35	0	16	0.6	15	0.2		1		0.5	G	
+kardamom	Kardamom	Kardamomkapseln|Kardamom gemahlen	gewuerze	310	11	40	0	6.7	0.7	28	0		1		0.5	G	
+ingwer_pulver	Ingwerpulver	Ingwer gemahlen|gemahlener Ingwer	gewuerze	335	9	58	3.4	4	2.6	14	0.1		1		0.5	G	
+knoblauchpulver	Knoblauchpulver	Knoblauchgranulat|Knoblauch getrocknet|Knoblauchsalz	gewuerze	330	17	63	2.4	0.7	0.2	9	0.1		0		0.55	G	
+zwiebelpulver	Zwiebelpulver	Zwiebelgranulat|Röstzwiebeln getrocknet	gewuerze	340	10	68	7	1	0.2	15	0.1		0		0.55	G	
+senfpulver	Senfpulver	Senfmehl	gewuerze	510	26	28	7	36	2	12	0	senf	1		0.5	G	
+oregano	Oregano	getrockneter Oregano|Oregano getrocknet|Majoran|Kekik	gewuerze	265	9	26	4	4.3	1.6	42	0		0		0.3	G	
+thymian	Thymian	frischer Thymian|Thymianzweige|Thymian getrocknet|Bohnenkraut	gewuerze	275	9	27	1.7	7.4	2.7	37	0.1		0		0.3	G	
+rosmarin	Rosmarin	Rosmarinzweig|Rosmarinzweige|frischer Rosmarin|Rosmarin getrocknet	gewuerze	330	5	21	0	15	7.4	43	0.1		0		0.3	G	
+basilikum	Basilikum	frisches Basilikum|Basilikumblätter|Basilikum getrocknet	obst_gemuese	23	3.2	1	0.3	0.6	0	1.6	0		0		0.2	GO	
+petersilie	Petersilie	glatte Petersilie|krause Petersilie|Petersilie gehackt|Petersilie, gehackt|Blattpetersilie	obst_gemuese	36	3	3	0.9	0.8	0.1	3.3	0.1		0	30	0.25	GO	
+dill	Dill	frischer Dill|Dillspitzen	obst_gemuese	43	3.5	4	0	1.1	0	2.1	0.1		0		0.2	GO	
+schnittlauch	Schnittlauch	Schnittlauchröllchen	obst_gemuese	30	3.3	2	1.9	0.7	0.1	2.5	0		0		0.2	GO	
+minze	Minze	Pfefferminze|frische Minze|getrocknete Minze|Nane	obst_gemuese	44	3.3	5	0	0.7	0.2	7	0.1		0		0.2	GO	
+salbei	Salbei	Salbeiblätter	gewuerze	315	10	20	1.7	13	7	40	0		0		0.3	G	
+lorbeer	Lorbeerblatt	Lorbeerblätter|Lorbeer	gewuerze	310	7.6	48	0	8.4	2.3	26	0.1		0	0.2	0.3	G	
+wacholder	Wacholderbeeren	Wacholder	gewuerze	300	4	40	0	16	1	30	0		1		0.5	G	
+schwarzkuemmel	Schwarzkümmel	Nigella	gewuerze	380	17	44	0	22	3	10	0		1		0.5	G	
+sumach	Sumach	Sumak	gewuerze	240	4	40	0	10	1	30	0.1		2		0.5	G	
+za_atar	Za'atar	Zatar	gewuerze	300	10	30	1	15	2	25	1	sesam	1		0.5	G	
+italienische_kraeuter	Italienische Kräuter	Kräuter der Provence|Pizzagewürz|gemischte Kräuter|TK-Kräuter|Kräutermischung|8-Kräuter	gewuerze	260	9	27	3	5	2	38	0		0		0.3	G	
+cajun	Cajun-Gewürz	Cajun|Gyrosgewürz|Grillgewürz|Fajita-Gewürz|Taco-Gewürz|Chili con Carne Gewürz|Steakgewürz|Hähnchengewürz|Rub|BBQ-Rub	gewuerze	270	10	40	10	8	1	20	20		1		0.55	G	
+tk_gemuese	Gemüsemischung	TK-Gemüse|Suppengemüse|Suppengrün|Wokgemüse|Gemüse	obst_gemuese	35	2	5	3	0.3	0	3	0.1	sellerie	1		0.5	O	gemuese
+pommes	Pommes frites	Pommes|TK-Pommes|Kroketten|Rösti|Kartoffelpuffer	tiefkuehl	160	2.5	26	0.5	5	0.6	2.4	0.4		0		0.5		kartoffel

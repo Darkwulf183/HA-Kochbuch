@@ -41,6 +41,11 @@ def erstellen(db: Datenbank, dateiordner: Path, version: str) -> bytes:
     rezepte = [r.model_dump() for r in db.alle()]
     for r in rezepte:
         r.pop("warnungen", None)
+        r.pop("analyse", None)
+    try:  # Release 2.0: eigene und geänderte Lebensmittel
+        lebensmittel = [dict(x) for x in con.execute("SELECT * FROM lebensmittel WHERE eigen=1")]
+    except Exception:  # noqa: BLE001 – ältere Datenbank ohne Tabelle
+        lebensmittel = []
     einst = json.loads((con.execute("SELECT daten FROM einstellungen WHERE id=1").fetchone() or ["{}"])[0])
     for k in GEHEIM:
         einst.pop(k, None)
@@ -52,6 +57,7 @@ def erstellen(db: Datenbank, dateiordner: Path, version: str) -> bytes:
         "plan": [dict(x) for x in con.execute("SELECT * FROM plan")],
         "sitzungen": [dict(x) for x in con.execute("SELECT * FROM sitzungen WHERE status='gespeichert'")],
         "einstellungen": einst,
+        "lebensmittel": lebensmittel,
     }
     puffer = io.BytesIO()
     with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as z:
@@ -77,6 +83,21 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
     con = db.con
     zaehler = {"rezepte": 0, "uebersprungen": 0, "kochbuecher": 0, "plan": 0, "sitzungen": 0, "dateien": 0}
 
+    # Eigene Lebensmittel (2.0): fehlende ergänzen, vorhandene nicht überschreiben
+    zaehler["lebensmittel"] = 0
+    for lm in daten.get("lebensmittel", []):
+        try:
+            if con.execute("SELECT 1 FROM lebensmittel WHERE schluessel=? AND eigen=1", (lm["schluessel"],)).fetchone():
+                continue
+            con.execute("""INSERT OR REPLACE INTO lebensmittel (schluessel, name, synonyme, abteilung, naehrwerte, allergene,
+                           histamin, stueck_g, dichte, merkmale, gruppe, eigen, geaendert) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?)""",
+                        (lm["schluessel"], lm["name"], lm.get("synonyme", "[]"), lm.get("abteilung", "sonstiges"),
+                         lm.get("naehrwerte", "{}"), lm.get("allergene", "[]"), lm.get("histamin", 0), lm.get("stueck_g"),
+                         lm.get("dichte", 1), lm.get("merkmale", ""), lm.get("gruppe", ""), lm.get("geaendert", "")))
+            zaehler["lebensmittel"] += 1
+        except (KeyError, Exception):  # noqa: BLE001 – einzelne kaputte Einträge überspringen
+            continue
+
     # Kochbücher: gleiche Namen zusammenlegen
     kb_map: dict[int, int] = {}
     vorhanden_kb = {r["name"].lower(): r["id"] for r in con.execute("SELECT id, name FROM kochbuecher")}
@@ -97,7 +118,7 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
     namen_im_zip = set(z.namelist())
     for r in daten.get("rezepte", []):
         alt_id = r.pop("id")
-        for k in ("erstellt", "geaendert", "warnungen"):
+        for k in ("erstellt", "geaendert", "warnungen", "analyse"):
             r.pop(k, None)
         fa = fingerabdruck(r["titel"], r.get("zutaten", []))
         if fa in bekannt:
@@ -114,6 +135,22 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
         r_map[alt_id] = bekannt[fa] = neu.id
         zaehler["rezepte"] += 1
 
+    # Verlinkte Mischungen (Rubs) und Varianten auf die neuen IDs umbiegen
+    for alt_id, neu_id in r_map.items():
+        neu = db.holen(neu_id)
+        if not neu:
+            continue
+        geaendert = False
+        for zt in neu.zutaten:
+            if zt.rezept_id is not None:
+                zt.rezept_id = r_map.get(zt.rezept_id)
+                geaendert = True
+        if neu.variante_von is not None:
+            neu.variante_von = r_map.get(neu.variante_von)
+            geaendert = True
+        if geaendert:
+            db.speichern(neu_id, RezeptBasis(**neu.model_dump(include=set(RezeptBasis.model_fields))))
+
     # Wochenplan
     for p in daten.get("plan", []):
         rid = r_map.get(p["rezept_id"]) if p.get("rezept_id") else None
@@ -123,8 +160,8 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
                               (p["datum"], p["mahlzeit"], rid or 0, p.get("titel", ""))).fetchone()
         if doppelt:
             continue
-        con.execute("INSERT INTO plan (datum, mahlzeit, rezept_id, titel, portionen, notiz, erstellt) VALUES (?,?,?,?,?,?,?)",
-                    (p["datum"], p["mahlzeit"], rid, p.get("titel", ""), p.get("portionen"), p.get("notiz", ""), p["erstellt"]))
+        con.execute("INSERT INTO plan (datum, mahlzeit, rezept_id, titel, portionen, notiz, erstellt, uhrzeit) VALUES (?,?,?,?,?,?,?,?)",
+                    (p["datum"], p["mahlzeit"], rid, p.get("titel", ""), p.get("portionen"), p.get("notiz", ""), p["erstellt"], p.get("uhrzeit")))
         zaehler["plan"] += 1
 
     # Kochsitzungen (Statistik)
@@ -150,7 +187,10 @@ def rezept_export(r: dict, dateiordner: Optional[Path] = None) -> dict:
     felder = ("titel", "beschreibung", "grund_portionen", "portionen_einheit", "zutaten", "schritte",
               "notizen", "tags", "quelle_url")
     aus = {k: r[k] for k in felder if r.get(k) not in (None, "", [])}
-    aus["zutaten"] = [{k: v for k, v in z.items() if v is not None} for z in r["zutaten"]]
+    # lebensmittel (Schlüssel) ist portabel; rezept_id (lokale ID) und pruefen nicht
+    aus["zutaten"] = [{k: v for k, v in z.items() if v is not None and k not in ("rezept_id", "pruefen")} for z in r["zutaten"]]
+    if r.get("art") == "mischung":
+        aus["art"] = "mischung"
     aus["schritte"] = [{k: v for k, v in s.items() if v is not None} for s in r["schritte"]]
     aus["format"] = "grannys-kitchen-box-rezept"
     bild = r.get("bild") or ""
