@@ -1,7 +1,9 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
-> Stand: 15.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), siehe Abschnitt 11
+> Stand: 15.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), siehe Abschnitt 11.
+> Die Windows-Version (4.8) liegt seit 15.12.2026 im **privaten** Repo
+> `darkwulf183/grannys-kitchen-box-windows` mit eigenen Releases.
 
 ---
 
@@ -576,6 +578,16 @@ diese echten Zeiten künftig anzeigen.
 
 ### 4.8 Windows-Version ohne Home Assistant (Nutzerwunsch 13.12.2026, Stufe 6)
 
+> **Umzug 15.12.2026 (Ralf):** Startprogramm, Build, Installer und
+> Release-Workflow der Windows-Version liegen jetzt im privaten Repo
+> `darkwulf183/grannys-kitchen-box-windows`, mit eigenen Versionen und
+> Releases. Dieses Repo und seine Releases enthalten nur noch das Add-on.
+> Der **App-Code bleibt hier** (eine Code-Basis): das Windows-Repo holt sich
+> beim Bauen einen Tag dieses Repos (`config.yaml` → `app_version` dort).
+> Darum hier nichts entfernen, was die Windows-Version braucht
+> (`KOCHBUCH_MODUS=windows`, `modus` in `/api/info`, Ausblenden der
+> HA-Bereiche, Ton bei Timer-Ablauf, `/api/import/vormerken`, `#/datei/<id>`).
+
 **Ziel:** Granny's Kitchen Box auch ohne Home Assistant nutzen – als
 eigenständiges Programm für Windows, z. B. für Familie und Freunde, die nur
 kochen wollen.
@@ -594,7 +606,8 @@ kochen wollen.
 - Server lauscht nur auf `127.0.0.1` auf einem freien Port – nicht im Netz
   erreichbar *(Vorschlag: optional „Im Heimnetz freigeben“, damit Handy/Tablet
   mitbenutzen können)*
-- Gebaut per GitHub-Actions-Workflow; die .exe hängt am Release
+- Gebaut per GitHub-Actions-Workflow im Windows-Repo; die .exe hängt an
+  dessen Release
 
 **Was bleibt (alles außer HA)**
 - Rezepte anlegen, Link-Import, **KI-Import** (eigener API-Key in den Einstellungen)
@@ -962,7 +975,8 @@ Rezepte mit gleichem Fingerabdruck (Titel + Zutaten) übersprungen, IDs neu
 vergeben. `GET /api/rezepte/{id}/export` liefert das Format aus 3.3 (+ Einheit,
 Tags, Quelle); Import über „Aus einer Rezept-Datei“ mit Vorschau. 71 Tests.
 
-**Stufe 6 – Windows-Version (13.12.2026, Version 1.3.0):** `windows/start.py`
+**Stufe 6 – Windows-Version (13.12.2026, Version 1.3.0; seit 15.12.2026 im
+privaten Repo `grannys-kitchen-box-windows`, Pfade unten dort ohne `windows/`):** `windows/start.py`
 setzt `KOCHBUCH_MODUS=windows` und `KOCHBUCH_DATEN=%APPDATA%\Granny's Kitchen Box`,
 startet uvicorn im Thread auf `127.0.0.1` (Port 8099, sonst frei) und öffnet ein
 pywebview-Fenster (Rückfall: Standard-Browser, `KOCHBUCH_OHNE_FENSTER=1`).

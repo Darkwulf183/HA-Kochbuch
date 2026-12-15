@@ -1,13 +1,13 @@
 # Granny's Kitchen Box
 
-Eigene Rezept- und Kochmodus-App für Home Assistant – und als eigenes
-Programm für Windows auch ganz ohne Home Assistant. Die vollständige
+Eigene Rezept- und Kochmodus-App für Home Assistant. Die vollständige
 Spezifikation steht in [CLAUDE.md](CLAUDE.md), Beispiel-Screenshots des
 Vorbilds in [`docs/vorbild/`](docs/vorbild).
 
-**Stand: Version 2.0** – Ausbaustufen 1–7 umgesetzt (Grundgerüst, Kochmodus,
-KI-Import, Organisation, Feinschliff, Windows-Version, Release 2.0 mit
-Nährwerten, Profil-Ampel, Gewürzen, Vorschlägen und Import aus anderen Apps)
+**Stand: Version 2.0** – Ausbaustufen 1–5 und Release 2.0 umgesetzt (Grundgerüst,
+Kochmodus, KI-Import, Organisation, Feinschliff, dazu Nährwerte, Profil-Ampel,
+Gewürze, Vorschläge und Import aus anderen Apps). Die Windows-Version wird
+seit 15.12.2026 getrennt gepflegt.
 
 <p>
   <img src="kochbuch/app/static/hilfe/rezept.png" alt="Rezeptansicht mit Ampel und Portionen-Regler" width="420">
@@ -86,7 +86,7 @@ Nährwerten, Profil-Ampel, Gewürzen, Vorschlägen und Import aus anderen Apps)
 - **Druckansicht**: hell, mit Bild, Zutaten und Schritte in zwei Spalten,
   Notizen-Kasten, Quellenangabe – im Browser einfach „Drucken“ oder als PDF
 - **Hell oder Dunkel**: im Add-on automatisch wie das Home-Assistant-Design,
-  unter Windows wie das System oder fest per Schalter (Einstellungen → Anzeige)
+  im Browser wie das System oder fest per Schalter (Einstellungen → Anzeige)
 
 **Kochmodus** (Stufe 2)
 - Ein Schritt pro Bildschirm, Punkte-Fortschritt, Wischen, Bildschirm bleibt an
@@ -109,7 +109,7 @@ Nährwerten, Profil-Ampel, Gewürzen, Vorschlägen und Import aus anderen Apps)
 
 **Rezepte teilen**
 - Als `.granny`-Datei mit Foto per WhatsApp, E-Mail usw. oder als Text;
-  Empfänger importieren die Datei, unter Windows per Doppelklick
+  Empfänger importieren die Datei über „Aus einer Rezept-Datei“
 
 **Sicherung und Export** (Stufe 5)
 - Komplette Sicherung als ZIP (ohne API-Keys/Tokens), Einspielen ergänzt nur
@@ -140,27 +140,6 @@ Nährwerten, Profil-Ampel, Gewürzen, Vorschlägen und Import aus anderen Apps)
    In den Einstellungen der App „Timer-Helfer anlegen“ antippen.
 
 Daten liegen unter `/data` und sind in HA-Backups enthalten.
-
-### Als Windows-Programm (ohne Home Assistant)
-
-1. Unter [Releases](https://github.com/Darkwulf183/HA-Kochbuch/releases/latest)
-   `GrannysKitchenBox-Setup-<Version>.exe` herunterladen und starten.
-   Keine Administratorrechte nötig; Startmenü-Eintrag und auf Wunsch eine
-   Desktop-Verknüpfung werden angelegt.
-2. Beim ersten Start warnt Windows evtl. mit „Der Computer wurde durch Windows
-   geschützt“ (das Programm ist nicht kostenpflichtig signiert). Dann auf
-   **„Weitere Informationen“ → „Trotzdem ausführen“** klicken.
-3. Ohne Installation: `GrannysKitchenBox-portable-<Version>.zip` entpacken und
-   `GrannysKitchenBox.exe` starten.
-
-Alles außer den HA-Funktionen ist dabei: Rezepte, KI-Import (eigener API-Key),
-Kochmodus mit Timern (klingeln am Rechner), Rezept und Einkaufsliste drucken,
-Wochenplan, Kochbücher, Sicherung. Die Rezepte liegen in
-`%APPDATA%\Granny's Kitchen Box` und bleiben bei Updates und beim
-Deinstallieren erhalten. Umzug vom Add-on: dort „Sicherung herunterladen“,
-in der Windows-Version „Sicherung einspielen“ (geht auch umgekehrt).
-Braucht die WebView2-Laufzeit (bei Windows 10/11 meist vorhanden); fehlt
-sie, öffnet sich die App im Standard-Browser.
 
 ### Als Docker-Container (z. B. Unraid)
 
@@ -237,8 +216,6 @@ kochbuch/             das Add-on (config.yaml, Dockerfile, App)
     routen2.py        API der neuen Funktionen (2.0)
     seed/             mitgelieferte Lebensmittel (eigene Durchschnittswerte)
     static/           PWA (Vanilla JS, kein Build-Schritt), hilfe/ = Screenshots
-windows/              Windows-Version: start.py (Startprogramm), bauen.py
-                      (PyInstaller), installer.iss (Inno Setup)
 tests/                pytest, inkl. HA-Simulator (fake_ha.py)
 ```
 
