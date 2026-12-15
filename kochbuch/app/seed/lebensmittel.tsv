@@ -75,7 +75,7 @@ speck	Speck	Bacon|Frühstücksspeck|Schinkenspeck|Speckwürfel|Bauchspeck	fleisc
 schinken	Kochschinken	Schinken|gekochter Schinken|Schinkenwürfel	fleisch_fisch	120	19	1	1	4	1.5	0	2.3		1	20	1		schwein
 rohschinken	Rohschinken	Parmaschinken|Serrano|Serranoschinken|Schwarzwälder Schinken|Prosciutto	fleisch_fisch	250	27	0	0	16	5.5	0	5.5		2	15	1		schwein
 salami	Salami	Chorizo|Pepperoni|Peperoniwurst|Sucuk	fleisch_fisch	380	22	1	1	32	12	0	4.5	sulfit	2		1		schwein
-wurst	Bratwurst	Würstchen|Wiener Würstchen|Bockwurst|Bratwürste|Grillwurst|Merguez	fleisch_fisch	290	13	1	0.5	26	10	0	2	senf	1	100	1		schwein
+wurst	Bratwurst	Würstchen|Wiener Würstchen|Bockwurst|Bratwürste|Grillwurst|Merguez|Currywurst	fleisch_fisch	290	13	1	0.5	26	10	0	2	senf	1	100	1		schwein
 lachs	Lachs	Lachsfilet|Lachsfilets|Räucherlachs	fleisch_fisch	200	20	0	0	13	3	0	0.1	fisch	1	125	1		fisch
 weissfisch	Fischfilet	Kabeljau|Seelachs|Alaska-Seelachs|Rotbarsch|Dorsch|Zander|Forelle|Pangasius|Scholle|Fisch	fleisch_fisch	80	18	0	0	0.7	0.1	0	0.2	fisch	1	125	1		fisch
 thunfisch	Thunfisch	Thunfisch aus der Dose|Thunfisch in eigenem Saft	konserven	110	25	0	0	1	0.3	0	0.9	fisch	2		1		fisch
@@ -142,10 +142,15 @@ wasser	Wasser	heißes Wasser|kaltes Wasser|lauwarmes Wasser|kochendes Wasser|Sal
 wein	Wein	Weißwein|Rotwein|trockener Weißwein|trockener Rotwein|Portwein|Sherry|Marsala	getraenke	75	0.1	2.5	1	0	0	0	0	sulfit	2		1		
 bier	Bier	Dunkelbier|Malzbier|Pils	getraenke	43	0.5	3.5	0.2	0	0	0	0	gluten	2		1		
 saft	Fruchtsaft	Apfelsaft|Traubensaft|Multivitaminsaft	getraenke	46	0.1	11	10	0.1	0	0.2	0		1		1.04	O	
+cola	Cola	Coca-Cola|Coca Cola|Coke|Pepsi|Cola-Mix|Spezi	getraenke	42	0	10.6	10.6	0	0	0	0		0		1.04		
+cola_zero	Cola Zero	Coca-Cola Zero|Coca Cola Zero|Cola light|Coke Zero|Pepsi Max|Cola ohne Zucker	getraenke	0.3	0	0	0	0	0	0	0		0		1		
+limonade	Limonade	Orangenlimonade|Zitronenlimonade|Fanta|Sprite|Brause|Ginger Ale|Ingwerlimonade|Bitter Lemon|Tonic Water|Tonic	getraenke	40	0	10	10	0	0	0	0		0		1.04		
+eistee	Eistee	Pfirsich-Eistee|Zitronen-Eistee|Ice Tea	getraenke	28	0	7	7	0	0	0	0		0		1.03		
+energydrink	Energydrink	Energy Drink|Red Bull	getraenke	45	0	11	11	0	0	0	0.2		0		1.04		
 sojasosse	Sojasoße	Sojasauce|Shoyu|Kecap Manis|Teriyakisauce|Teriyaki|Austernsauce|Fischsauce	konserven	55	8	5	1	0.1	0	0.8	14	soja,gluten	2		1.15		
 tamari	Tamari	glutenfreie Sojasoße|Sojasauce glutenfrei	konserven	60	10	5.5	1	0.1	0	0.8	14	soja	2		1.15		
 senf	Senf	mittelscharfer Senf|Dijon-Senf|Dijonsenf|süßer Senf|grober Senf|Senfkörner|Senfsaat	konserven	90	6	5	3	5	0.3	3	3	senf	1		1.1		
-ketchup	Ketchup	Tomatenketchup|BBQ-Sauce|Barbecuesauce|Grillsauce|Sweet-Chili-Sauce	konserven	110	1.3	25	22	0.2	0	0.8	2		2		1.15		
+ketchup	Ketchup	Tomatenketchup|BBQ-Sauce|Barbecuesauce|Grillsauce|Sweet-Chili-Sauce|Curryketchup|Currysauce|Gewürzketchup	konserven	110	1.3	25	22	0.2	0	0.8	2		2		1.15		
 mayonnaise	Mayonnaise	Mayo|Remoulade|Aioli	konserven	680	1.3	1.5	1	75	6	0	1.2	ei,senf	1		0.95		
 worcestershire	Worcestersauce	Worcestershiresauce|Worcester-Sauce	konserven	80	0	19	10	0	0	0	3.5	fisch	2		1.1		
 kapern	Kapern	Kapernäpfel|Gewürzgurken|Essiggurken|Cornichons	konserven	25	2	2	1	0.5	0	3	3		2		0.7	O	

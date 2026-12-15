@@ -24,7 +24,7 @@ from . import sicherung
 from .kochen import Kochen
 from .hintergrund import Hintergrund
 from .lebensmittel import LebensmittelSpeicher, zutaten_zuordnen
-from .migration import auf_2_0
+from .migration import auf_2_0, offene_nachzuordnen
 from .naehrwerte import rezept_analysieren
 from . import routen2
 from .mengen import skalieren, zahl_de
@@ -59,6 +59,8 @@ async def lebenszyklus(app: FastAPI):
         db.meta_setzen("schema_version", "2")  # neue Installation: nichts umzustellen
     # Release 2.0: Zutaten der Lebensmittel-Datenbank zuordnen (vorher automatische Sicherung)
     auf_2_0(db, app.state.lebensmittel, ordner / "dateien", ordner, app.version)
+    # neue Lebensmittel aus einem Update: bisher offene Zutaten neu zuordnen (2.0.2)
+    offene_nachzuordnen(db, app.state.lebensmittel)
     if os.environ.get("KOCHBUCH_TESTREZEPT", "1") == "1":
         db.testrezept_anlegen(lambda zutaten: zutaten_zuordnen(zutaten, app.state.lebensmittel))
     app.state.hintergrund = Hintergrund(
@@ -83,7 +85,7 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.0.1", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.0.2", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung

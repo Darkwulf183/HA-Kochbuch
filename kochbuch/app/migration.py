@@ -47,3 +47,23 @@ def auf_2_0(db: Datenbank, speicher: LebensmittelSpeicher, dateiordner: Path, or
     db.meta_setzen("schema_version", str(SCHEMA_VERSION))
     log.info("Umstellung auf 2.0: %s Rezepte, %s Zutaten zum Prüfen", bericht["rezepte"], bericht["zu_pruefen"])
     return bericht
+
+
+def offene_nachzuordnen(db: Datenbank, speicher: LebensmittelSpeicher) -> int:
+    """Zutaten ohne Lebensmittel (lebensmittel = None) in allen Rezepten neu
+    zuordnen – nötig, wenn die Liste gewachsen ist (Update oder eigenes
+    Lebensmittel angelegt). Bewusst „ohne Zuordnung“ ("") bleibt unberührt.
+    → Anzahl der neu zugeordneten Zutaten."""
+    gesamt = 0
+    for r in db.alle():
+        offen = [z for z in r.zutaten if z.lebensmittel is None and not z.rezept_id]
+        if not offen:
+            continue
+        zutaten_zuordnen(offen, speicher)
+        neu = sum(1 for z in offen if z.lebensmittel)
+        if neu:
+            gesamt += neu
+            db.speichern(r.id, RezeptBasis(**r.model_dump(include=set(RezeptBasis.model_fields))))
+    if gesamt:
+        log.info("%s Zutaten neu einem Lebensmittel zugeordnet", gesamt)
+    return gesamt

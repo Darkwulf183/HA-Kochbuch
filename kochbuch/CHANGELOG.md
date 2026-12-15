@@ -1,5 +1,19 @@
 # Änderungen
 
+## 2.0.2 (15.12.2026)
+
+- **Getränke ergänzt:** Cola (Coca-Cola, Pepsi, Spezi), Cola Zero/light,
+  Limonade (Fanta, Sprite, Tonic, Ginger Ale …), Eistee und Energydrink.
+  Currywurst, Curryketchup und Currysauce werden jetzt erkannt.
+- **Unbekanntes Lebensmittel direkt anlegen:** Tippst du im Rezept-Editor einen
+  Namen ins Lebensmittel-Feld, den es noch nicht gibt, öffnet sich gleich ein
+  Fenster zum Anlegen. Mit KI-Dienst füllt die KI die Nährwerte und Allergene
+  sofort aus; du prüfst sie und speicherst. Andere Namen (z. B. „Coca-Cola“
+  für Cola) funktionieren jetzt auch im Feld.
+- **Gelbe Zutaten werden nachträglich zugeordnet:** Zutaten ohne Lebensmittel
+  werden bei jedem Start und nach dem Anlegen eines Lebensmittels in allen
+  Rezepten neu geprüft. Bewusst „ohne Zuordnung“ bleibt so.
+
 ## 2.0.1 (15.12.2026)
 
 - **Mehr Obst** in der Lebensmittel-Datenbank: Himbeeren, Heidelbeeren,

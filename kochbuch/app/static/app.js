@@ -6,7 +6,7 @@ import { oeffneErsatz, oeffneMealPrep } from "./anpassen.js";
 import { zeigeProfil } from "./profil.js";
 import { zeigeGewuerze } from "./gewuerze.js";
 import { zeigeHeute } from "./heute.js";
-import { zeigeLebensmittel } from "./lebensmittel.js";
+import { zeigeLebensmittel, lebensmittelAnlegen } from "./lebensmittel.js";
 import { zeigeHilfe } from "./hilfe.js";
 import { zeigeFremdVorschau } from "./fremdimport.js";
 import { zeigeKochmodus } from "./kochmodus.js";
@@ -555,7 +555,10 @@ async function zeigeEditor(vorlage, ausImport = false) {
   if (ausImport && !vorlage) { location.hash = "#/import"; return; }
   const [LM, alleRezepte, e] = await Promise.all([lebensmittelDaten(), api("rezepte").catch(() => []), einstellungen()]);
   const mischungen = alleRezepte.filter((x) => x.art === "mischung" && x.id !== vorlage?.id);
-  const lmNachName = new Map(LM.liste.flatMap((x) => [[x.name.toLowerCase(), x.schluessel]]));
+  // Name und andere Namen (z. B. „Coca-Cola“ → Cola) für das Lebensmittel-Feld
+  const lmNachName = new Map();
+  const lmMerken = (x) => { for (const n of [...x.synonyme, x.name]) lmNachName.set(n.toLowerCase(), x.schluessel); };
+  LM.liste.forEach(lmMerken);
   const OHNE = "– ohne Zuordnung –";
   const lmAnzeige = (z) => z.rezept_id ? `Mischung: ${mischungen.find((m) => m.id === z.rezept_id)?.titel || z.rezept_id}`
     : z.lebensmittel === "" ? OHNE : z.lebensmittel ? (LM.nach[z.lebensmittel]?.name || z.lebensmittel) : "";
@@ -730,7 +733,7 @@ async function zeigeEditor(vorlage, ausImport = false) {
           ${r.zutaten.map(zutatZeile).join("")}
           <div><button type="button" data-a="z-neu">+ Zutat</button> <button type="button" data-a="nw">Nährwerte berechnen</button></div>
           <p class="feldhinweis">Stückzutaten ohne Einheit, Zählwort in den Namen („2 | Knoblauchzehen, gepresst“). Zusatzinfos nach Komma.
-            Das <b>Lebensmittel</b> bestimmt Nährwerte, Allergene und die Abteilung im Einkauf. <span class="pruefen-text">Gelb</span> = bitte prüfen. Fehlt eins? <a href="#/lebensmittel">Lebensmittel anlegen</a>.</p>
+            Das <b>Lebensmittel</b> bestimmt Nährwerte, Allergene und die Abteilung im Einkauf. <span class="pruefen-text">Gelb</span> = bitte prüfen. Fehlt eins? Tipp den Namen einfach ins Feld, dann kannst du es gleich anlegen.</p>
           <div id="nw-vorschau">${nwVorschau}</div>
           <datalist id="lm-liste"><option value="${OHNE}">${LM.liste.map((x) => `<option value="${esc(x.name)}">`).join("")}${mischungen.map((m) => `<option value="Mischung: ${esc(m.titel)}">`).join("")}</datalist>
         </div>
@@ -773,7 +776,25 @@ async function zeigeEditor(vorlage, ausImport = false) {
       }
     });
     f.addEventListener("change", async (ev) => {
-      if (ev.target.dataset.f === "lm") { ev.target.dataset.geaendert = "1"; einlesen(); zeichnen(); return; }
+      if (ev.target.dataset.f === "lm") {
+        ev.target.dataset.geaendert = "1";
+        const wert = ev.target.value.trim();
+        einlesen();
+        const z = r.zutaten.find((x) => x.id === ev.target.closest(".zeile-zutat").dataset.zid);
+        if (z && wert && !z.lebensmittel && !z.rezept_id && z.lebensmittel !== "") {
+          // unbekannter Name: erst die automatische Zuordnung fragen, sonst direkt anlegen (2.0.2)
+          try { const t = await api("lebensmittel/zuordnen", { method: "POST", body: { name: wert } }); if (t.schluessel) { z.lebensmittel = t.schluessel; z.pruefen = !t.sicher; } } catch { /* egal */ }
+          if (!z.lebensmittel) {
+            const neuLm = await lebensmittelAnlegen(wert);
+            if (neuLm) {
+              LM.liste.push(neuLm); LM.nach[neuLm.schluessel] = neuLm; lmMerken(neuLm);
+              z.lebensmittel = neuLm.schluessel; z.pruefen = false;
+            }
+          }
+        }
+        zeichnen();
+        return;
+      }
       if (ev.target.dataset.f === "name") {
         // neuer Name → Zuordnung neu versuchen, wenn noch nicht bestätigt
         const z = r.zutaten.find((x) => x.id === ev.target.closest(".zeile-zutat").dataset.zid);

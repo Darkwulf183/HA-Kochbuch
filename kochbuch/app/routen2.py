@@ -17,6 +17,7 @@ from . import ersatz, fremdimport, gewuerze, ki, vorschlag
 from .dateien import DateiFehler
 from .ha import HAFehler, HomeAssistant
 from .lebensmittel import ABTEILUNGEN, ALLERGENE, GRUPPEN, NAEHRSTOFFE, Lebensmittel, LebensmittelSpeicher, zutaten_zuordnen
+from .migration import offene_nachzuordnen
 from .models import RezeptBasis
 from .naehrwerte import rezept_analysieren
 from .organisation import PlanEintrag
@@ -69,7 +70,10 @@ async def lebensmittel_info():
 
 @router.put("/lebensmittel")
 async def lebensmittel_speichern(daten: Lebensmittel, request: Request):
-    return lm(request).speichern(daten).model_dump()
+    neu = lm(request).speichern(daten).model_dump()
+    # Rezepte mit bisher offenen Zutaten (z. B. „Coca-Cola“) gleich mit zuordnen
+    neu["nachzugeordnet"] = offene_nachzuordnen(request.app.state.db, lm(request))
+    return neu
 
 
 @router.delete("/lebensmittel/{schluessel}", status_code=204)

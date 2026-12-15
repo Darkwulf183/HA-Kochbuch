@@ -99,6 +99,46 @@ def test_eigenes_lebensmittel(client):
     assert client.delete(f"/api/lebensmittel/{neu['schluessel']}").status_code == 204
 
 
+def test_cola_und_currywurst_werden_erkannt():
+    s = _speicher()
+    for name, ziel in [("Coca-Cola", "cola"), ("Coca Cola", "cola"), ("Cola light", "cola_zero"),
+                       ("Fanta", "limonade"), ("Currywurst", "wurst"), ("Curryketchup", "ketchup")]:
+        assert s.zuordnen(name) == (ziel, True), name
+
+
+def test_offene_zutaten_werden_nachzugeordnet(client):
+    r = client.post("/api/rezepte", json={
+        "titel": "Brause-Test", "grund_portionen": 2, "portionen_bestaetigt": True,
+        "zutaten": [{"id": "0001", "menge": 200, "einheit": "ml", "name": "Xylofix-Trunk"},
+                    {"id": "0002", "menge": 1, "name": "Glibberzeug"}],
+        "schritte": [{"id": "s1", "titel": "Los", "text": "{0001} und {0002}"}]}).json()
+    assert r["zutaten"][0]["lebensmittel"] is None and r["zutaten"][0]["pruefen"]
+    r["zutaten"][1]["lebensmittel"] = ""  # bewusst ohne Zuordnung bleibt so
+    client.put(f"/api/rezepte/{r['id']}", json=r)
+    neu = client.put("/api/lebensmittel", json={"name": "Xylofix-Trunk", "abteilung": "getraenke",
+                                                "naehrwerte": {"kcal": 40, "kh": 10, "zucker": 10}}).json()
+    assert neu["nachzugeordnet"] == 1
+    r2 = client.get(f"/api/rezepte/{r['id']}").json()
+    assert r2["zutaten"][0]["lebensmittel"] == neu["schluessel"] and not r2["zutaten"][0]["pruefen"]
+    assert r2["zutaten"][1]["lebensmittel"] == ""
+    assert r2["analyse"]["portion"]["kcal"] == 40
+
+
+def test_nachzuordnen_beim_start():
+    from app.db import Datenbank
+    from app.migration import offene_nachzuordnen
+    from app.models import RezeptBasis
+    db = Datenbank(":memory:")
+    s = LebensmittelSpeicher(db.con)
+    r = db.anlegen(RezeptBasis(titel="Currywurst", grund_portionen=2, portionen_bestaetigt=True,
+                               zutaten=[{"id": "0001", "menge": 330, "einheit": "ml", "name": "Coca-Cola", "pruefen": True}],
+                               schritte=[]))
+    assert db.holen(r.id).zutaten[0].lebensmittel is None
+    assert offene_nachzuordnen(db, s) == 1
+    assert db.holen(r.id).zutaten[0].lebensmittel == "cola"
+    assert offene_nachzuordnen(db, s) == 0
+
+
 # ---------------------------------------------------------------- Profil und Ampel
 
 def test_profil_ampel(client):
