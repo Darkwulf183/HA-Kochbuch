@@ -68,13 +68,13 @@ def test_nutri_score_grenzen():
 def test_unbekannte_zutat_wird_markiert(client):
     r = client.post("/api/rezepte", json={
         "titel": "Test", "grund_portionen": 2, "portionen_bestaetigt": True,
-        "zutaten": [{"id": "0001", "menge": 100, "einheit": "g", "name": "Drachenfrucht-Gelee"},
+        "zutaten": [{"id": "0001", "menge": 100, "einheit": "g", "name": "Xylofix-Paste"},
                     {"id": "0002", "menge": 200, "einheit": "g", "name": "Rinderhackfleisch vom Metzger"}],
         "schritte": [{"id": "s1", "titel": "Los", "text": "{0001} und {0002}"}]}).json()
     z1, z2 = r["zutaten"]
     assert z1["lebensmittel"] is None and z1["pruefen"]
     assert z2["lebensmittel"] == "rinderhack" and z2["pruefen"]  # unsicherer Treffer → prüfen
-    assert "Drachenfrucht-Gelee" in r["analyse"]["abdeckung"]["fehlend"]
+    assert "Xylofix-Paste" in r["analyse"]["abdeckung"]["fehlend"]
     # bewusst ohne Zuordnung
     r["zutaten"][0]["lebensmittel"] = ""
     r["zutaten"][0]["pruefen"] = False
@@ -102,7 +102,10 @@ def test_eigenes_lebensmittel(client):
 def test_cola_und_currywurst_werden_erkannt():
     s = _speicher()
     for name, ziel in [("Coca-Cola", "cola"), ("Coca Cola", "cola"), ("Cola light", "cola_zero"),
-                       ("Fanta", "limonade"), ("Currywurst", "wurst"), ("Curryketchup", "ketchup")]:
+                       ("Fanta", "limonade"), ("Currywurst", "wurst"), ("Curryketchup", "ketchup"),
+                       ("Aprikosenmarmelade", "marmelade"), ("Kirschkonfitüre", "marmelade"), ("Nutella", "nussnougat"),
+                       ("Prosecco", "sekt"), ("Espresso", "kaffee"), ("Sauce Hollandaise", "sosse_hell"),
+                       ("Kohlrabi", "kohlrabi"), ("Zwiebelmett", "hack_gemischt")]:
         assert s.zuordnen(name) == (ziel, True), name
 
 

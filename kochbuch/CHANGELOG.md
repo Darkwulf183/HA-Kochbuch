@@ -1,5 +1,19 @@
 # Änderungen
 
+## 2.0.3 (15.12.2026)
+
+- **Viel mehr Zutaten werden erkannt** (rund 70 neue Einträge, über 300 neue
+  Namen): Marmeladen, Konfitüren und Gelees (auch „Aprikosenmarmelade“,
+  „Kirschkonfitüre“ …), Nuss-Nougat-Creme, Marzipan, Pudding, Eis, Kekse,
+  Müsli, Chips und Salzgebäck; Soßen (Hollandaise, Bratensoße, Pizzasoße,
+  Asia-Soßen, Grill- und Cocktailsoße), Dips (Tzatziki, Hummus, Guacamole),
+  Fertigprodukte (Kartoffelpüree, Knödel, Tortellini, Pizza, Fischstäbchen,
+  Döner/Gyros, Frikadellen), Wurst (Fleischwurst, Leberwurst, Leberkäse),
+  Kaffee, Tee, Sekt, Spirituosen und Liköre sowie Kohlrabi, Pastinake,
+  Mangold, Sprossen, frische Kräuter, Gewürzmischungen und Süßstoff.
+- Schon gespeicherte Rezepte mit gelb markierten Zutaten werden beim Start
+  automatisch neu zugeordnet.
+
 ## 2.0.2 (15.12.2026)
 
 - **Getränke ergänzt:** Cola (Coca-Cola, Pepsi, Spezi), Cola Zero/light,
