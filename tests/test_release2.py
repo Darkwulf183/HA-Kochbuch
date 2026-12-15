@@ -505,15 +505,15 @@ def test_ki_import_mischung(client):
 def test_ki_lebensmittel_schaetzen(client):
     import app.main as main
     client.put("/api/einstellungen", json={"ki_anbieter": "openai", "ki_api_key": "sk"})
-    antwort = {"name": "Physalis", "abteilung": "obst_gemuese", "naehrwerte": {"kcal": 53, "eiweiss": 1.9, "kh": 11, "zucker": 10,
+    antwort = {"name": "Drachenfrucht", "abteilung": "obst_gemuese", "naehrwerte": {"kcal": 53, "eiweiss": 1.9, "kh": 11, "zucker": 10,
                "fett": 0.7, "ges_fett": 0, "ballaststoffe": 1, "salz": 0}, "allergene": [], "histamin": 1, "stueck_g": 5,
                "dichte": 0.6, "gewuerz": False, "obst_gemuese": True, "laktose": False, "hinweis": ""}
     main.app.state.ki_transport = httpx.MockTransport(
         lambda req: httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(antwort)}}]}))
-    v = client.post("/api/ki/lebensmittel", json={"name": "Physalis"}).json()
+    v = client.post("/api/ki/lebensmittel", json={"name": "Drachenfrucht"}).json()
     assert v["naehrwerte"]["kcal"] == 53 and v["merkmale"] == "O" and v["histamin"] == 1
     # nichts gespeichert, bis der Nutzer es speichert
-    assert not any(x["name"] == "Physalis" for x in client.get("/api/lebensmittel").json())
+    assert not any(x["name"] == "Drachenfrucht" for x in client.get("/api/lebensmittel").json())
 
 
 def test_ha_rezepte_suche(client):

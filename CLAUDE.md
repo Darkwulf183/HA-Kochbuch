@@ -671,7 +671,7 @@ Grundsätze für alle Teile:
 - Jede Zutat bleibt `menge` / `einheit` / `name` (Format 3.3) und bekommt
   zusätzlich `lebensmittel` (Schlüssel) – daraus kommen Nährwerte, Allergene,
   Histamin-Einstufung, Stückgewicht, Dichte und **Abteilung im Laden**.
-- Mitgeliefert: `app/seed/lebensmittel.tsv` (~180 Grundlebensmittel,
+- Mitgeliefert: `app/seed/lebensmittel.tsv` (~210 Grundlebensmittel,
   **eigene gerundete Durchschnittswerte**, keine Kopie einer fremden
   Datenbank → keine Lizenzfrage). Nutzer können Werte ändern und eigene
   Lebensmittel anlegen (bleiben bei Updates erhalten), optional per KI schätzen.

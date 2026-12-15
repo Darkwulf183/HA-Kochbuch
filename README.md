@@ -33,7 +33,7 @@ seit 15.12.2026 getrennt gepflegt.
 **Lebensmittel-Datenbank**
 - Jede Zutat ist einem Lebensmittel zugeordnet: Nährwerte, Allergene,
   Histamin, Stückgewicht, Abteilung im Laden
-- ~180 Grundlebensmittel mit eigenen gerundeten Durchschnittswerten;
+- ~210 Grundlebensmittel mit eigenen gerundeten Durchschnittswerten;
   Werte änderbar, eigene Lebensmittel anlegen, auf Wunsch per KI schätzen
 - Bestehende Rezepte werden beim Update automatisch umgestellt (vorher
   automatische Sicherung); Unklares ist zum Prüfen markiert
