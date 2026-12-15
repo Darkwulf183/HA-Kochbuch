@@ -1,5 +1,14 @@
 # Änderungen
 
+## 2.0.4 (15.12.2026)
+
+- **Gewürze und Kräuter werden zuverlässiger erkannt:** Schreibvarianten wie
+  „Chilliflocken“ oder „Chili-Flocken“, Zusätze wie „gemahlen“, „getrocknet“,
+  „gerebelt“, „ganz“, „aus der Mühle“ sowie weitere Namen (Kumin, Pimentón,
+  Chipotle, Szechuanpfeffer, Zitronenpfeffer, Himalayasalz, Gulaschgewürz,
+  Tandoori, Baharat, Dukkah, Bockshornkleesamen …). Neu: Röstzwiebeln und
+  getrocknete Tomaten.
+
 ## 2.0.3 (15.12.2026)
 
 - **Viel mehr Zutaten werden erkannt** (rund 70 neue Einträge, über 300 neue

@@ -105,7 +105,9 @@ def test_cola_und_currywurst_werden_erkannt():
                        ("Fanta", "limonade"), ("Currywurst", "wurst"), ("Curryketchup", "ketchup"),
                        ("Aprikosenmarmelade", "marmelade"), ("Kirschkonfitüre", "marmelade"), ("Nutella", "nussnougat"),
                        ("Prosecco", "sekt"), ("Espresso", "kaffee"), ("Sauce Hollandaise", "sosse_hell"),
-                       ("Kohlrabi", "kohlrabi"), ("Zwiebelmett", "hack_gemischt")]:
+                       ("Kohlrabi", "kohlrabi"), ("Zwiebelmett", "hack_gemischt"),
+                       ("Chilliflocken", "chiliflocken"), ("Chili-Flocken", "chiliflocken"), ("Kumin", "kreuzkuemmel"),
+                       ("Zimt gemahlen", "zimt"), ("getrockneter Thymian", "thymian"), ("Getrocknete Tomaten", "tomaten_getr")]:
         assert s.zuordnen(name) == (ziel, True), name
 
 

@@ -142,11 +142,18 @@ def seed_lesen(pfad: Path = SEED) -> list[Lebensmittel]:
 
 # ---------------------------------------------------------------- Zuordnung
 
-ZUSATZ = re.compile(r"\b(optional|nach (?:geschmack|belieben)|zum (?:bestreuen|garnieren|braten|anbraten|servieren)|etwas|frisch(?:e|er|es)?|gehackt|gerieben|gewürfelt|fein|grob)\b")
+ZUSATZ = re.compile(r"\b(optional|nach (?:geschmack|belieben)|zum (?:bestreuen|garnieren|braten|anbraten|servieren)|etwas|"
+                    r"frisch(?:e|er|es)?|gehackt(?:e|er|es)?|gerieben(?:e|er|es)?|gewürfelt(?:e|er|es)?|fein(?:e|er|es)?|grob(?:e|er|es)?|"
+                    r"gemahlen(?:e|er|es)?|getrocknet(?:e|er|es)?|gerebelt(?:e|er|es)?|zerstoßen(?:e|er|es)?|ganz(?:e|er|es)?|"
+                    r"geschält(?:e|er|es)?|geschnitten(?:e|er|es)?|abgetropft(?:e|er|es)?|zimmerwarm(?:e|er|es)?|"
+                    r"aus der (?:mühle|dose|tube)|aus dem glas|in (?:scheiben|würfeln|streifen|ringen))\b")
 
 
 def norm(text: str) -> str:
     t = text.lower().replace("–", "-")
+    # Schreibvarianten vereinheitlichen: „Chilli“ → „chili“, „Chili-Flocken“ → „chiliflocken“
+    t = t.replace("chilli", "chili")
+    t = re.sub(r"(?<=[a-zäöüß])-(?=[a-zäöüß])", "", t)
     t = re.sub(r"\s+", " ", t)
     return t.strip(" ,.;:-")
 

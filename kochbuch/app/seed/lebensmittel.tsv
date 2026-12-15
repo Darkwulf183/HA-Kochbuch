@@ -127,7 +127,7 @@ kakao	Kakaopulver	Backkakao|Kakao	trocken	360	20	11	1	22	13	33	0.1		2		0.4
 mandeln	Mandeln	gemahlene Mandeln|Mandelblättchen|Mandelstifte|Mandelmehl	trocken	600	21	6	4	53	4	12	0	nuss	1		0.45		
 haselnuesse	Haselnüsse	gemahlene Haselnüsse|Walnüsse|Walnusskerne|Pekannüsse|Cashewkerne|Cashews|Pistazien|Pinienkerne|Nüsse	trocken	650	15	10	4	61	5	8	0	nuss	2		0.5		
 erdnuesse	Erdnüsse	Erdnussbutter|Erdnussmus|Erdnusskerne	trocken	600	25	12	5	49	8	8	0.1	erdnuss	2		0.6		
-sesam	Sesam	Sesamsaat|Tahin|Tahini|Sesampaste	trocken	580	18	10	0.3	50	7	12	0	sesam	1		0.6		
+sesam	Sesam	Sesamsaat|Tahin|Tahini|Sesampaste|schwarzer Sesam|Sesamkörner	trocken	580	18	10	0.3	50	7	12	0	sesam	1		0.6		
 leinsamen	Saaten	Leinsamen|Chiasamen|Sonnenblumenkerne|Kürbiskerne	trocken	500	22	10	1.5	40	4	20	0		1		0.6		
 kokosmilch	Kokosmilch	Kokosnussmilch|Kokoscreme	konserven	190	1.8	3	2	19	17	0.5	0		0		1		
 olivenoel	Olivenöl	natives Olivenöl|Olivenöl extra vergine	oele	884	0	0	0	100	14	0	0		0		0.92		
@@ -156,29 +156,29 @@ worcestershire	Worcestersauce	Worcestershiresauce|Worcester-Sauce	konserven	80	0
 kapern	Kapern	Kapernäpfel|Gewürzgurken|Essiggurken|Cornichons	konserven	25	2	2	1	0.5	0	3	3		2		0.7	O	
 pesto	Pesto	Pesto Genovese|Basilikumpesto|rotes Pesto	konserven	460	5	6	2	46	6.5	2	2.2	milch,nuss	2		1		
 curry_paste	Currypaste	rote Currypaste|grüne Currypaste|Harissa|Sambal Oelek|Sriracha|Chilisauce	konserven	120	2	12	7	7	0.6	4	6		2		1.1		
-salz	Salz	Meersalz|Speisesalz|Jodsalz|Fleur de Sel|grobes Salz|Kräutersalz|Steinsalz	gewuerze	0	0	0	0	0	0	0	99		0		1.2	G	
-pfeffer	Pfeffer	schwarzer Pfeffer|weißer Pfeffer|Pfefferkörner|Pfeffer aus der Mühle|frisch gemahlener Pfeffer|bunter Pfeffer	gewuerze	250	10	38	0.6	3.3	1.4	25	0		1		0.5	G	
-paprikapulver	Paprikapulver	Paprika edelsüß|Paprikapulver edelsüß|Paprika rosenscharf|Paprikapulver scharf|geräuchertes Paprikapulver|Pimentón|Pimenton de la Vera|Paprika geräuchert|Paprikapulver geräuchert	gewuerze	290	14	20	10	13	2	35	0.1		2		0.5	G	
-kreuzkuemmel	Kreuzkümmel	Cumin|Kreuzkümmel gemahlen|Kreuzkümmelsamen	gewuerze	375	18	34	2	22	1.5	11	0.4		1		0.5	G	
+salz	Salz	Meersalz|Speisesalz|Jodsalz|Fleur de Sel|grobes Salz|Kräutersalz|Steinsalz|Himalayasalz|Selleriesalz|Rauchsalz|Salzflocken	gewuerze	0	0	0	0	0	0	0	99		0		1.2	G	
+pfeffer	Pfeffer	schwarzer Pfeffer|weißer Pfeffer|Pfefferkörner|Pfeffer aus der Mühle|frisch gemahlener Pfeffer|bunter Pfeffer|grüner Pfeffer|Szechuanpfeffer|Sichuanpfeffer|Zitronenpfeffer|Pfeffer schwarz|Pfeffer weiß|Rosa Pfeffer	gewuerze	250	10	38	0.6	3.3	1.4	25	0		1		0.5	G	
+paprikapulver	Paprikapulver	Paprika edelsüß|Paprikapulver edelsüß|Paprika rosenscharf|Paprikapulver scharf|geräuchertes Paprikapulver|Pimentón|Pimenton de la Vera|Paprika geräuchert|Paprikapulver geräuchert|Smoked Paprika|Paprika süß|Paprika scharf|Pimenton	gewuerze	290	14	20	10	13	2	35	0.1		2		0.5	G	
+kreuzkuemmel	Kreuzkümmel	Cumin|Kreuzkümmel gemahlen|Kreuzkümmelsamen|Kumin|Jeera	gewuerze	375	18	34	2	22	1.5	11	0.4		1		0.5	G	
 kuemmel	Kümmel	Kümmelsamen|ganzer Kümmel	gewuerze	330	20	12	0.6	15	0.6	38	0		1		0.5	G	
-koriander_gemahlen	Koriander gemahlen	Koriandersamen|Koriandersaat|gemahlener Koriander	gewuerze	300	12	13	0	18	1	42	0.1		1		0.5	G	
+koriander_gemahlen	Koriander gemahlen	Koriandersamen|Koriandersaat|gemahlener Koriander|Korianderkörner	gewuerze	300	12	13	0	18	1	42	0.1		1		0.5	G	
 koriander	Koriandergrün	Koriander|frischer Koriander|Koriander frisch|Koriandergrün gehackt	obst_gemuese	23	2	1	0.9	0.5	0	3	0.1		0	30	0.25	GO	
 kurkuma	Kurkuma	Gelbwurz|Kurkumapulver	gewuerze	310	9.7	44	3	3.3	1.8	22	0.1		1		0.5	G	
-curry	Currypulver	Curry|Curry mild|Curry scharf|Madras-Curry|Garam Masala|Ras el-Hanout|Ras el Hanout	gewuerze	325	14	25	3	14	2.2	33	0.1	senf,sellerie	1		0.5	G	
-chiliflocken	Chiliflocken	Pul Biber|Chilipulver|Cayennepfeffer|Cayenne|Chiliflocken getrocknet|Pul Biber (Chiliflocken)|Urfa Biber|Isot|Piment d'Espelette	gewuerze	310	12	26	10	15	2.6	35	0.1		2		0.45	G	
+curry	Currypulver	Curry|Curry mild|Curry scharf|Madras-Curry|Garam Masala|Ras el-Hanout|Ras el Hanout|Fünf-Gewürze-Pulver|Five Spice|Tandoori Masala|Tandoori|Baharat|Chaat Masala|Curryblätter	gewuerze	325	14	25	3	14	2.2	33	0.1	senf,sellerie	1		0.5	G	
+chiliflocken	Chiliflocken	Pul Biber|Chilipulver|Cayennepfeffer|Cayenne|Chiliflocken getrocknet|Pul Biber (Chiliflocken)|Urfa Biber|Isot|Piment d'Espelette|Harissa-Pulver|Chipotle|Chipotlepulver|Ancho Chili|Chilipulver scharf|Peperoncino getrocknet	gewuerze	310	12	26	10	15	2.6	35	0.1		2		0.45	G	
 zimt	Zimt	Zimtpulver|Zimtstange|Zimtstangen|Ceylon-Zimt|Cassia	gewuerze	250	4	28	2	1.2	0.3	53	0		2		0.5	G	
 muskat	Muskatnuss	Muskat|geriebene Muskatnuss|Muskatblüte|Macis	gewuerze	525	6	28	3	36	26	21	0		1		0.5	G	
 nelken	Nelken	Gewürznelken|Gewürznelke	gewuerze	275	6	31	2.4	13	4	34	0.6		2		0.5	G	
-piment	Piment	Nelkenpfeffer	gewuerze	260	6	50	0	8.7	2.5	22	0.2		1		0.5	G	
+piment	Piment	Nelkenpfeffer|Pimentkörner|Piment gemahlen	gewuerze	260	6	50	0	8.7	2.5	22	0.2		1		0.5	G	
 sternanis	Sternanis	Anis|Fenchelsamen|Fenchelsaat|Anissamen	gewuerze	340	17	35	0	16	0.6	15	0.2		1		0.5	G	
 kardamom	Kardamom	Kardamomkapseln|Kardamom gemahlen	gewuerze	310	11	40	0	6.7	0.7	28	0		1		0.5	G	
 ingwer_pulver	Ingwerpulver	Ingwer gemahlen|gemahlener Ingwer	gewuerze	335	9	58	3.4	4	2.6	14	0.1		1		0.5	G	
-knoblauchpulver	Knoblauchpulver	Knoblauchgranulat|Knoblauch getrocknet|Knoblauchsalz	gewuerze	330	17	63	2.4	0.7	0.2	9	0.1		0		0.55	G	
+knoblauchpulver	Knoblauchpulver	Knoblauchgranulat|Knoblauch getrocknet|Knoblauchsalz|Asafoetida|Asant	gewuerze	330	17	63	2.4	0.7	0.2	9	0.1		0		0.55	G	
 zwiebelpulver	Zwiebelpulver	Zwiebelgranulat|Röstzwiebeln getrocknet	gewuerze	340	10	68	7	1	0.2	15	0.1		0		0.55	G	
 senfpulver	Senfpulver	Senfmehl	gewuerze	510	26	28	7	36	2	12	0	senf	1		0.5	G	
 oregano	Oregano	getrockneter Oregano|Oregano getrocknet|Majoran|Kekik	gewuerze	265	9	26	4	4.3	1.6	42	0		0		0.3	G	
 thymian	Thymian	frischer Thymian|Thymianzweige|Thymian getrocknet|Bohnenkraut	gewuerze	275	9	27	1.7	7.4	2.7	37	0.1		0		0.3	G	
-rosmarin	Rosmarin	Rosmarinzweig|Rosmarinzweige|frischer Rosmarin|Rosmarin getrocknet	gewuerze	330	5	21	0	15	7.4	43	0.1		0		0.3	G	
+rosmarin	Rosmarin	Rosmarinzweig|Rosmarinzweige|frischer Rosmarin|Rosmarin getrocknet|Rosmarinnadeln	gewuerze	330	5	21	0	15	7.4	43	0.1		0		0.3	G	
 basilikum	Basilikum	frisches Basilikum|Basilikumblätter|Basilikum getrocknet	obst_gemuese	23	3.2	1	0.3	0.6	0	1.6	0		0		0.2	GO	
 petersilie	Petersilie	glatte Petersilie|krause Petersilie|Petersilie gehackt|Petersilie, gehackt|Blattpetersilie	obst_gemuese	36	3	3	0.9	0.8	0.1	3.3	0.1		0	30	0.25	GO	
 dill	Dill	frischer Dill|Dillspitzen	obst_gemuese	43	3.5	4	0	1.1	0	2.1	0.1		0		0.2	GO	
@@ -189,7 +189,7 @@ lorbeer	Lorbeerblatt	Lorbeerblätter|Lorbeer	gewuerze	310	7.6	48	0	8.4	2.3	26	0.
 wacholder	Wacholderbeeren	Wacholder	gewuerze	300	4	40	0	16	1	30	0		1		0.5	G	
 schwarzkuemmel	Schwarzkümmel	Nigella	gewuerze	380	17	44	0	22	3	10	0		1		0.5	G	
 sumach	Sumach	Sumak	gewuerze	240	4	40	0	10	1	30	0.1		2		0.5	G	
-za_atar	Za'atar	Zatar	gewuerze	300	10	30	1	15	2	25	1	sesam	1		0.5	G	
+za_atar	Za'atar	Zatar|Zaatar|Dukkah	gewuerze	300	10	30	1	15	2	25	1	sesam	1		0.5	G	
 italienische_kraeuter	Italienische Kräuter	Kräuter der Provence|Pizzagewürz|gemischte Kräuter|TK-Kräuter|Kräutermischung|8-Kräuter	gewuerze	260	9	27	3	5	2	38	0		0		0.3	G	
 cajun	Cajun-Gewürz	Cajun|Chili con Carne Gewürz|Rub|BBQ-Rub	gewuerze	270	10	40	10	8	1	20	20		1		0.55	G	
 tk_gemuese	Gemüsemischung	TK-Gemüse|Suppengemüse|Suppengrün|Wokgemüse|Gemüse	obst_gemuese	35	2	5	3	0.3	0	3	0.1	sellerie	1		0.5	O	gemuese
@@ -278,9 +278,9 @@ seitan	Seitan	Tempeh|Sojaschnetzel|Sojagranulat|Veggie-Hack|vegane Hackmasse|Lup
 kraeuter_frisch	Frische Kräuter	Estragon|Kerbel|Liebstöckel|Zitronenmelisse|Borretsch|Pimpinelle|Kräuter|Frankfurter Grüne Soße Kräuter	obst_gemuese	40	3	4	1	0.8	0	3	0		0		0.3	GO	
 zitronengras	Zitronengras	Kaffirlimettenblätter|Limettenblätter|Galgant|Thai-Basilikum	obst_gemuese	100	2	25	0	0.5	0	1	0		0	10	0.5	GO	
 safran	Safran	Safranfäden	gewuerze	310	11	65	0	6	1.6	4	0.4		0		0.5	G	
-gewuerz_saat	Bockshornklee	Ajwain|Kalonji	gewuerze	330	15	45	1	10	1	25	0.1	senf	1		0.6	G	
+gewuerz_saat	Bockshornklee	Ajwain|Kalonji|Bockshornkleesamen	gewuerze	330	15	45	1	10	1	25	0.1	senf	1		0.6	G	
 lebkuchengewuerz	Lebkuchengewürz	Spekulatiusgewürz|Pumpkin Spice|Glühweingewürz|Stollengewürz|Tonkabohne|Tonkabohnen	gewuerze	320	5	60	2	8	2	30	0.1		1		0.5	G	
-grillgewuerz	Grillgewürz	Gyrosgewürz|Hähnchengewürz|Steakgewürz|Fischgewürz|Gemüsegewürz|Pommesgewürz|Schaschlikgewürz|Fajita-Gewürz|Taco-Gewürz|Würzmischung	gewuerze	250	8	35	8	5	1	15	25	sellerie,senf	1		0.6	G	
+grillgewuerz	Grillgewürz	Gyrosgewürz|Hähnchengewürz|Steakgewürz|Fischgewürz|Gemüsegewürz|Pommesgewürz|Schaschlikgewürz|Fajita-Gewürz|Taco-Gewürz|Würzmischung|Gulaschgewürz|Paprika-Gewürzsalz|Hackfleischgewürz|Bratkartoffelgewürz	gewuerze	250	8	35	8	5	1	15	25	sellerie,senf	1		0.6	G	
 zitrusschale	Zitronenabrieb	Zitronenzesten|Orangenabrieb|Orangenzesten|Limettenabrieb|Bio-Zitronenschale	obst_gemuese	50	1.5	16	4	0.3	0	10	0		1		0.4	O	
 zitronat	Zitronat	Orangeat|Belegkirschen|kandierte Früchte|Cocktailkirschen	suesses	300	0.5	75	70	0.5	0	2	0.1	sulfit	1		1		
 suessstoff	Süßstoff	Stevia|Erythrit|Xylit|Birkenzucker|Sucralose|flüssiger Süßstoff	trocken	0	0	0	0	0	0	0	0		0		0.8		
@@ -291,3 +291,5 @@ tacoshell	Taco-Schalen	Tacos|Taco Shells|Burritos	brot	470	6	60	1	23	5	5	1		0	12
 milch_kondens	Kondensmilch	Kaffeesahne|Dosenmilch|gezuckerte Kondensmilch|Milchmädchen	kuehlregal	140	7	10	10	7.5	4.5	0	0.25	milch	1		1.05	L	
 buttermilch	Buttermilch	Kefir|Ayran|Dickmilch|Sauermilch|Molke	kuehlregal	38	3.4	4	4	0.5	0.3	0	0.1	milch	1		1.03	L	
 kaese_weich	Ziegenkäse	Roquefort|Münsterkäse|Limburger|Romadur|Taleggio	kuehlregal	330	20	1	0.5	28	18	0	1.6	milch	2		1	L	
+roestzwiebeln	Röstzwiebeln	Röstzwiebel|Röstzwiebeln aus dem Becher|Crispy Onions	trocken	590	6	40	8	44	20	5	1.5	gluten	0		0.3		
+tomaten_getr	Getrocknete Tomaten	Sonnengetrocknete Tomaten|Tomaten getrocknet|getrocknete Tomaten in Öl	konserven	220	5	20	12	13	1.8	5	2		2		1	O	
