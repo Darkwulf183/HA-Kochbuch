@@ -155,6 +155,9 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--g
 .feldhinweis { color: var(--grau-dunkel); font-size: 13px; }
 .erkannt { background: var(--gelb-bg); border: 1px solid var(--gelb-rand); color: var(--gelb); border-radius: 12px; padding: 10px 12px; }
 .erkannt.fehlt { background: var(--rot-bg); border-color: var(--rot-rand); color: var(--rot); }
+.import-hinweise { margin-bottom: 12px; }
+.import-hinweise p { margin: 0; }
+.import-hinweise p + p { margin-top: 6px; }
 .check { display: flex; gap: 10px; align-items: center; color: var(--text); font-size: 15px; }
 .check input { width: 22px; height: 22px; }
 .zeile-zutat { display: grid; grid-template-columns: 56px 90px 110px 1fr 40px; gap: 8px; align-items: center; }

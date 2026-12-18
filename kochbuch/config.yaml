@@ -1,7 +1,7 @@
 name: "Granny's Kitchen Box"
-version: "2.0.5"
+version: "2.1.0"
 slug: ha_kochbuch
-description: Rezepte, Kochmodus mit HA-Timern, Einkaufsliste und KI-Import (Foto, Handschrift, PDF)
+description: Rezepte, Kochmodus mit HA-Timern, Einkaufsliste und KI-Import (Foto, Handschrift, PDF, YouTube)
 url: https://github.com/Darkwulf183/HA-Kochbuch
 arch:
   - aarch64

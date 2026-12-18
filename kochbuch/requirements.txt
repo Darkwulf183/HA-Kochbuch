@@ -8,3 +8,4 @@ anthropic>=2.20
 pillow>=11
 pillow-heif>=0.18
 pypdfium2>=4.30
+yt-dlp[default]>=2026.12

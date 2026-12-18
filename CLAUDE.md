@@ -1,7 +1,8 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
-> Stand: 15.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), siehe Abschnitt 11.
+> Stand: 18.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), dazu
+> YouTube-Import (Version 2.1.0, 4.17), siehe Abschnitt 11.
 > Die Windows-Version (4.8) liegt seit 15.12.2026 im **privaten** Repo
 > `darkwulf183/grannys-kitchen-box-windows` mit eigenen Releases.
 
@@ -765,6 +766,35 @@ Drei Stufen, Einstellungen → Mein Profil:
 - **Hilfe in der App** über „?“ (`#/hilfe/<thema>`) mit eigenen Screenshots
   (`static/hilfe/`), README überarbeitet.
 
+### 4.17 YouTube-Import (Nutzerwunsch 18.12.2026, Version 2.1.0)
+- YouTube-Link (watch, youtu.be, Shorts, Live) ins **gleiche Feld wie
+  „Import aus Link“**. Titel, Kanal und Beschreibung kommen von der Videoseite
+  (`ytInitialPlayerResponse`, einfacher Abruf mit Einwilligungs-Cookie).
+- **Zwei Stufen (Ralf):**
+  1. **Ohne KI** (kein Dienst eingerichtet oder Haken abgewählt): nur ein
+     Rezept, das **in der Beschreibung** steht – Zutatenliste unter
+     „Zutaten …“ (oder Block aus ≥ 3 Zeilen mit Mengen, auch „Mehl: 500 g“),
+     Anleitung unter „Zubereitung …“, Portionen aus „für 4 Personen“.
+     Ohne Anleitung ein Schritt „Zubereitung“ mit Hinweis. Ohne Zutatenliste
+     klare Meldung „keine Zutatenliste gefunden“ + Hinweis auf KI.
+  2. **Mit KI** (Standard, wenn eingerichtet): Beschreibung + **Transkript**
+     (Untertitel/automatische Untertitel per **yt-dlp**) an
+     `ki.json_anfrage` mit Schema wie beim Foto-Import; nur gesprochene
+     Mengen/Zeiten in „unsicher“. Kein Transkript → nur Beschreibung, steht in
+     der Vorschau. KI-Fehler → Rückfall auf Stufe 1, wenn möglich.
+- **Immer Vorschau** mit `import_hinweise` (nicht gespeichert), Grundportionen
+  bestätigen wie 4.0. Quelle = Video-Link, Notiz „Aus dem YouTube-Video … von
+  Kanal“, Schlagwort „YouTube“.
+- **Keine Bilder aus dem Video** – weder Vorschaubild noch Standbild
+  (Ralfs Foto-Regel; Standbild-Frage offen).
+- **yt-dlp aktuell halten:** im Image `yt-dlp[default]` + `deno`
+  (JS-Laufzeit); zusätzlich aktualisiert die App yt-dlp höchstens alle 3 Tage
+  beim Start nach `<daten>/werkzeuge/yt-dlp` (pip `--no-deps --target`,
+  Tausch erst nach Erfolg; neuere Fassung hat Vorrang). Abschaltbar mit
+  `KOCHBUCH_YTDLP_UPDATE=0`; nicht in der Windows-Version.
+- **Unsicher:** ob YouTube vom HA-Host aus Untertitel herausgibt (direkter
+  timedtext-Abruf liefert ohne PO-Token 0 Bytes) – erst beim ersten echten Test.
+
 ---
 
 ## 5. Datenmodell
@@ -1028,4 +1058,10 @@ Wiederholung und Ersatz-Dienst. Frontend: `naehrwerte.js`, `anpassen.js`
 `static/hilfe/`. 105 automatische Tests (davon 30 in `tests/test_release2.py`), im
 Browser durchgeklickt (Playwright, hell/dunkel). **Noch nicht mit echtem
 HA und echten KI-Keys getestet** (Kochstart-Push, Sensoren, KI-Vorschläge).
+
+**YouTube-Import (18.12.2026, Version 2.1.0):** nach 4.17. Modul
+`youtube.py`, Route `POST /api/import/link` erkennt YouTube (Feld `ki`:
+null = automatisch, false = nur Beschreibung). 21 Tests in
+`tests/test_youtube.py` (YouTube und KI simuliert). **Abruf von echtem
+YouTube noch nicht getestet** (Cloud-Umgebung kommt nicht an youtube.com).
 

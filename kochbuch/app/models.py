@@ -109,6 +109,8 @@ class Rezept(RezeptBasis):
 
 class ImportAnfrage(BaseModel):
     url: str = Field(min_length=8)
+    # nur YouTube (2.1): None = KI, wenn eingerichtet; False = nur Beschreibung
+    ki: Optional[bool] = None
 
 
 class Umrechnen(BaseModel):

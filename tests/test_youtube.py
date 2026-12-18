@@ -1,0 +1,235 @@
+"""2.1: YouTube-Import – ohne KI nur aus der Beschreibung, mit KI auch aus dem Transkript.
+
+YouTube und der KI-Dienst werden simuliert (kein Netz im Test)."""
+
+import asyncio
+import json
+
+import httpx
+import pytest
+
+from app import youtube
+from app.einstellungen import Einstellungen
+
+BESCHREIBUNG = """Heute machen wir die beste Linsensuppe 🍲 – schnell und einfach!
+
+Zutaten für 4 Personen:
+- 250 g rote Linsen
+- 1 Zwiebel
+• 2 Knoblauchzehen
+- 1 EL Tomatenmark
+- 1 l Gemüsebrühe
+- ½ TL Kreuzkümmel
+Salz: 1 TL
+
+Zubereitung:
+1. Zwiebel und Knoblauchzehen würfeln und in etwas Öl anschwitzen.
+2. Tomatenmark und Kreuzkümmel kurz mitrösten, Linsen und Gemüsebrühe dazugeben.
+3. 20 Minuten köcheln lassen, dann pürieren und mit Salz abschmecken.
+
+▶ Mein Equipment: https://example.org/shop
+00:00 Intro
+01:12 Zubereitung
+#linsensuppe #rezept"""
+
+NUR_INTRO = "Heute koche ich für euch! Abonniert den Kanal 😊\nhttps://instagram.com/x"
+
+
+def seite(titel="Linsensuppe in 30 Minuten | Schnell & einfach 🍲", beschreibung=BESCHREIBUNG, kanal="Kochkanal"):
+    pr = {"playabilityStatus": {"status": "OK"},
+          "videoDetails": {"videoId": "44GSyPL-FvY", "title": titel, "author": kanal,
+                           "shortDescription": beschreibung, "lengthSeconds": "600",
+                           "thumbnail": {"thumbnails": [{"url": "https://i.ytimg.com/vi/x/hq.jpg"}]}},
+          "captions": {"playerCaptionsTracklistRenderer": {"captionTracks": [{"languageCode": "de", "kind": "asr"}]}}}
+    return f"<html><script>var ytInitialPlayerResponse = {json.dumps(pr)};var meta = {{}};</script></html>"
+
+
+def yt_transport(html, gesehen=None):
+    def handler(req: httpx.Request):
+        if gesehen is not None:
+            gesehen.append(req)
+        assert req.url.host == "www.youtube.com"
+        return httpx.Response(200, text=html)
+    return httpx.MockTransport(handler)
+
+
+@pytest.mark.parametrize("url,vid", [
+    ("https://www.youtube.com/watch?v=44GSyPL-FvY", "44GSyPL-FvY"),
+    ("https://youtube.com/watch?feature=share&v=44GSyPL-FvY&t=10", "44GSyPL-FvY"),
+    ("https://youtu.be/44GSyPL-FvY?si=abc", "44GSyPL-FvY"),
+    ("https://m.youtube.com/shorts/44GSyPL-FvY", "44GSyPL-FvY"),
+    ("https://www.youtube.com/live/44GSyPL-FvY", "44GSyPL-FvY"),
+    ("https://www.chefkoch.de/rezepte/123", None),
+    ("https://www.youtube.com/@kochkanal", None),
+    ("https://notyoutube.com/watch?v=44GSyPL-FvY", None),
+])
+def test_video_id(url, vid):
+    assert youtube.video_id(url) == vid
+
+
+def test_beschreibung_auswerten():
+    t = youtube.beschreibung_auswerten(BESCHREIBUNG)
+    assert t["zutaten"] == ["250 g rote Linsen", "1 Zwiebel", "2 Knoblauchzehen", "1 EL Tomatenmark",
+                            "1 l Gemüsebrühe", "½ TL Kreuzkümmel", "Salz: 1 TL"]
+    assert len(t["schritte"]) == 3 and t["schritte"][2].startswith("20 Minuten köcheln")
+    assert t["portionen"][0] == 4
+
+
+def test_beschreibung_ohne_ueberschrift_und_gruppen():
+    text = "Mega lecker!\n\n500g Mehl\n2 Eier\n250 ml Milch\nPrise Salz\n\nViel Spaß beim Nachmachen"
+    assert youtube.beschreibung_auswerten(text)["zutaten"] == ["500g Mehl", "2 Eier", "250 ml Milch"]
+    gruppen = "Zutaten\nFür den Teig:\n200 g Mehl\n1 Ei\n\nFür die Füllung:\n300 g Quark\n\nAbonniert!"
+    assert youtube.beschreibung_auswerten(gruppen)["zutaten"] == ["200 g Mehl", "1 Ei", "300 g Quark"]
+    assert youtube.beschreibung_auswerten(NUR_INTRO)["zutaten"] == []
+
+
+def test_ohne_ki_aus_der_beschreibung():
+    gesehen = []
+    e = asyncio.run(youtube.entwurf_aus_video("https://youtu.be/44GSyPL-FvY", Einstellungen(ki_anbieter=""),
+                                              web_transport=yt_transport(seite(), gesehen)))
+    assert gesehen[0].url.params["v"] == "44GSyPL-FvY"
+    assert e["titel"] == "Linsensuppe in 30 Minuten"
+    assert e["grund_portionen"] == 4 and e["portionen_bestaetigt"] is False
+    assert e["zutaten"][0] == {"id": "0001", "menge": 250, "einheit": "g", "name": "rote Linsen"}
+    assert e["zutaten"][5]["menge"] == 0.5 and e["zutaten"][5]["einheit"] == "TL"
+    assert e["zutaten"][6] == {"id": "0007", "menge": 1, "einheit": "TL", "name": "Salz"}
+    assert "{0002}" in e["schritte"][0]["text"]  # Platzhalter gesetzt
+    assert e["schritte"][2]["timer_sekunden"] == 1200
+    # kein Bild aus dem Video (Vorschaubild/Standbild)
+    assert e["bild"] is None and "ytimg" not in json.dumps(e)
+    assert e["quelle_url"] == "https://www.youtube.com/watch?v=44GSyPL-FvY"
+    assert "Kochkanal" in e["notizen"] and "YouTube" in e["tags"]
+    assert e["import_hinweise"][0].startswith("Ohne KI übernommen")
+
+
+def test_ohne_ki_kein_rezept():
+    with pytest.raises(youtube.KeinRezept) as f:
+        asyncio.run(youtube.entwurf_aus_video("https://youtu.be/44GSyPL-FvY", Einstellungen(ki_anbieter=""),
+                                              web_transport=yt_transport(seite(beschreibung=NUR_INTRO))))
+    assert "keine Zutatenliste" in str(f.value) and "KI-Dienst" in str(f.value)
+
+
+def test_nur_zutaten_ohne_anleitung():
+    e = youtube.entwurf_ohne_ki({"id": "44GSyPL-FvY", "titel": "Pfannkuchen", "kanal": "",
+                                 "beschreibung": "Zutaten:\n200 g Mehl\n2 Eier\n300 ml Milch"})
+    assert len(e["zutaten"]) == 3 and e["schritte"][0]["titel"] == "Zubereitung"
+    assert any("nur die Zutatenliste" in h for h in e["import_hinweise"])
+
+
+KI_ANTWORT = {
+    "titel": "Rote Linsensuppe", "beschreibung": "Cremige Suppe aus roten Linsen.",
+    "grund_portionen": 4, "portionen_einheit": "Personen", "portionen_hinweis": "„Zutaten für 4 Personen“",
+    "zutaten": [{"id": "0001", "menge": 250, "einheit": "g", "name": "rote Linsen"},
+                {"id": "0002", "menge": 2, "einheit": "EL", "name": "Olivenöl"}],
+    "schritte": [{"id": "s1", "titel": "Anschwitzen", "text": "{0002} erhitzen.", "timer_sekunden": None},
+                 {"id": "s2", "titel": "Köcheln", "text": "{0001} 20 Minuten köcheln.", "timer_sekunden": 1200}],
+    "notizen": "", "unsicher": [{"stelle": "Zutat 0002 Menge", "hinweis": "nur im Video gesagt"}],
+}
+
+
+def ki_transport(antworten, anfragen):
+    def handler(req):
+        anfragen.append(json.loads(req.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(antworten[len(anfragen) - 1])}}]})
+    return httpx.MockTransport(handler)
+
+
+def test_mit_ki_und_transkript():
+    anfragen = []
+
+    async def transkript(vid):
+        return {"text": "hallo leute heute machen wir linsensuppe zwei esslöffel olivenöl", "sprache": "de",
+                "automatisch": True}, ""
+
+    e = asyncio.run(youtube.entwurf_aus_video(
+        "https://www.youtube.com/watch?v=44GSyPL-FvY", Einstellungen(ki_anbieter="openai", ki_api_key="sk"),
+        web_transport=yt_transport(seite()), ki_transport=ki_transport([KI_ANTWORT], anfragen),
+        transkript_holen=transkript))
+    prompt = anfragen[0]["messages"][-1]["content"]
+    text = prompt if isinstance(prompt, str) else json.dumps(prompt, ensure_ascii=False)
+    assert "zwei esslöffel olivenöl" in text and "250 g rote Linsen" in text
+    assert "YouTube-Kochvideo" in anfragen[0]["messages"][0]["content"]
+    assert e["titel"] == "Rote Linsensuppe" and len(e["schritte"]) == 2
+    assert e["unsicher"][0]["hinweis"] == "nur im Video gesagt"
+    assert e["bild"] is None and e["quelle_domain"] == "youtube.com" and e["ki_dienst"]
+    assert any("Gesprochenem" in h for h in e["import_hinweise"])
+
+
+def test_mit_ki_ohne_transkript_und_kein_rezept():
+    async def kein(vid):
+        return None, "Das Video hat keine Untertitel."
+
+    e = asyncio.run(youtube.entwurf_aus_video(
+        "https://youtu.be/44GSyPL-FvY", Einstellungen(ki_anbieter="openai", ki_api_key="sk"),
+        web_transport=yt_transport(seite()), ki_transport=ki_transport([KI_ANTWORT], []), transkript_holen=kein))
+    assert any("Kein Transkript" in h and "keine Untertitel" in h for h in e["import_hinweise"])
+
+    leer = dict(KI_ANTWORT, titel="", zutaten=[], schritte=[])
+    with pytest.raises(youtube.KeinRezept):
+        asyncio.run(youtube.entwurf_aus_video(
+            "https://youtu.be/44GSyPL-FvY", Einstellungen(ki_anbieter="openai", ki_api_key="sk"),
+            web_transport=yt_transport(seite(beschreibung=NUR_INTRO)), ki_transport=ki_transport([leer], []),
+            transkript_holen=kein))
+
+
+def test_ki_fehler_faellt_auf_beschreibung_zurueck():
+    def kaputt(req):
+        return httpx.Response(500, text="Serverfehler")
+
+    async def kein(vid):
+        return None, ""
+
+    e = asyncio.run(youtube.entwurf_aus_video(
+        "https://youtu.be/44GSyPL-FvY", Einstellungen(ki_anbieter="openai", ki_api_key="sk"),
+        web_transport=yt_transport(seite()), ki_transport=httpx.MockTransport(kaputt), transkript_holen=kein))
+    assert len(e["zutaten"]) == 7 and "KI konnte das Video nicht auslesen" in e["import_hinweise"][0]
+
+
+def test_ki_abwaehlbar():
+    """Mit eingerichteter KI kann man trotzdem nur die Beschreibung nehmen (ki=False)."""
+    e = asyncio.run(youtube.entwurf_aus_video(
+        "https://youtu.be/44GSyPL-FvY", Einstellungen(ki_anbieter="openai", ki_api_key="sk"), ki_nutzen=False,
+        web_transport=yt_transport(seite())))
+    assert "ki_dienst" not in e and len(e["zutaten"]) == 7
+
+
+def test_untertitel_formate():
+    json3 = json.dumps({"events": [{"segs": [{"utf8": "Hallo "}, {"utf8": "Leute"}]}, {"segs": [{"utf8": "\n"}]},
+                                   {"segs": [{"utf8": "[Musik] 200 Gramm Mehl"}]}]})
+    assert youtube._untertitel_text(json3, "json3") == "Hallo Leute 200 Gramm Mehl"
+    vtt = "WEBVTT\nKind: captions\n\n00:00.000 --> 00:01.000\nzwei <c>Eier</c>\n\n00:01.000 --> 00:02.000\nzwei Eier\nund Milch\n"
+    assert youtube._untertitel_text(vtt, "vtt") == "zwei Eier und Milch"
+
+
+def test_spur_waehlen():
+    info = {"subtitles": {}, "automatic_captions": {"de": [{"ext": "json3"}], "en-orig": [{"ext": "vtt"}],
+                                                     "en": [{"ext": "vtt"}]}}
+    assert youtube._spur_waehlen(info)[0] == "en" and youtube._spur_waehlen(info)[2] is True
+    info["subtitles"] = {"de": [{"ext": "vtt"}], "live_chat": [{"ext": "json"}]}
+    assert youtube._spur_waehlen(info)[:1] == ("de",) and youtube._spur_waehlen(info)[2] is False
+    assert youtube._spur_waehlen({}) is None
+
+
+def test_endpunkt_youtube(client):
+    import app.main as main
+
+    main.app.state.web_transport = yt_transport(seite())
+    r = client.post("/api/import/link", json={"url": "https://youtu.be/44GSyPL-FvY"})
+    assert r.status_code == 200, r.text
+    e = r.json()
+    assert e["titel"] == "Linsensuppe in 30 Minuten" and e["zutaten"][0]["lebensmittel"]
+    # speichern (Vorschau-Felder werden im Frontend entfernt; das Modell ignoriert sie)
+    e["portionen_bestaetigt"] = True
+    for k in ("import_hinweise", "portionen_quelle", "quelle_domain"):
+        e.pop(k)
+    assert client.post("/api/rezepte", json=e).status_code in (200, 201)
+
+    main.app.state.web_transport = yt_transport(seite(beschreibung=NUR_INTRO))
+    r = client.post("/api/import/link", json={"url": "https://youtu.be/44GSyPL-FvY"})
+    assert r.status_code == 422 and "keine Zutatenliste" in r.json()["detail"]
+
+
+def test_videoseite_ohne_daten():
+    with pytest.raises(youtube.importer.ImportFehler) as f:
+        asyncio.run(youtube.video_laden("44GSyPL-FvY", yt_transport("<html>Bitte zustimmen</html>")))
+    assert "keine Videodaten" in str(f.value)

@@ -66,6 +66,11 @@ seit 15.12.2026 getrennt gepflegt.
 - REST-Schnittstelle für Sprachassistent und Dashboard (siehe
   [DOCS.md](kochbuch/DOCS.md))
 
+**YouTube-Import (2.1)**
+- YouTube-Link einfügen: ohne KI wird das Rezept aus der Videobeschreibung
+  übernommen, mit KI auch die Anleitung aus dem Gesprochenen (Untertitel).
+  Immer mit Vorschau; Bilder aus dem Video werden nicht übernommen.
+
 **Umzug aus anderen Apps**
 - Import aus **Mealie, Paprika, Tandoor, Nextcloud Cookbook, Copy Me That
   und Plan to Eat** mit Vorschau und Auswahl
@@ -199,6 +204,7 @@ kochbuch/             das Add-on (config.yaml, Dockerfile, App)
     models.py         Datenmodell (CLAUDE.md Abschnitt 5) mit Prüfregeln
     db.py             SQLite-Speicher
     importer.py       Link-Import und Zutaten-Zerlegung
+    youtube.py        YouTube-Import (Beschreibung, Transkript per yt-dlp, 2.1)
     mengen.py         Skalieren und Runden (Abschnitt 4.6)
     kochen.py         Timer und Kochsitzungen
     ha.py             Home-Assistant-Anbindung (REST + WebSocket)

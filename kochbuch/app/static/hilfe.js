@@ -39,6 +39,7 @@ const THEMEN = [
     <p>Unter „+ Neu“ → „Importieren“ gibt es mehrere Wege:</p>
     <ul>
       <li><b>Link:</b> Adresse einer Rezeptseite einfügen. Funktioniert bei den meisten großen Rezeptseiten.</li>
+      <li><b>YouTube-Video:</b> Link zum Kochvideo ins gleiche Feld. <b>Ohne KI</b> übernimmt die App nur ein Rezept, das in der Videobeschreibung steht (Zutatenliste, Anleitung falls vorhanden). <b>Mit KI</b> liest sie zusätzlich das Gesprochene (Untertitel) und schreibt die komplette Anleitung; nur gesagte Mengen und Zeiten sind zum Prüfen markiert. Gibt YouTube keine Untertitel heraus, steht in der Vorschau, dass nur die Beschreibung genutzt wurde. Bilder aus dem Video werden nicht übernommen – füge gern ein eigenes Foto hinzu.</li>
       <li><b>Foto oder PDF (KI):</b> Rezeptkarte, Kochbuchseite, Screenshot oder <b>Omas handschriftliches Rezept</b>. Mehrere Fotos pro Rezept sind möglich. Dafür muss in den Einstellungen ein KI-Dienst eingerichtet sein.</li>
       <li><b>Gewürzmischung / Rub:</b> Haken „Das ist eine Gewürzmischung“ setzen – dann wird z. B. ein Etikett oder ein Rub-Rezept als Mischung gespeichert.</li>
       <li><b>Rezept-Datei (.granny):</b> ein geteiltes Rezept einlesen.</li>

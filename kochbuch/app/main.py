@@ -1,5 +1,6 @@
 """HA-Kochbuch – FastAPI-Anwendung."""
 from __future__ import annotations
+import asyncio
 import logging
 import httpx
 import os
@@ -14,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import importer, ki
+from . import importer, ki, youtube
 from .dateien import Dateiablage, DateiFehler
 from .db import Datenbank
 from .einstellungen import Einstellungen, EinstellungsSpeicher
@@ -54,6 +55,7 @@ async def lebenszyklus(app: FastAPI):
     app.state.ha_transport = getattr(app.state, "ha_transport", None)
     app.state.ki_transport = getattr(app.state, "ki_transport", None)
     app.state.bild_transport = getattr(app.state, "bild_transport", None)
+    app.state.web_transport = getattr(app.state, "web_transport", None)
     app.state.kochen = Kochen(db.con, app.state.einst.laden, lambda e: _ha_aus(app, e))
     if not db.con.execute("SELECT COUNT(*) FROM rezepte").fetchone()[0] and db.meta("schema_version") is None:
         db.meta_setzen("schema_version", "2")  # neue Installation: nichts umzustellen
@@ -69,7 +71,13 @@ async def lebenszyklus(app: FastAPI):
     if os.environ.get("KOCHBUCH_TIMER_SCHLEIFE", "1") == "1":
         app.state.kochen.starten()
         app.state.hintergrund.starten()
+        if os.environ.get("KOCHBUCH_MODUS") != "windows" and os.environ.get("KOCHBUCH_YTDLP_UPDATE", "1") == "1":
+            # YouTube ändert oft etwas – yt-dlp für den YouTube-Import aktuell halten (2.1)
+            app.state.ytdlp_update = asyncio.create_task(youtube.ytdlp_aktualisieren())
     yield
+    aktualisierung = getattr(app.state, "ytdlp_update", None)
+    if aktualisierung and not aktualisierung.done():
+        aktualisierung.cancel()
     await app.state.hintergrund.stoppen()
     await app.state.kochen.stoppen()
     db.con.close()
@@ -85,7 +93,7 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.0.5", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.1.0", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
@@ -390,7 +398,12 @@ async def pruefen(daten: RezeptBasis):
 @app.post("/api/import/link")
 async def import_link(a: ImportAnfrage, request: Request):
     try:
-        entwurf = await importer.entwurf_aus_url(a.url.strip())
+        if youtube.video_id(a.url):
+            entwurf = await youtube.entwurf_aus_video(
+                a.url, _einst(request), a.ki, web_transport=request.app.state.web_transport,
+                ki_transport=request.app.state.ki_transport)
+        else:
+            entwurf = await importer.entwurf_aus_url(a.url.strip())
     except importer.ImportFehler as e:
         raise HTTPException(422, str(e)) from e
     zutaten_zuordnen(entwurf["zutaten"], request.app.state.lebensmittel)

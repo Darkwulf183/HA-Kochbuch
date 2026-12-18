@@ -460,7 +460,9 @@ function zeigeImport() {
       <form id="link" class="block">
         <h2>Aus einem Link</h2>
         <label>Link zum Rezept <input name="url" type="url" required placeholder="https://…"></label>
-        <p class="feldhinweis">Funktioniert mit den meisten Rezeptseiten (schema.org/Recipe).</p>
+        <p class="feldhinweis">Funktioniert mit den meisten Rezeptseiten (schema.org/Recipe) und mit <b>YouTube-Videos</b>.</p>
+        <p class="feldhinweis" id="yt-hinweis" hidden></p>
+        <label class="check" id="yt-ki" hidden><input type="checkbox" name="ki" checked> YouTube: auch das Gesprochene mit KI auslesen (sonst nur die Videobeschreibung)</label>
         <div><button class="haupt">Rezept laden</button></div>
         <p id="link-status"></p>
       </form>
@@ -516,6 +518,21 @@ function zeigeImport() {
     }
   };
 
+  // YouTube (2.1): ohne KI nur die Beschreibung, mit KI auch das Gesprochene
+  const linkForm = document.getElementById("link");
+  appInfo().then((info) => {
+    const ytHinweis = document.getElementById("yt-hinweis");
+    const ytKi = document.getElementById("yt-ki");
+    const pruefen = () => {
+      const yt = istYoutube(linkForm.url.value);
+      ytKi.hidden = !(yt && info.ki);
+      ytHinweis.hidden = !(yt && !info.ki);
+      ytHinweis.innerHTML = 'YouTube ohne KI: Übernommen wird nur ein Rezept, das in der Videobeschreibung steht. Mit einem KI-Dienst (<a href="#/einstellungen">Einstellungen</a>) liest die App auch das Gesprochene aus.';
+    };
+    linkForm.url.addEventListener("input", pruefen);
+    pruefen();
+  });
+
   document.getElementById("link").onsubmit = async (ev) => {
     ev.preventDefault();
     const status = document.getElementById("link-status");
@@ -524,7 +541,13 @@ function zeigeImport() {
     status.className = "laedt";
     status.textContent = "Lade und lese das Rezept aus …";
     try {
-      const entwurf = await api("import/link", { method: "POST", body: { url: ev.target.url.value } });
+      const youtube = istYoutube(ev.target.url.value);
+      if (youtube) status.textContent = ev.target.ki.checked && !document.getElementById("yt-ki").hidden
+        ? "Lade das Video und lasse die KI das Rezept auslesen … das kann bis zu einer Minute dauern."
+        : "Lade die Videobeschreibung …";
+      const body = { url: ev.target.url.value };
+      if (youtube) body.ki = ev.target.ki.checked && !document.getElementById("yt-ki").hidden;
+      const entwurf = await api("import/link", { method: "POST", body });
       sessionStorage.setItem("entwurf", JSON.stringify(entwurf));
       location.hash = "#/entwurf";
     } catch (e) {
@@ -533,6 +556,10 @@ function zeigeImport() {
       knopf.disabled = false;
     }
   };
+}
+
+function istYoutube(url) {
+  return /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test((url || "").trim());
 }
 
 /** Inhalt einer .granny-Datei als Entwurf in den Editor (mit Bestätigung der Portionen). */
@@ -717,6 +744,7 @@ async function zeigeEditor(vorlage, ausImport = false) {
       <a class="zurueck" href="${neu ? "#/" : `#/rezept/${r.id}`}">‹ ${neu ? "Abbrechen" : "Zurück zum Rezept"}</a>
       <div class="kopf"><h1>${ausImport ? "Import prüfen" : neu ? "Neues Rezept" : "Rezept bearbeiten"}</h1></div>
       ${r.ki_dienst ? `<p class="feldhinweis">Ausgelesen mit ${esc(r.ki_dienst)}. Bitte alles kurz prüfen.</p>` : ""}
+      ${r.import_hinweise?.length ? `<div class="erkannt import-hinweise">${r.import_hinweise.map((h) => `<p>${esc(h)}</p>`).join("")}</div>` : ""}
       ${r.unsicher?.length ? `<div class="unsicher"><b>Bitte prüfen – hier war sich die KI nicht sicher:</b><ul>${r.unsicher.map((u) => `<li><b>${esc(u.stelle)}:</b> ${esc(u.hinweis)}</li>`).join("")}</ul></div>` : ""}
       ${r.originale.length ? `<div class="originale"><span class="feldhinweis">Original:</span> ${r.originale.map((n) => n.endsWith(".pdf")
         ? `<a class="knopf klein" href="api/dateien/${esc(n)}" target="_blank" rel="noopener">PDF</a>`
@@ -942,7 +970,7 @@ async function zeigeEditor(vorlage, ausImport = false) {
       zutaten: r.zutaten.filter((z) => z.name),
       schritte: r.schritte.filter((s) => s.titel || s.text).map((s, i) => ({ ...s, titel: s.titel || `Schritt ${i + 1}` })),
     };
-    for (const k of ["portionen_quelle", "quelle_domain", "unsicher", "ki_dienst", "ki_versuche", "_variante", "analyse", "warnungen", "quelle_app"]) delete daten[k];
+    for (const k of ["portionen_quelle", "quelle_domain", "unsicher", "ki_dienst", "ki_versuche", "_variante", "analyse", "warnungen", "quelle_app", "import_hinweise"]) delete daten[k];
     try {
       const gespeichert = neu
         ? await api("rezepte", { method: "POST", body: daten })

@@ -1,5 +1,23 @@
 # Änderungen
 
+## 2.1.0 (18.12.2026)
+
+- **Neu: Rezepte aus YouTube-Videos.** Einfach den Link zum Kochvideo bei
+  „Importieren → Aus einem Link“ einfügen (auch youtu.be und Shorts).
+  - **Ohne KI:** Steht das Rezept in der Videobeschreibung, werden Zutaten,
+    Portionen und – falls vorhanden – die Anleitung übernommen. Steht dort
+    keins, sagt die App das klar.
+  - **Mit KI** (wenn in den Einstellungen ein KI-Dienst eingerichtet ist):
+    Die App liest zusätzlich das Gesprochene (Untertitel) und erstellt das
+    komplette Rezept mit Anleitung. Mengen und Zeiten, die nur gesagt wurden,
+    sind zum Prüfen markiert. Gibt YouTube keine Untertitel heraus, steht in
+    der Vorschau, dass nur die Beschreibung genutzt wurde.
+  - Wie immer erst Vorschau, dann speichern. Bilder aus dem Video werden
+    nicht übernommen – gern ein eigenes Foto hinzufügen.
+- Für die Untertitel bringt das Add-on das Werkzeug **yt-dlp** mit und hält es
+  selbst aktuell (Prüfung höchstens alle 3 Tage beim Start). Das Update des
+  Add-ons dauert deshalb einmalig etwas länger.
+
 ## 2.0.5 (15.12.2026)
 
 - **Eingelegtes als eigene Lebensmittel:** Peperoni (eingelegt, auch
