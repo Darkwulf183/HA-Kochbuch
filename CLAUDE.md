@@ -1,4 +1,9 @@
-# CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+**Rezept- & Kochmodus-App für Home Assistant.** Abschnitt 0 ist der
+Entwickler-Schnelleinstieg, ab Abschnitt 1 folgt die Spezifikation.
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
 > Stand: 19.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), dazu
@@ -7,6 +12,82 @@
 > laufen seit 19.12.2026 auseinander (Ralf: „nicht schlimm“).
 > Die Windows-Version (4.8) liegt seit 15.12.2026 im **privaten** Repo
 > `darkwulf183/grannys-kitchen-box-windows` mit eigenen Releases.
+
+---
+
+## 0. Entwicklung (Schnelleinstieg)
+
+### Befehle
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt      # = kochbuch/requirements.txt + pytest
+pytest -q                                # aus dem Hauptordner, ca. 10 s, 140 Tests
+pytest tests/test_youtube.py -k beschreibung   # einzelne Datei / einzelne Tests
+cd kochbuch && uvicorn app.main:app --reload --port 8099   # App lokal, Daten in kochbuch/daten/
+uvicorn tests.fake_ha:app --port 8123    # HA-Simulator, Token "test-token"
+docker compose up -d --build             # Docker-Variante, Daten in ./daten
+```
+- Immer in einem venv installieren: mit dem System-Python (Debian, 3.13)
+  scheitert der Bau von `jstyleson` an der System-setuptools.
+- Kein Linter, kein Build-Schritt fürs Frontend (Vanilla-JS-Module, direkt
+  ausgeliefert).
+
+### Architektur im Überblick
+- **Backend** `kochbuch/app/` (FastAPI, eine SQLite-Datei `kochbuch.db`):
+  `main.py` baut im `lebenszyklus` alle Dienste und legt sie auf `app.state`
+  (`db`, `einst`, `org`, `kochen`, `lebensmittel`, `dateien`, `hintergrund`,
+  `lokale_ki`) und hängt `routen2.router` (alle 2.0-Endpunkte) an. Alle
+  Endpunkte sind `async`, weil die eine SQLite-Verbindung nur aus dem
+  Event-Loop benutzt werden darf – keine Sync-Endpunkte/Threads einführen.
+- **Datenordner:** Add-on (`SUPERVISOR_TOKEN` gesetzt) immer `/data`, sonst
+  `KOCHBUCH_DATEN` (Standard `daten`). Weitere Schalter: `KOCHBUCH_MODUS`
+  (`windows` blendet HA aus), `KOCHBUCH_TESTREZEPT`, `KOCHBUCH_TIMER_SCHLEIFE`
+  (startet Timer-, Hintergrund-Schleife, lokale KI, yt-dlp-Update),
+  `KOCHBUCH_YTDLP_UPDATE`, `KOCHBUCH_TESSERACT`, `KOCHBUCH_LOG`.
+- **Rezepte:** Zutaten/Schritte liegen als JSON-Spalten in `rezepte`
+  (`db.py`), geprüft über die Pydantic-Modelle in `models.py`
+  (Format 3.3/Abschnitt 5). Schemaänderungen nur additiv per
+  `PRAGMA table_info` + `ALTER TABLE` in `db.py`; einmalige Umstellungen in
+  `migration.py` (mit Sicherung vorher) – Ralfs Add-on ist produktiv.
+- **Alle Importwege enden im selben Entwurf** (Rezept-JSON wie 3.3 +
+  `import_hinweise`), der im Frontend unter `#/entwurf` als Vorschau mit
+  Grundportionen-Bestätigung landet: `importer.py` (Link/schema.org),
+  `youtube.py`, `ki.py` (Foto/PDF, `ki.auslesen`; allgemeine Anfragen über
+  `ki.json_anfrage` mit Prüfung, 3 Versuchen und Ersatz-Dienst),
+  `texterkennung.py`, `fremdimport.py`, `.granny`-Dateien. Danach ordnet
+  `lebensmittel.zutaten_zuordnen` die Zutaten der Lebensmittel-Datenbank zu.
+- **Berechnetes wird nicht gespeichert:** `analyse` (Nährwerte, Ampel) kommt
+  aus `naehrwerte.rezept_analysieren` je API-Antwort; Kochzeit-Statistik aus
+  den Kochsitzungen (`kochen.py`).
+- **Timer** laufen im Server (`kochen.py`, Tabelle `timer`, Schleife jede
+  Sekunde) und werden über `ha.py` auf HA-Timer gespiegelt; `hintergrund.py`
+  (alle 30 s) macht Kochstart-Erinnerung und Tagesbilanz.
+- **Frontend** `kochbuch/app/static/`: Hash-Router in `app.js` (`route()`,
+  `#/rezept/<id>`, `#/kochen…`, `#/entwurf`, `#/import`, `#/datei/<id>`,
+  `#/hilfe/<thema>` …), gemeinsame Helfer in `hilfen.js` (`api`, Timer,
+  Teilen, Fortschritt) und `mengen.js` (Skalieren/Runden im Browser, Gegenstück
+  zu `mengen.py`). Farben nur über CSS-Variablen in `style.css` (Hell-Modus
+  überschreibt sie unter `html[data-thema="hell"]`).
+
+### Tests
+- `tests/conftest.py` → Fixture `client`: App mit leerem Datenordner in
+  `tmp_path`, ohne Timer-Schleife. Tests gehen **nie ins Internet**: Netzwerk
+  wird über `app.state.ha_transport`, `ki_transport`, `bild_transport`,
+  `web_transport`, `ollama_transport` (je ein `httpx.MockTransport`)
+  ersetzt; neue Netzwerkzugriffe ebenso injizierbar bauen.
+- `tests/fake_ha.py` simuliert HA (REST + WebSocket). Tesseract-Tests
+  laufen nur, wenn Tesseract installiert ist (sonst übersprungen).
+
+### Versionen und Release (Ralfs Ablauf)
+- Neue Version = `version` in `kochbuch/config.yaml` **und** `version=` in
+  `FastAPI(...)` in `main.py` erhöhen, Abschnitt `## <version> (Datum)` oben
+  in `kochbuch/CHANGELOG.md` (wird zum Release-Text). Bei Änderungen an
+  `static/` `CACHE` in `static/sw.js` hochzählen; neue JS-Dateien in die
+  `HUELLE`-Liste dort eintragen.
+- `.github/workflows/release.yml` legt bei Änderung von `config.yaml` auf
+  `main` automatisch Tag `v<version>` + Release an. Die Windows-Version holt
+  sich diesen Tag über ihr `app_version` (Abschnitt 4.8).
+- Neuen Stand in Abschnitt 11 unten festhalten.
 
 ---
 
