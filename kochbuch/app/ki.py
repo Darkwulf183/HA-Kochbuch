@@ -8,6 +8,7 @@ einer Fehlerbeschreibung erneut gefragt, danach ggf. der Ersatz-Dienst.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
@@ -17,6 +18,7 @@ from typing import Optional
 
 import httpx
 
+from . import fortschritt
 from .dateien import PDF, pdf_seiten_als_bilder
 from .einstellungen import Einstellungen
 from .importer import EINHEIT_ALIAS
@@ -226,12 +228,18 @@ class Gemini(Anbieter):
 class Ollama(Anbieter):
     """Lokale Modelle. PDFs werden vorher in Bilder umgewandelt."""
 
+    def _http(self, **kw) -> httpx.AsyncClient:
+        # Lokal ohne Grafikkarte rechnet der Prozessor – das dauert mitunter mehrere Minuten
+        return httpx.AsyncClient(timeout=httpx.Timeout(1200, connect=10), transport=self.transport, **kw)
+
     async def anfragen(self, dateien, nachrichten, system=ANWEISUNG, schema=SCHEMA):
         basis = self.basis_url or ANBIETER["ollama"]["url"]
         bilder: list[str] = []
         for d in dateien:
             if d.mime == PDF:
-                bilder += [self._b64(b) for b in pdf_seiten_als_bilder(d.daten)]
+                fortschritt.melden("PDF-Seiten werden in Bilder umgewandelt")
+                seiten = await asyncio.to_thread(pdf_seiten_als_bilder, d.daten)
+                bilder += [self._b64(b) for b in seiten]
             else:
                 bilder.append(self._b64(d.daten))
         messages = [{"role": "system", "content": system},
@@ -364,6 +372,18 @@ def pruefen(roh: dict) -> tuple[dict, list[str]]:
 
 # ---------------------------------------------------------------- Ablauf
 
+def _melden_ki(name: str, modell: str, versuch: int, nr: int, was: str) -> None:
+    """Schritt für die Fortschrittsanzeige (2.2)."""
+    dienst = f"{ANBIETER.get(name, {}).get('name', name)} · {modell}"
+    if versuch:
+        fortschritt.melden(f"Antwort unvollständig – die KI bessert nach (Versuch {versuch + 1} von 3)")
+    elif nr:
+        fortschritt.melden(f"Ersatz-Dienst {was} ({dienst})")
+    else:
+        lokal = " – lokal, das kann einige Minuten dauern" if name == "ollama" else ""
+        fortschritt.melden(f"KI {was} ({dienst}){lokal}")
+
+
 MISCHUNG_ZUSATZ = """
 
 Sonderfall Gewürzmischung / Rub: Die Vorlage ist eine Gewürzmischung (Rezeptzettel, Etikett oder Zutatenliste einer Packung). Gib sie im selben Schema zurück: jede Gewürzzutat als Zutat (bevorzugt in TL oder g), ein Schritt „Mischen“ mit allen Platzhaltern („{0001}, {0002} … gründlich vermischen.“), grund_portionen = Anzahl der Portionen bzw. 1 und portionen_einheit „Glas“. Auf Etiketten stehen oft nur Anteile in Prozent oder gar keine Mengen: Schätze dann sinnvolle Mengen für etwa 10 EL Mischung und trage JEDE geschätzte Menge in „unsicher“ ein (z. B. stelle „Zutat 0003 Menge“, hinweis „geschätzt, auf der Packung steht nur ‚Paprika 30 %‘“)."""
@@ -380,7 +400,7 @@ async def auslesen(e: Einstellungen, dateien: list[Datei], wunsch: str = "", tra
     if wunsch:
         start += f"\nHinweis des Nutzers: {wunsch}"
     letzte_fehler: list[str] = []
-    for name, modell, key, url in dienste:
+    for nr, (name, modell, key, url) in enumerate(dienste):
         try:
             anbieter = anbieter_erzeugen(name, modell, key, url, transport)
         except KIFehler as fehler:
@@ -388,6 +408,7 @@ async def auslesen(e: Einstellungen, dateien: list[Datei], wunsch: str = "", tra
             continue
         nachrichten = [start]
         for versuch in range(3):
+            _melden_ki(name, anbieter.modell, versuch, nr, "liest das Rezept")
             try:
                 text = await anbieter.anfragen(dateien, nachrichten, system=system)
             except KIFehler as fehler:
@@ -447,14 +468,15 @@ async def json_anfrage(e: Einstellungen, system: str, prompt: str, schema: dict,
     pruefer(roh) → Liste von Problemen; bei Problemen wird nachgefragt (3×),
     danach der Ersatz-Dienst versucht – wie beim Rezept-Import."""
     letzte: list[str] = []
-    for name, modell, key, url in _dienste(e):
+    for nr, (name, modell, key, url) in enumerate(_dienste(e)):
         try:
             anbieter = anbieter_erzeugen(name, modell, key, url, transport)
         except KIFehler as f:
             letzte.append(str(f))
             continue
         nachrichten = [prompt]
-        for _ in range(3):
+        for versuch in range(3):
+            _melden_ki(name, anbieter.modell, versuch, nr, "wertet aus")
             try:
                 text = await anbieter.anfragen(dateien or [], nachrichten, system=system, schema=schema)
             except KIFehler as f:

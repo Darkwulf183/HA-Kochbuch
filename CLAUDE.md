@@ -1,8 +1,10 @@
 # CLAUDE.md – Rezept- & Kochmodus-App für Home Assistant
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
-> Stand: 18.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), dazu
-> YouTube-Import (Version 2.1.0, 4.17), siehe Abschnitt 11.
+> Stand: 19.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), dazu
+> YouTube-Import (Version 2.1.0, 4.17) und Fortschritt/Texterkennung/lokale KI
+> (Version 2.2.0, 4.18), siehe Abschnitt 11. Add-on- und Windows-Versionsnummern
+> laufen seit 19.12.2026 auseinander (Ralf: „nicht schlimm“).
 > Die Windows-Version (4.8) liegt seit 15.12.2026 im **privaten** Repo
 > `darkwulf183/grannys-kitchen-box-windows` mit eigenen Releases.
 
@@ -795,6 +797,28 @@ Drei Stufen, Einstellungen → Mein Profil:
 - **Unsicher:** ob YouTube vom HA-Host aus Untertitel herausgibt (direkter
   timedtext-Abruf liefert ohne PO-Token 0 Bytes) – erst beim ersten echten Test.
 
+### 4.18 Fortschritt, Texterkennung, lokale KI (Nutzerwunsch 19.12.2026, Version 2.2.0)
+- **Fortschrittsanzeige** bei KI-Foto-Import, Texterkennung und YouTube-Import
+  (Ralf: auch im Add-on): Schritte mit ✓ und laufender Uhr je Schritt und
+  insgesamt, **keine Prozent** (Dauer der KI ist nicht vorhersagbar).
+  Frontend schickt `vorgang` (zufällige ID) mit und fragt jede Sekunde
+  `GET /api/import/fortschritt/<id>`; das Backend meldet über
+  `fortschritt.melden()` (ContextVar, kein Durchreichen), auch Nachbessern
+  („Versuch 2 von 3“) und Ersatz-Dienst.
+- **Texterkennung ohne KI** (`texterkennung.py`, `POST /api/import/texterkennung`):
+  PDFs mit Text direkt (pypdfium2), Fotos/Scan-Seiten per **Tesseract**
+  (deu+eng; Add-on/Docker im Image, Windows per Häkchen im Setup, Pfad über
+  `KOCHBUCH_TESSERACT` oder PATH). Auswertung mit denselben Regeln wie
+  YouTube ohne KI. Nicht Zugeordnetes → kompletter Text in die Notizen.
+  Handschrift: nur mit KI. `/api/info` liefert `texterkennung`.
+- **Lokale KI** (`lokale_ki.py`): Windows-Setup legt bei Häkchen „Lokale KI“
+  `lokale-ki.json` ({"modell": …}, Modell nach Hardware) in den Datenordner;
+  die App lädt das Modell beim Start per Ollama-`/api/pull` (Fortschritt in
+  GB, `GET /api/lokale-ki`), versucht ohne `-instruct`, falls der Tag fehlt,
+  und trägt Ollama ein: als Haupt-Dienst, wenn keiner da ist, sonst als
+  Ersatz-Dienst. Auch per Knopf „Modell in Ollama laden“ (Einstellungen,
+  `POST /api/lokale-ki/laden`). Ollama-Zeitlimit 20 min.
+
 ---
 
 ## 5. Datenmodell
@@ -1065,3 +1089,7 @@ null = automatisch, false = nur Beschreibung). 21 Tests in
 `tests/test_youtube.py` (YouTube und KI simuliert). **Abruf von echtem
 YouTube noch nicht getestet** (Cloud-Umgebung kommt nicht an youtube.com).
 
+**Fortschritt, Texterkennung, lokale KI (19.12.2026, Version 2.2.0):** nach
+4.18. Module `fortschritt.py`, `texterkennung.py`, `lokale_ki.py`, Tesseract im
+Dockerfile. 12 Tests in `tests/test_2_2.py` (Tesseract echt, wenn installiert;
+Ollama simuliert). **Mit echtem Ollama noch nicht getestet.**

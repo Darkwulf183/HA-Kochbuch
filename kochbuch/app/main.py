@@ -15,7 +15,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import importer, ki, youtube
+from . import fortschritt, importer, ki, texterkennung, youtube
+from .lokale_ki import LokaleKI
 from .dateien import Dateiablage, DateiFehler
 from .db import Datenbank
 from .einstellungen import Einstellungen, EinstellungsSpeicher
@@ -68,7 +69,11 @@ async def lebenszyklus(app: FastAPI):
     app.state.hintergrund = Hintergrund(
         db.con, app.state.org, lambda rid: (lambda r: r.model_dump() if r else None)(db.holen(rid)),
         lambda r: _analyse(app, r), app.state.kochen.statistik, app.state.einst.laden, lambda e: _ha_aus(app, e))
+    app.state.lokale_ki = LokaleKI(ordner, app.state.einst.laden, app.state.einst.speichern,
+                                   transport=getattr(app.state, "ollama_transport", None))
     if os.environ.get("KOCHBUCH_TIMER_SCHLEIFE", "1") == "1":
+        # Windows-Setup mit Häkchen „Lokale KI“: Modell im Hintergrund laden (2.2)
+        app.state.lokale_ki.beim_start()
         app.state.kochen.starten()
         app.state.hintergrund.starten()
         if os.environ.get("KOCHBUCH_MODUS") != "windows" and os.environ.get("KOCHBUCH_YTDLP_UPDATE", "1") == "1":
@@ -78,6 +83,7 @@ async def lebenszyklus(app: FastAPI):
     aktualisierung = getattr(app.state, "ytdlp_update", None)
     if aktualisierung and not aktualisierung.done():
         aktualisierung.cancel()
+    await app.state.lokale_ki.stoppen()
     await app.state.hintergrund.stoppen()
     await app.state.kochen.stoppen()
     db.con.close()
@@ -93,7 +99,7 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.1.0", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.2.0", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
@@ -395,8 +401,15 @@ async def pruefen(daten: RezeptBasis):
 
 # ====================================================================== Import
 
+@app.get("/api/import/fortschritt/{vid}")
+async def import_fortschritt(vid: str):
+    """Schritte eines laufenden Imports für die Fortschrittsanzeige (2.2)."""
+    return fortschritt.lesen(vid)
+
+
 @app.post("/api/import/link")
 async def import_link(a: ImportAnfrage, request: Request):
+    fortschritt.beginnen(a.vorgang)
     try:
         if youtube.video_id(a.url):
             entwurf = await youtube.entwurf_aus_video(
@@ -405,31 +418,91 @@ async def import_link(a: ImportAnfrage, request: Request):
         else:
             entwurf = await importer.entwurf_aus_url(a.url.strip())
     except importer.ImportFehler as e:
+        fortschritt.beenden()
         raise HTTPException(422, str(e)) from e
+    fortschritt.melden("Vorschau wird gebaut")
     zutaten_zuordnen(entwurf["zutaten"], request.app.state.lebensmittel)
+    fortschritt.beenden()
     return entwurf
 
 
-@app.post("/api/import/ki")
-async def import_ki(request: Request, dateien: list[UploadFile] = File(...), wunsch: str = Form(""), mischung: bool = Form(False)):
+async def _hochgeladene(request: Request, dateien: list[UploadFile]) -> tuple[list, list[str]]:
     ablage: Dateiablage = request.app.state.dateien
     eingaben, namen = [], []
+    fortschritt.melden("Fotos werden vorbereitet")
     for f in dateien:
         try:
-            name, inhalt, mime = ablage.speichern(await f.read(), f.content_type or "")
+            name, inhalt, mime = await asyncio.to_thread(ablage.speichern, await f.read(), f.content_type or "")
         except DateiFehler as e:
+            fortschritt.beenden()
             raise HTTPException(422, f"{f.filename}: {e}") from e
         namen.append(name)
         eingaben.append(ki.Datei(inhalt, mime))
-    try:
-        entwurf = await ki.auslesen(_einst(request), eingaben, wunsch, transport=request.app.state.ki_transport, mischung=mischung)
-    except ki.KIFehler as e:
-        raise HTTPException(422, str(e)) from e
+    return eingaben, namen
+
+
+def _entwurf_fertig(request: Request, entwurf: dict, namen: list[str]) -> dict:
+    fortschritt.melden("Vorschau wird gebaut")
     entwurf["originale"] = namen
     zutaten_zuordnen(entwurf["zutaten"], request.app.state.lebensmittel)
     erstes_bild = next((n for n in namen if n.endswith(".jpg")), None)
     entwurf["bild"] = f"api/dateien/{erstes_bild}" if erstes_bild else None
+    fortschritt.beenden()
     return entwurf
+
+
+@app.post("/api/import/ki")
+async def import_ki(request: Request, dateien: list[UploadFile] = File(...), wunsch: str = Form(""),
+                    mischung: bool = Form(False), vorgang: str = Form("")):
+    fortschritt.beginnen(vorgang)
+    eingaben, namen = await _hochgeladene(request, dateien)
+    try:
+        entwurf = await ki.auslesen(_einst(request), eingaben, wunsch, transport=request.app.state.ki_transport, mischung=mischung)
+    except ki.KIFehler as e:
+        fortschritt.beenden()
+        raise HTTPException(422, str(e)) from e
+    return _entwurf_fertig(request, entwurf, namen)
+
+
+@app.post("/api/import/texterkennung")
+async def import_texterkennung(request: Request, dateien: list[UploadFile] = File(...), vorgang: str = Form("")):
+    """Ohne KI: gedruckter Text aus Fotos/PDFs per Tesseract bzw. PDF-Text (2.2)."""
+    fortschritt.beginnen(vorgang)
+    eingaben, namen = await _hochgeladene(request, dateien)
+    if not texterkennung.verfuegbar() and any(d.mime != ki.PDF for d in eingaben):
+        fortschritt.beenden()
+        raise HTTPException(422, "Für Fotos braucht es die Texterkennung (Tesseract) – sie ist hier nicht installiert. "
+                                 "PDFs mit echtem Text gehen auch ohne.")
+    try:
+        text, hinweise = await asyncio.to_thread(texterkennung.lesen, eingaben)
+        fortschritt.melden("Zutaten und Schritte werden erkannt")
+        entwurf = texterkennung.entwurf_aus_text(text, hinweise)
+    except texterkennung.TexterkennungFehler as e:
+        fortschritt.beenden()
+        raise HTTPException(422, str(e)) from e
+    return _entwurf_fertig(request, entwurf, namen)
+
+
+# ---------------------------------------------------------------- Lokale KI (Ollama, 2.2)
+
+class ModellLaden(BaseModel):
+    modell: str = Field(min_length=1, max_length=120)
+    url: str = ""
+
+
+@app.get("/api/lokale-ki")
+async def lokale_ki_status(request: Request):
+    return request.app.state.lokale_ki.status()
+
+
+@app.post("/api/lokale-ki/laden")
+async def lokale_ki_laden(a: ModellLaden, request: Request):
+    """Modell in Ollama laden (Fortschritt über GET /api/lokale-ki) und eintragen."""
+    lk: LokaleKI = request.app.state.lokale_ki
+    url = (a.url or _einst(request).ki_basis_url or "http://localhost:11434").strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(422, "Bitte eine Server-Adresse wie http://localhost:11434 angeben.")
+    return lk.starten(a.modell.strip(), url)
 
 
 @app.get("/api/ki/anbieter")
@@ -495,7 +568,8 @@ async def info(request: Request):
         modus = "windows"
     else:
         modus = "server"
-    return {"version": app.version, "modus": modus, "ha": _ha(request).eingerichtet, "ki": bool(_einst(request).ki_anbieter)}
+    return {"version": app.version, "modus": modus, "ha": _ha(request).eingerichtet, "ki": bool(_einst(request).ki_anbieter),
+            "texterkennung": texterkennung.verfuegbar()}
 
 
 @app.get("/api/ha/status")

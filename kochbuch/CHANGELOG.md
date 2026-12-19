@@ -1,5 +1,26 @@
 # Änderungen
 
+## 2.2.0 (19.12.2026)
+
+- **Fortschrittsanzeige beim KI-Import:** Statt nur „bitte warten“ zeigt die
+  App jetzt, was gerade passiert – „Datei wird hochgeladen“, „Fotos werden
+  vorbereitet“, „KI liest das Rezept (Dienst · Modell)“, „Vorschau wird
+  gebaut“ – mit einer laufenden Uhr je Schritt und insgesamt. Muss die KI
+  nachbessern oder springt der Ersatz-Dienst ein, steht das auch da. Gilt
+  auch für den YouTube-Import.
+- **Neu: Rezept ohne KI lesen (Texterkennung).** Knopf „Ohne KI lesen“ beim
+  Foto-/PDF-Import: liest gedruckten Text (Kochbuchseite, Ausdruck, PDF) und
+  erkennt Zutaten, Anleitung und Portionen nach festen Regeln. Handschrift
+  geht damit kaum – dafür bleibt die KI. Was nicht zugeordnet werden konnte,
+  steht komplett in den Notizen. PDFs mit echtem Text werden direkt gelesen.
+  Das Add-on bringt dafür das freie Programm Tesseract mit (das Update dauert
+  einmalig etwas länger).
+- **Lokale KI (Ollama):** Neuer Bereich in den Einstellungen – „Modell in
+  Ollama laden“ lädt ein Bildmodell auf deinen Ollama-Server (mit Anzeige des
+  Downloads) und trägt Ollama als KI-Dienst ein, bzw. als Ersatz-Dienst, wenn
+  schon ein anderer eingerichtet ist. Lokale Modelle dürfen jetzt bis zu
+  20 Minuten rechnen, bevor abgebrochen wird.
+
 ## 2.1.0 (18.12.2026)
 
 - **Neu: Rezepte aus YouTube-Videos.** Einfach den Link zum Kochvideo bei

@@ -345,3 +345,69 @@ export function rezeptTeilenFenster(r, text) {
     }
   });
 }
+
+// ---------- Fortschritt langer Importe (2.2) ----------
+const uhr = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** Startet die Anzeige in `el` und gibt { vorgang, stopp } zurück.
+ *  vorgang an die Import-Anfrage hängen, stopp() nach Ende aufrufen.
+ *  Zeigt die Schritte (erledigt ✓, aktueller mit laufender Uhr) – ohne Prozent,
+ *  weil niemand vorher weiß, wie lange die KI braucht. */
+export function fortschrittStarten(el, erster = "Wird hochgeladen") {
+  const vorgang = (crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`).replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
+  const start = Date.now();
+  let schritte = [{ text: erster, seit: 0 }];
+  let aus = false;
+  el.className = "laedt fortschritt";
+  const malen = () => {
+    const jetzt = (Date.now() - start) / 1000;
+    el.innerHTML = `<ol>${schritte.map((s, i) => {
+      const letzter = i === schritte.length - 1;
+      const dauer = (letzter ? jetzt : schritte[i + 1].seit) - s.seit;
+      return `<li class="${letzter ? "aktiv" : "fertig"}"><span class="zeichen">${letzter ? '<span class="dreher"></span>' : "✓"}</span>${esc(s.text)}${letzter ? " …" : ""} <span class="zeit">${uhr(Math.max(0, dauer))}</span></li>`;
+    }).join("")}</ol><div class="gesamt">Insgesamt ${uhr(jetzt)}</div>`;
+  };
+  const holen = async () => {
+    if (aus) return;
+    try {
+      const f = await api(`import/fortschritt/${vorgang}`);
+      if (f.bekannt && f.schritte.length) {
+        // Hochladen ist fertig, sobald der Server meldet
+        schritte = [{ text: erster, seit: 0 }, ...f.schritte.map((s) => ({ text: s.text, seit: Math.max(0.1, s.seit) }))];
+      }
+    } catch { /* Anzeige läuft trotzdem weiter */ }
+  };
+  malen();
+  const t1 = setInterval(malen, 1000);
+  const t2 = setInterval(holen, 1000);
+  return { vorgang, stopp() { aus = true; clearInterval(t1); clearInterval(t2); } };
+}
+
+/** Lokale KI (Windows-Setup mit Häkchen bzw. Modell-Download): Stand anzeigen, solange er läuft (2.2). */
+export async function lokaleKiAnzeigen(el, immer = false) {
+  if (!el) return;
+  const gb = (b) => (b / 1e9).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const malen = async () => {
+    if (!el.isConnected) return false;
+    let z;
+    try { z = await api("lokale-ki"); } catch { return false; }
+    const laeuft = ["startet", "wartet", "laedt"].includes(z.status);
+    if (!laeuft && !(immer && z.status !== "aus") && !(z.status === "fehler" && z.vom_setup)) { el.innerHTML = ""; return false; }
+    let inhalt = "";
+    if (laeuft) {
+      const teil = z.gesamt ? `${gb(z.geladen)} von ${gb(z.gesamt)} GB` : "";
+      inhalt = `<b>Lokale KI wird eingerichtet</b> (Modell ${esc(z.modell || "")})<br>${esc(z.text || "")}${teil ? ` – ${teil}` : ""}
+        ${z.gesamt ? `<progress max="${z.gesamt}" value="${z.geladen}"></progress>` : ""}
+        <span class="feldhinweis">Das läuft im Hintergrund weiter. Bis es fertig ist, geht der KI-Import mit einem anderen Dienst oder per Texterkennung.</span>`;
+    } else if (z.status === "fertig") {
+      inhalt = `<b>Lokale KI bereit</b> (Modell ${esc(z.modell || "")}). ${esc(z.text || "")}`;
+    } else if (z.status === "fehler") {
+      inhalt = `<b>Lokale KI: Einrichten hat nicht geklappt.</b> ${esc(z.text || "")} – Beim nächsten Start der App wird es erneut versucht.`;
+    }
+    el.innerHTML = `<div class="lokale-ki">${inhalt}</div>`;
+    return laeuft;
+  };
+  if (await malen()) {
+    const t = setInterval(async () => { if (!(await malen())) clearInterval(t); }, 2000);
+  }
+}

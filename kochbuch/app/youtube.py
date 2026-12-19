@@ -35,7 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-from . import importer, ki
+from . import fortschritt, importer, ki
 from .einstellungen import Einstellungen
 
 log = logging.getLogger("kochbuch.youtube")
@@ -570,10 +570,12 @@ async def entwurf_aus_video(url: str, e: Einstellungen, ki_nutzen: Optional[bool
     vid = video_id(url)
     if not vid:
         raise importer.ImportFehler("Das ist kein gültiger YouTube-Link.")
+    fortschritt.melden("Videoseite wird geladen")
     video = await video_laden(vid, web_transport)
     mit_ki = ki.eingerichtet(e) if ki_nutzen is None else (ki_nutzen and ki.eingerichtet(e))
 
     if not mit_ki:
+        fortschritt.melden("Rezept wird aus der Videobeschreibung gelesen")
         try:
             entwurf = entwurf_ohne_ki(video)
         except KeinRezept as f:
@@ -585,6 +587,7 @@ async def entwurf_aus_video(url: str, e: Einstellungen, ki_nutzen: Optional[bool
         return entwurf
 
     holen = transkript_holen or transkript_laden
+    fortschritt.melden("Untertitel (Gesprochenes) werden geholt")
     transkript, grund = await holen(vid)
     try:
         entwurf = await entwurf_mit_ki(video, transkript, e, ki_transport)

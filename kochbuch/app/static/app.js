@@ -1,6 +1,6 @@
 // HA-Kochbuch – Frontend. Einfacher Hash-Router, kein Build-Schritt.
 import { esc, zutatText, textAufloesen, dauerText, dauerWort, zahlDe } from "./mengen.js";
-import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten, kopierenOderZeigen, rezeptTeilenFenster, lebensmittelDaten, hilfeKnopf, appInfo } from "./hilfen.js";
+import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten, kopierenOderZeigen, rezeptTeilenFenster, lebensmittelDaten, hilfeKnopf, appInfo, fortschrittStarten, lokaleKiAnzeigen } from "./hilfen.js";
 import { naehrwertBlock, ampelBlock, ampelPunkt, nutriBadge, zutatMarke } from "./naehrwerte.js";
 import { oeffneErsatz, oeffneMealPrep } from "./anpassen.js";
 import { zeigeProfil } from "./profil.js";
@@ -443,7 +443,10 @@ function zeigeImport() {
         <div id="vorschau" class="vorschau-bilder"></div>
         <label>Hinweis an die KI (optional) <input name="wunsch" placeholder="z. B. nimm die Spalte für 2 Personen"></label>
         <label class="check"><input type="checkbox" name="mischung"> Das ist eine Gewürzmischung / ein Rub (auch Etikett oder Zutatenliste einer Packung)</label>
-        <div><button class="haupt" id="ki-los" disabled>Mit KI auslesen</button></div>
+        <div class="knopfzeile"><button class="haupt" id="ki-los" disabled>Mit KI auslesen</button>
+          <button type="button" id="ocr-los" disabled hidden>Ohne KI lesen (Texterkennung)</button></div>
+        <p class="feldhinweis" id="ocr-hinweis" hidden>Ohne KI: Die Texterkennung liest <b>gedruckten</b> Text (Kochbuchseite, Ausdruck, PDF) und sucht darin Zutaten und Zubereitung. Handschrift kann sie kaum lesen – dafür braucht es die KI. Das Ergebnis bitte immer prüfen.</p>
+        <div id="lokale-ki-status"></div>
         <p id="ki-status"></p>
       </form>
       <div class="block">
@@ -473,6 +476,7 @@ function zeigeImport() {
       <figure>${d.type === "application/pdf" ? '<div class="pdf">PDF</div>' : `<img src="${URL.createObjectURL(d)}" alt="">`}
         <figcaption>${esc(d.name)}</figcaption><button type="button" class="mini" data-weg="${i}" aria-label="Entfernen">✕</button></figure>`).join("");
     document.getElementById("ki-los").disabled = !dateien.length;
+    document.getElementById("ocr-los").disabled = !dateien.length;
   };
   document.getElementById("rezeptdatei").onchange = async (ev) => {
     let d;
@@ -496,27 +500,41 @@ function zeigeImport() {
   document.getElementById("dateien").onchange = (ev) => { dateien.push(...ev.target.files); ev.target.value = ""; vorschau(); };
   document.getElementById("vorschau").onclick = (ev) => { const b = ev.target.closest("[data-weg]"); if (b) { dateien.splice(+b.dataset.weg, 1); vorschau(); } };
 
-  document.getElementById("ki").onsubmit = async (ev) => {
-    ev.preventDefault();
+  // Foto/PDF auslesen – mit KI oder per Texterkennung, beides mit Fortschrittsanzeige (2.2)
+  const dateiImport = async (pfad, mitKi) => {
     const status = document.getElementById("ki-status");
-    const knopf = document.getElementById("ki-los");
-    knopf.disabled = true;
-    status.className = "laedt";
-    status.textContent = "Die KI liest das Rezept … das kann bis zu einer Minute dauern.";
+    const knoepfe = [document.getElementById("ki-los"), document.getElementById("ocr-los")];
+    knoepfe.forEach((k) => { k.disabled = true; });
+    const f = document.getElementById("ki");
+    const fs = fortschrittStarten(status, dateien.length > 1 ? "Dateien werden hochgeladen" : "Datei wird hochgeladen");
     const form = new FormData();
     dateien.forEach((d) => form.append("dateien", d, d.name));
-    form.append("wunsch", ev.target.wunsch.value);
-    form.append("mischung", ev.target.mischung.checked ? "true" : "false");
+    if (mitKi) {
+      form.append("wunsch", f.wunsch.value);
+      form.append("mischung", f.mischung.checked ? "true" : "false");
+    }
+    form.append("vorgang", fs.vorgang);
     try {
-      const entwurf = await api("import/ki", { method: "POST", body: form });
+      const entwurf = await api(pfad, { method: "POST", body: form });
+      fs.stopp();
       sessionStorage.setItem("entwurf", JSON.stringify(entwurf));
       location.hash = "#/entwurf";
     } catch (e) {
+      fs.stopp();
       status.className = "fehler";
       status.innerHTML = `${esc(e.message)}${/Einstellungen|API-Key|KI-Dienst/.test(e.message) ? ' <a href="#/einstellungen">Zu den Einstellungen</a>' : ""}`;
-      knopf.disabled = false;
+      knoepfe.forEach((k) => { k.disabled = !dateien.length; });
     }
   };
+  document.getElementById("ki").onsubmit = (ev) => { ev.preventDefault(); dateiImport("import/ki", true); };
+  document.getElementById("ocr-los").onclick = () => dateiImport("import/texterkennung", false);
+  appInfo(true).then((info) => {
+    // Texterkennung anbieten, wenn installiert – ohne KI auch für PDFs mit echtem Text
+    const zeigen = info.texterkennung || !info.ki;
+    document.getElementById("ocr-los").hidden = !zeigen;
+    document.getElementById("ocr-hinweis").hidden = !zeigen;
+  });
+  lokaleKiAnzeigen(document.getElementById("lokale-ki-status"));
 
   // YouTube (2.1): ohne KI nur die Beschreibung, mit KI auch das Gesprochene
   const linkForm = document.getElementById("link");
@@ -538,19 +556,18 @@ function zeigeImport() {
     const status = document.getElementById("link-status");
     const knopf = ev.target.querySelector("button");
     knopf.disabled = true;
-    status.className = "laedt";
-    status.textContent = "Lade und lese das Rezept aus …";
+    const youtube = istYoutube(ev.target.url.value);
+    const fs = youtube ? fortschrittStarten(status, "Link wird geprüft") : null;
+    if (!youtube) { status.className = "laedt"; status.textContent = "Lade und lese das Rezept aus …"; }
     try {
-      const youtube = istYoutube(ev.target.url.value);
-      if (youtube) status.textContent = ev.target.ki.checked && !document.getElementById("yt-ki").hidden
-        ? "Lade das Video und lasse die KI das Rezept auslesen … das kann bis zu einer Minute dauern."
-        : "Lade die Videobeschreibung …";
       const body = { url: ev.target.url.value };
-      if (youtube) body.ki = ev.target.ki.checked && !document.getElementById("yt-ki").hidden;
+      if (youtube) { body.ki = ev.target.ki.checked && !document.getElementById("yt-ki").hidden; body.vorgang = fs.vorgang; }
       const entwurf = await api("import/link", { method: "POST", body });
+      fs?.stopp();
       sessionStorage.setItem("entwurf", JSON.stringify(entwurf));
       location.hash = "#/entwurf";
     } catch (e) {
+      fs?.stopp();
       status.className = "fehler";
       status.textContent = e.message;
       knopf.disabled = false;

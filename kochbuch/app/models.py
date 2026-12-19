@@ -111,6 +111,8 @@ class ImportAnfrage(BaseModel):
     url: str = Field(min_length=8)
     # nur YouTube (2.1): None = KI, wenn eingerichtet; False = nur Beschreibung
     ki: Optional[bool] = None
+    # Fortschrittsanzeige (2.2): zufällige ID, abfragbar unter /api/import/fortschritt/<id>
+    vorgang: Optional[str] = None
 
 
 class Umrechnen(BaseModel):

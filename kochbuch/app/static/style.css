@@ -564,3 +564,17 @@ ul.schlicht { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4
   .nw-tabelle td { border-color: #ccc; }
   .ampel-kopf button, .ziel-portion button { display: none; }
 }
+
+/* ---------- Fortschritt langer Importe (2.2) ---------- */
+.fortschritt ol { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 4px; }
+.fortschritt li { display: flex; align-items: center; gap: 8px; }
+.fortschritt li.fertig { opacity: .7; }
+.fortschritt li.aktiv { color: var(--text); }
+.fortschritt .zeichen { width: 18px; display: inline-flex; justify-content: center; }
+.fortschritt .zeit { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--grau); }
+.fortschritt .gesamt { font-family: var(--serif); font-size: 20px; color: var(--text); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.dreher { width: 12px; height: 12px; border: 2px solid var(--grau); border-top-color: transparent; border-radius: 50%; display: inline-block; animation: drehen 1s linear infinite; }
+@keyframes drehen { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dreher { animation: none; } }
+.lokale-ki { background: var(--flaeche); border-radius: 14px; padding: 12px 16px; }
+.lokale-ki progress { width: 100%; height: 10px; }

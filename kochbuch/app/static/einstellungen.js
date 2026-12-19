@@ -1,5 +1,5 @@
 // Einstellungen: Home Assistant, Timer, Ansage, Push, Licht, Einkauf, Anzeige, KI.
-import { api, hinweis, esc, einstellungen, appInfo, ohneHA, hilfeKnopf } from "./hilfen.js";
+import { api, hinweis, esc, einstellungen, appInfo, ohneHA, hilfeKnopf, lokaleKiAnzeigen } from "./hilfen.js";
 import { themaSetzen } from "./thema.js";
 
 const app = document.getElementById("app");
@@ -127,6 +127,13 @@ export async function zeigeEinstellungen() {
       ${kiBlock("ki_", "KI-Import (Fotos, Handschrift, PDF)")}
       ${kiBlock("ki_ersatz_", "Ersatz-Dienst, falls der erste scheitert (optional)")}
       <div><button type="button" data-a="ki-test">KI-Verbindung testen</button> <span id="ki-status" class="feldhinweis"></span></div>
+      <div class="block" id="ollama-block" ${[e.ki_anbieter, e.ki_ersatz_anbieter].includes("ollama") || info.modus === "windows" ? "" : "hidden"}>
+        <h2>Lokale KI (Ollama)</h2>
+        <p class="feldhinweis">Ollama läuft auf deinem Rechner bzw. Server – Fotos verlassen dein Heimnetz nicht. Ohne passende Grafikkarte dauert ein Rezeptfoto einige Minuten.${info.modus === "windows" ? " Ollama selbst installierst du am einfachsten mit dem Häkchen „Lokale KI“ im Setup von Granny's Kitchen Box." : ""}</p>
+        <div class="knopfzeile"><button type="button" data-a="ollama-laden">Modell in Ollama laden</button></div>
+        <p class="feldhinweis">Lädt das oben bei Ollama eingetragene Modell (sonst ${esc(anbieter.ollama?.modell || "qwen3-vl")}) herunter und trägt Ollama als KI-Dienst ein – bzw. als Ersatz-Dienst, wenn schon ein anderer Dienst eingerichtet ist.</p>
+        <div id="lokale-ki-einst"></div>
+      </div>
       <p class="feldhinweis">Der API-Key wird nur auf deinem Server gespeichert. Fotos werden zum Auslesen an den gewählten Dienst geschickt – bei Ollama bleibt alles im Heimnetz.</p>
 
       <div class="leiste"><button class="haupt">Speichern</button></div>
@@ -236,6 +243,15 @@ export async function zeigeEinstellungen() {
         s.textContent = "Teste … (kann bis zu einer Minute dauern)";
         try { s.textContent = (await api("ki/test", { method: "POST" })).meldung; s.className = "ok"; }
         catch (err) { s.textContent = err.message; s.className = "fehler"; }
+      } else if (b.dataset.a === "ollama-laden") {
+        await speichern(true);
+        const haupt = f.ki_anbieter.value === "ollama";
+        const ersatz = f.ki_ersatz_anbieter.value === "ollama";
+        const p = haupt || !ersatz ? "ki_" : "ki_ersatz_";
+        const modell = (haupt || ersatz ? f[`${p}modell`].value.trim() : "") || anbieter.ollama?.modell || "qwen3-vl";
+        const url = haupt || ersatz ? f[`${p}basis_url`].value.trim() : "";
+        await api("lokale-ki/laden", { method: "POST", body: { modell, url } });
+        lokaleKiAnzeigen(document.getElementById("lokale-ki-einst"), true);
       } else if (b.dataset.a === "profil-weg") {
         await api("einstellungen", { method: "PUT", body: { haushalt_profile: e.haushalt_profile.filter((p) => p.name !== b.dataset.name) } });
         return zeigeEinstellungen();
@@ -255,6 +271,8 @@ export async function zeigeEinstellungen() {
       const p = ev.target.name.replace("anbieter", "");
       f[`${p}modell`].placeholder = anbieter[ev.target.value]?.modell || "";
       f[`${p}basis_url`].placeholder = anbieter[ev.target.value]?.url || "Standard des Dienstes";
+      if (ev.target.value === "ollama") document.getElementById("ollama-block").hidden = false;
     }
   };
+  lokaleKiAnzeigen(document.getElementById("lokale-ki-einst"), true);
 }
