@@ -449,26 +449,21 @@ function zeigeImport() {
         <div id="lokale-ki-status"></div>
         <p id="ki-status"></p>
       </form>
-      <div class="block">
-        <h2>Aus einer Rezept-Datei</h2>
-        <p class="feldhinweis">Eine geteilte Rezept-Datei (.granny, ältere auch .json) – mit Foto, falls dabei.</p>
-        <label class="knopf datei-wahl">Datei wählen<input type="file" accept=".granny,.json,application/json,application/octet-stream" id="rezeptdatei" hidden></label>
+      <div class="block import-rest">
+        <h2>Link, Rezept-Datei oder andere App</h2>
+        <form id="link">
+          <label>Link zum Rezept <input name="url" type="url" required placeholder="https://…"></label>
+          <p class="feldhinweis">Geht mit den meisten Rezeptseiten und mit <b>YouTube-Videos</b>.</p>
+          <p class="feldhinweis" id="yt-hinweis" hidden></p>
+          <label class="check" id="yt-ki" hidden><input type="checkbox" name="ki" checked> YouTube: auch das Gesprochene mit KI auslesen (sonst nur die Videobeschreibung)</label>
+          <div><button class="haupt">Rezept laden</button></div>
+          <p id="link-status"></p>
+        </form>
+        <div class="oder"><span>oder</span></div>
+        <label class="knopf datei-wahl">Datei wählen<input type="file" id="importdatei" accept=".granny,.json,.zip,.csv,.html,.htm,.paprikarecipes,.paprikarecipe,application/json,application/zip,text/csv,application/octet-stream" hidden></label>
+        <p class="feldhinweis">Geteilte Rezept-Datei (<b>.granny</b>) oder Export aus <b>Mealie</b>, <b>Paprika</b>, <b>Tandoor</b>, <b>Nextcloud Cookbook</b>, <b>Copy Me That</b> oder <b>Plan to Eat</b>. Die App erkennt selbst, was es ist. <a href="#/hilfe/fremd">So bekommst du die Export-Datei</a></p>
+        <p id="datei-status"></p>
       </div>
-      <div class="block">
-        <h2>Aus einer anderen App</h2>
-        <p class="feldhinweis">Export-Datei aus <b>Mealie</b> (ZIP oder JSON), <b>Paprika</b> (.paprikarecipes), <b>Tandoor</b> (ZIP), <b>Nextcloud Cookbook</b> (ZIP), <b>Copy Me That</b> (ZIP mit HTML) oder <b>Plan to Eat</b> (CSV). Du siehst vorher eine Vorschau.</p>
-        <label class="knopf datei-wahl">Export-Datei wählen<input type="file" id="fremddatei" accept=".zip,.json,.csv,.html,.htm,.paprikarecipes,.paprikarecipe,application/zip,application/json,text/csv" hidden></label>
-        <p id="fremd-status"></p>
-      </div>
-      <form id="link" class="block">
-        <h2>Aus einem Link</h2>
-        <label>Link zum Rezept <input name="url" type="url" required placeholder="https://…"></label>
-        <p class="feldhinweis">Funktioniert mit den meisten Rezeptseiten (schema.org/Recipe) und mit <b>YouTube-Videos</b>.</p>
-        <p class="feldhinweis" id="yt-hinweis" hidden></p>
-        <label class="check" id="yt-ki" hidden><input type="checkbox" name="ki" checked> YouTube: auch das Gesprochene mit KI auslesen (sonst nur die Videobeschreibung)</label>
-        <div><button class="haupt">Rezept laden</button></div>
-        <p id="link-status"></p>
-      </form>
     </div>`;
 
   const vorschau = () => {
@@ -478,24 +473,27 @@ function zeigeImport() {
     document.getElementById("ki-los").disabled = !dateien.length;
     document.getElementById("ocr-los").disabled = !dateien.length;
   };
-  document.getElementById("rezeptdatei").onchange = async (ev) => {
-    let d;
-    try { d = JSON.parse(await ev.target.files[0].text()); } catch { return hinweis("Das ist keine gültige Rezept-Datei."); }
-    dateiAlsEntwurf(d);
-  };
-  document.getElementById("fremddatei").onchange = async (ev) => {
+  // Ein Knopf für alle Dateien: eigene Rezept-Datei direkt öffnen, alles andere
+  // (auch JSON aus Mealie) erkennt der Server.
+  document.getElementById("importdatei").onchange = async (ev) => {
     const datei = ev.target.files[0];
+    ev.target.value = "";
     if (!datei) return;
-    const status = document.getElementById("fremd-status");
+    const status = document.getElementById("datei-status");
     status.className = "laedt"; status.textContent = "Lese die Datei …";
-    const form = new FormData();
-    form.append("datei", datei, datei.name);
     try {
+      if (/\.(granny|json)$/i.test(datei.name)) {
+        let d = null;
+        try { d = JSON.parse(await datei.text()); } catch { /* unten gemeldet */ }
+        if (istRezeptDatei(d)) return dateiAlsEntwurf(d);
+        if (!d || /\.granny$/i.test(datei.name)) throw new Error("Das ist keine gültige Rezept-Datei.");
+      }
+      const form = new FormData();
+      form.append("datei", datei, datei.name);
       const erg = await api("import/fremd", { method: "POST", body: form });
       sessionStorage.setItem("fremdimport", JSON.stringify(erg));
       location.hash = "#/fremd";
     } catch (e) { status.className = "fehler"; status.textContent = e.message; }
-    ev.target.value = "";
   };
   document.getElementById("dateien").onchange = (ev) => { dateien.push(...ev.target.files); ev.target.value = ""; vorschau(); };
   document.getElementById("vorschau").onclick = (ev) => { const b = ev.target.closest("[data-weg]"); if (b) { dateien.splice(+b.dataset.weg, 1); vorschau(); } };
@@ -529,6 +527,7 @@ function zeigeImport() {
   document.getElementById("ki").onsubmit = (ev) => { ev.preventDefault(); dateiImport("import/ki", true); };
   document.getElementById("ocr-los").onclick = () => dateiImport("import/texterkennung", false);
   appInfo(true).then((info) => {
+    if (!document.getElementById("ocr-los")) return; // Seite schon verlassen
     // Texterkennung anbieten, wenn installiert – ohne KI auch für PDFs mit echtem Text
     const zeigen = info.texterkennung || !info.ki;
     document.getElementById("ocr-los").hidden = !zeigen;
@@ -579,9 +578,13 @@ function istYoutube(url) {
   return /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test((url || "").trim());
 }
 
+function istRezeptDatei(d) {
+  return !!d && typeof d.titel === "string" && Array.isArray(d.zutaten) && Array.isArray(d.schritte);
+}
+
 /** Inhalt einer .granny-Datei als Entwurf in den Editor (mit Bestätigung der Portionen). */
 function dateiAlsEntwurf(d) {
-  if (!d || typeof d.titel !== "string" || !Array.isArray(d.zutaten) || !Array.isArray(d.schritte)) {
+  if (!istRezeptDatei(d)) {
     hinweis("Das ist keine gültige Rezept-Datei.");
     location.hash = "#/import";
     return;

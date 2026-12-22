@@ -1,5 +1,16 @@
 # Änderungen
 
+## 2.2.1 (22.12.2026)
+
+- **Blinkendes Licht repariert:** Bisher nutzte die App die Blink-Funktion von
+  Home Assistant, die viele Lampen (z. B. WiZ und WLED) gar nicht können – dort
+  passierte nichts. Jetzt schaltet die App das Licht selbst etwa 10 Sekunden
+  lang aus und an und stellt danach den vorherigen Zustand wieder her. Neuer
+  Knopf **„Licht testen“** in den Einstellungen.
+- **Importieren aufgeräumt:** Link, Rezept-Datei und „andere App“ sind jetzt
+  ein gemeinsames Feld neben „Foto, Handschrift oder PDF“. Für Dateien gibt es
+  nur noch einen Knopf, die App erkennt selbst, was es ist.
+
 ## 2.2.0 (19.12.2026)
 
 - **Fortschrittsanzeige beim KI-Import:** Statt nur „bitte warten“ zeigt die

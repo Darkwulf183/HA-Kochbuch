@@ -74,7 +74,14 @@ def test_timer_ablauf_mit_ansage_push_licht(ha_client, monkeypatch):
     assert ha_client.get(f"/api/timer").json()[0]["rest"] == 1800
     uhr.weiter(1800)
     import asyncio
-    fertig = asyncio.run(ha_client.kochen.ablaeufe_pruefen())
+    monkeypatch.setattr(kochen_mod, "BLINK_SEKUNDEN", 0)
+
+    async def ablauf():
+        fertig = await ha_client.kochen.ablaeufe_pruefen()
+        await ha_client.kochen._blinken  # läuft im Hintergrund
+        return fertig
+
+    fertig = asyncio.run(ablauf())
     assert [f["name"] for f in fertig] == ["Backen"]
     aufrufe = [(d, s) for d, s, _ in ha_client.fake.aufrufe]
     assert ("tts", "speak") in aufrufe and ("notify", "mobile_app_ralfs_iphone") in aufrufe and ("light", "turn_on") in aufrufe
@@ -86,6 +93,40 @@ def test_timer_ablauf_mit_ansage_push_licht(ha_client, monkeypatch):
     assert liste[0]["status"] == "abgelaufen"
     ha_client.post(f"/api/timer/{t['id']}/quittieren")
     assert ha_client.get("/api/timer").json() == []
+
+
+@pytest.mark.parametrize("vorher", ["on", "off"])
+def test_licht_blinkt_und_steht_danach_wie_vorher(ha_client, monkeypatch, vorher):
+    monkeypatch.setattr(kochen_mod, "BLINK_SEKUNDEN", 0)
+    ha_client.fake.zustaende["light.kueche"]["state"] = vorher
+    assert ha_client.post("/api/ha/test-meldung?nur=licht").json() == {"meldungen": []}
+    licht = [s for d, s, _ in ha_client.fake.aufrufe if d == "light"]
+    paar = ["turn_off", "turn_on"] if vorher == "on" else ["turn_on", "turn_off"]
+    assert licht == paar * kochen_mod.BLINK_ANZAHL
+    assert not any("flash" in x for _, _, x in ha_client.fake.aufrufe)
+    assert [s for d, s, _ in ha_client.fake.aufrufe if d == "scene"] == ["create", "turn_on", "delete"]
+    assert ha_client.fake.zustaende["light.kueche"]["state"] == vorher
+
+
+def test_licht_abbruch_stellt_zustand_wieder_her(ha_client):
+    import asyncio
+
+    async def ablauf():
+        k = ha_client.kochen
+        erste = k._blinken_starten("light.kueche")
+        await asyncio.sleep(0.3)
+        assert k._blinken_starten("light.kueche") is erste  # zweiter Timer startet nicht neu
+        assert ha_client.fake.zustaende["light.kueche"]["state"] == "off"
+        await k.stoppen()
+
+    asyncio.run(ablauf())
+    assert ha_client.fake.zustaende["light.kueche"]["state"] == "on"
+
+
+def test_licht_nicht_erreichbar_wird_gemeldet(ha_client):
+    ha_client.fake.zustaende["light.kueche"]["state"] = "unavailable"
+    m = ha_client.post("/api/ha/test-meldung?nur=licht").json()["meldungen"]
+    assert m and "nicht erreichbar" in m[0]
 
 
 def test_mehrere_timer_pause_plus_stopp(ha_client, monkeypatch):

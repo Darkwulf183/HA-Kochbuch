@@ -114,7 +114,7 @@ seit 15.12.2026 getrennt gepflegt.
 
 **Rezepte teilen**
 - Als `.granny`-Datei mit Foto per WhatsApp, E-Mail usw. oder als Text;
-  Empfänger importieren die Datei über „Aus einer Rezept-Datei“
+  Empfänger importieren die Datei über „Importieren → Datei wählen“
 
 **Sicherung und Export** (Stufe 5)
 - Komplette Sicherung als ZIP (ohne API-Keys/Tokens), Einspielen ergänzt nur

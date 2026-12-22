@@ -36,7 +36,7 @@ const THEMEN = [
     <p>Beim ersten Start von 2.0 hat die App <b>vorher automatisch eine Sicherung</b> angelegt (Einstellungen → Sicherung → Automatische Sicherungen). Danach wurden alle Zutaten deiner Rezepte einem Lebensmittel zugeordnet. Wo das nicht eindeutig war, ist das Rezept mit <span class="z-marke pruefen">prüfen</span> markiert – in der Rezeptliste über den Filter „Zu prüfen“ findest du sie.</p>`],
 
   ["import", "Importieren", `
-    <p>Unter „+ Neu“ → „Importieren“ gibt es mehrere Wege:</p>
+    <p>Unter „+ Neu“ → „Importieren“ gibt es zwei Felder: links <b>Foto, Handschrift oder PDF</b>, rechts <b>Link, Rezept-Datei oder andere App</b>. Bei Dateien erkennt die App selbst, was es ist.</p>
     <ul>
       <li><b>Link:</b> Adresse einer Rezeptseite einfügen. Funktioniert bei den meisten großen Rezeptseiten.</li>
       <li><b>YouTube-Video:</b> Link zum Kochvideo ins gleiche Feld. <b>Ohne KI</b> übernimmt die App nur ein Rezept, das in der Videobeschreibung steht (Zutatenliste, Anleitung falls vorhanden). <b>Mit KI</b> liest sie zusätzlich das Gesprochene (Untertitel) und schreibt die komplette Anleitung; nur gesagte Mengen und Zeiten sind zum Prüfen markiert. Gibt YouTube keine Untertitel heraus, steht in der Vorschau, dass nur die Beschreibung genutzt wurde. Bilder aus dem Video werden nicht übernommen – füge gern ein eigenes Foto hinzu.</li>
@@ -66,7 +66,7 @@ const THEMEN = [
     <ul>
       <li>Ein Schritt pro Bildschirm, große Schrift. Mengen sind schon umgerechnet und hervorgehoben.</li>
       <li>Timer starten mit dem Play-Knopf. Mehrere Timer können gleichzeitig laufen, sie bleiben unten in einer Leiste sichtbar.</li>
-      <li>Im Add-on laufen Timer auf dem Server weiter, auch wenn das Tablet gesperrt ist. Bei Ablauf: Ton, Sprachansage, Push und auf Wunsch Licht.</li>
+      <li>Im Add-on laufen Timer auf dem Server weiter, auch wenn das Tablet gesperrt ist. Bei Ablauf: Ton, Sprachansage, Push und auf Wunsch ein blinkendes Licht (etwa 10 Sekunden, danach ist es wieder wie vorher).</li>
       <li>Die App misst, wie lange du wirklich brauchst. Nach ein paar Mal Kochen siehst du „Bei dir: ø 1 h 35 min“.</li>
     </ul>`],
 

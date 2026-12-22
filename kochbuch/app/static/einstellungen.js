@@ -80,8 +80,10 @@ export async function zeigeEinstellungen() {
           : `<label>Benachrichtigungsdienste (durch Komma getrennt) <input name="push_dienste_text" value="${esc(e.push_dienste.join(", "))}" placeholder="mobile_app_mein_iphone"></label>`}</div>
         ${schalter("licht_aktiv", e.licht_aktiv, "Licht blinken lassen")}
         <label>Licht ${auswahl("licht_entitaet", ha.licht, e.licht_entitaet)}</label>
+        <p class="feldhinweis">Bei Ablauf blinkt das Licht etwa 10 Sekunden und ist danach wieder wie vorher. Geht mit jeder Lampe, die Home Assistant schalten kann.</p>
         ${schalter("status_sensor", e.status_sensor, "Sensor „Kochen aktiv“ in Home Assistant (sensor.kochbuch_status)")}
         <div class="knopfzeile"><button type="button" data-a="push-test" ${status.verbunden ? "" : "disabled"}>Push testen</button>
+          <button type="button" data-a="licht-test" ${status.verbunden ? "" : "disabled"}>Licht testen</button>
           <button type="button" data-a="test" ${status.verbunden ? "" : "disabled"}>Alles testen (Ansage, Push, Licht)</button></div>
       </div>
 
@@ -233,6 +235,11 @@ export async function zeigeEinstellungen() {
         await speichern(true);
         const r = await api("ha/test-meldung?nur=push", { method: "POST" });
         hinweis(r.meldungen.length ? `Problem: ${r.meldungen.join(" ")}` : "Push gesendet – schau aufs Handy");
+      } else if (b.dataset.a === "licht-test") {
+        await speichern(true);
+        hinweis("Das Licht sollte jetzt blinken …");
+        const r = await api("ha/test-meldung?nur=licht", { method: "POST" });
+        hinweis(r.meldungen.length ? `Problem: ${r.meldungen.join(" ")}` : "Licht-Test fertig");
       } else if (b.dataset.a === "kochstart-test") {
         await speichern(true);
         const r = await api("ha/kochstart-test", { method: "POST" });
