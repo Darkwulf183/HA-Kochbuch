@@ -83,3 +83,38 @@ class Dateiablage:
         if not p.exists():
             raise DateiFehler("Datei nicht gefunden")
         return p
+
+
+# ---------------------------------------------------------------- Web-Bilder (4.1a)
+
+MAX_WEBBILD = 10 * 1024 * 1024
+_BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+               "Chrome/131.0 Safari/537.36")
+
+
+async def webbild_laden(url: str, ablage: "Dateiablage", transport=None, referer: str | None = None) -> str | None:
+    """Web-Bild einmal herunterladen und lokal ablegen → „api/dateien/<name>“ oder None.
+
+    Viele Rezeptseiten liefern Bilder über ein CDN, das unbekannte Programme
+    oder fehlenden Referer ablehnt bzw. „application/octet-stream“ als Typ
+    meldet. Darum Browser-Kennung, Rezeptseite als Referer, und der Typ wird
+    am Inhalt erkannt statt am Header."""
+    import httpx
+
+    if not url.startswith(("http://", "https://")):
+        return None
+    kopf = {"User-Agent": _BROWSER_UA, "Accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5"}
+    if referer and referer.startswith(("http://", "https://")):
+        kopf["Referer"] = referer
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True, transport=transport, headers=kopf) as c:
+            antwort = await c.get(url)
+        if antwort.status_code != 200 or len(antwort.content) > MAX_WEBBILD:
+            return None
+        typ = antwort.headers.get("content-type", "").split(";")[0].strip().lower()
+        if not typ.startswith("image/"):
+            typ = "image/unbekannt"  # z. B. application/octet-stream: Inhalt entscheidet
+        name, _, _ = ablage.speichern(antwort.content, typ)
+    except (httpx.HTTPError, DateiFehler, OSError, ValueError):
+        return None  # kein Bild (HTML-Fehlerseite, kaputte Datei, nicht erreichbar)
+    return f"api/dateien/{name}"

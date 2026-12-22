@@ -1098,3 +1098,11 @@ YouTube noch nicht getestet** (Cloud-Umgebung kommt nicht an youtube.com).
 4.18. Module `fortschritt.py`, `texterkennung.py`, `lokale_ki.py`, Tesseract im
 Dockerfile. 12 Tests in `tests/test_2_2.py` (Tesseract echt, wenn installiert;
 Ollama simuliert). **Mit echtem Ollama noch nicht getestet.**
+
+**Fotos beim Import (22.12.2026, Version 2.2.2):** Web-Bilder lädt
+`dateien.webbild_laden` (Browser-Kennung, Rezeptseite als Referer, Bildtyp
+am Inhalt erkannt statt am Header) – für Link-Import und Editor ebenso wie
+beim Speichern aus anderen Apps. Fremdimporte übernehmen Web-Bilder aus
+schema.org `image` (Nextcloud, Mealie-JSON), Paprika `image_url` und Plan to
+Eat „Photo Url“. YouTube weiterhin ohne Bild (4.17). Tests in
+`tests/test_bilder_import.py`.

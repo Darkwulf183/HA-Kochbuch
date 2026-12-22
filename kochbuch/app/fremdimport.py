@@ -36,6 +36,18 @@ class FremdFehler(ValueError):
 
 # ---------------------------------------------------------------- gemeinsam
 
+def web_bild(x) -> Optional[str]:
+    """Bild-Adresse aus schema.org „image“ (Text, Liste oder ImageObject) –
+    nur echte Web-Adressen; Mealie-Bild-IDs o. Ä. werden ignoriert."""
+    if isinstance(x, list):
+        return next((b for b in (web_bild(y) for y in x) if b), None)
+    if isinstance(x, dict):
+        return web_bild(x.get("url") or x.get("contentUrl"))
+    if isinstance(x, str) and x.strip().startswith(("http://", "https://")):
+        return x.strip()
+    return None
+
+
 def _text(x) -> str:
     if x is None:
         return ""
@@ -150,7 +162,8 @@ def aus_schema(d: dict, bild: Optional[str] = None, app: str = "") -> dict:
     return entwurf(d.get("name") or d.get("title") or "", zutaten, _schema_schritte(d.get("recipeInstructions") or d.get("recipe_instructions")),
                    portionen=d.get("recipeYield") or d.get("recipe_yield") or d.get("recipeServings") or d.get("servings") or "",
                    beschreibung=d.get("description") or "", notizen=notizen, tags=tags,
-                   quelle_url=url if isinstance(url, str) and url.startswith("http") else None, bild=bild, app=app)
+                   quelle_url=url if isinstance(url, str) and url.startswith("http") else None,
+                   bild=bild or web_bild(d.get("image")), app=app)
 
 
 def ist_schema(d) -> bool:
@@ -201,7 +214,7 @@ def aus_paprika(d: dict, ablage: BildAblage) -> dict:
     return entwurf(d.get("name", ""), zutaten, _schritte_aus_text(d.get("directions") or ""),
                    portionen=d.get("servings") or "", beschreibung=d.get("description") or "",
                    notizen=d.get("notes") or "", tags=_tags(d.get("categories")), quelle_url=d.get("source_url"),
-                   bild=bild, app="Paprika")
+                   bild=bild or web_bild(d.get("image_url")), app="Paprika")
 
 
 def _paprika_datei(roh: bytes) -> dict:
@@ -255,7 +268,9 @@ def aus_plantoeat(text: str) -> list[dict]:
         erg.append(entwurf(titel, z.get("ingredients", "").splitlines(), _schritte_aus_text(z.get("directions", "")),
                            portionen=z.get("servings") or z.get("yield") or "", beschreibung=z.get("description", ""),
                            notizen=z.get("notes", ""), tags=_tags(z.get("tags", "")),
-                           quelle_url=z.get("original url") or z.get("source url") or z.get("url") or None, app="Plan to Eat"))
+                           quelle_url=z.get("original url") or z.get("source url") or z.get("url") or None,
+                           bild=web_bild(z.get("photo url") or z.get("image url") or z.get("photo") or z.get("image")),
+                           app="Plan to Eat"))
     return erg
 
 

@@ -1,5 +1,18 @@
 # Änderungen
 
+## 2.2.2 (22.12.2026)
+
+- **Rezeptfotos beim Import aus Links kommen zuverlässiger an:** Viele
+  Rezeptseiten liefern ihre Fotos über Server, die die App bisher abgewiesen
+  haben (fremde Programmkennung, fehlende Herkunftsseite oder unklarer
+  Dateityp). Dann blieb nur ein Verweis aufs Web-Bild, der später oft nicht
+  mehr lud. Jetzt meldet sich die App wie ein Browser, nennt die Rezeptseite
+  als Herkunft und erkennt das Bild am Inhalt – das Foto wird beim Speichern
+  fest in der App abgelegt.
+- **Fotos aus anderen Apps:** Beim Umzug aus Nextcloud Kochbuch, Mealie
+  (Rezept-JSON), Paprika und Plan to Eat werden auch Fotos übernommen, die
+  dort nur als Web-Adresse stehen, und beim Speichern lokal abgelegt.
+
 ## 2.2.1 (22.12.2026)
 
 - **Blinkendes Licht repariert:** Bisher nutzte die App die Blink-Funktion von

@@ -5,6 +5,7 @@ REST-Endpunkte für Home Assistant und Import aus anderen Apps.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import date, timedelta
 from typing import Optional
@@ -14,7 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from . import ersatz, fremdimport, gewuerze, ki, vorschlag
-from .dateien import DateiFehler
+from .dateien import DateiFehler, webbild_laden
 from .ha import HAFehler, HomeAssistant
 from .lebensmittel import ABTEILUNGEN, ALLERGENE, GRUPPEN, NAEHRSTOFFE, Lebensmittel, LebensmittelSpeicher, zutaten_zuordnen
 from .migration import offene_nachzuordnen
@@ -566,6 +567,19 @@ async def import_fremd_speichern(f: FremdSpeichern, request: Request):
     Vorschau bestätigt worden sein (Feld grund_portionen ≥ 1)."""
     db = request.app.state.db
     ids, fehler = [], []
+    # Web-Bilder (z. B. aus Nextcloud-, Paprika- oder Plan-to-Eat-Exporten) einmal
+    # lokal ablegen wie beim Link-Import (4.1a); Herkunft → bild_quelle
+    grenze = asyncio.Semaphore(6)
+
+    async def bild_holen(e: dict) -> None:
+        url = e.get("bild") or ""
+        if not url.startswith(("http://", "https://")):
+            return
+        async with grenze:
+            lokal = await webbild_laden(url, request.app.state.dateien, request.app.state.bild_transport, e.get("quelle_url"))
+        if lokal:
+            e["bild"], e["bild_quelle"] = lokal, e.get("bild_quelle") or url
+    await asyncio.gather(*(bild_holen(e) for e in f.entwuerfe))
     for e in f.entwuerfe:
         daten = {k: v for k, v in e.items() if k in RezeptBasis.model_fields}
         daten["portionen_bestaetigt"] = True

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from . import fortschritt, importer, ki, texterkennung, youtube
 from .lokale_ki import LokaleKI
-from .dateien import Dateiablage, DateiFehler
+from .dateien import MAX_WEBBILD, Dateiablage, DateiFehler, webbild_laden
 from .db import Datenbank
 from .einstellungen import Einstellungen, EinstellungsSpeicher
 from .ha import HAFehler, HomeAssistant
@@ -99,7 +99,7 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.2.1", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.2.2", lifespan=lebenszyklus)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
@@ -160,9 +160,6 @@ async def rezept(rid: int, request: Request):
     return _mit_analyse(request, _rezept(request, rid))
 
 
-MAX_WEBBILD = 10 * 1024 * 1024
-
-
 async def _bild_lokal(request: Request, daten: RezeptEingabe) -> None:
     """Web-Bild einmalig herunterladen und lokal ablegen: so bleibt es erhalten,
     auch wenn die Quelle verschwindet, und der Ausdruck braucht kein Internet.
@@ -181,20 +178,10 @@ async def _bild_lokal(request: Request, daten: RezeptEingabe) -> None:
         except (ValueError, DateiFehler, OSError):
             daten.bild = None
         return
-    if not url.startswith(("http://", "https://")):
+    lokal = await webbild_laden(url, request.app.state.dateien, request.app.state.bild_transport, daten.quelle_url)
+    if not lokal:
         return
-    try:
-        async with httpx.AsyncClient(timeout=15, follow_redirects=True,
-                                     transport=request.app.state.bild_transport,
-                                     headers={"User-Agent": "HA-Kochbuch/1.0"}) as c:
-            antwort = await c.get(url)
-        typ = antwort.headers.get("content-type", "").split(";")[0].strip()
-        if antwort.status_code != 200 or not typ.startswith("image/") or len(antwort.content) > MAX_WEBBILD:
-            return
-        name, _, _ = request.app.state.dateien.speichern(antwort.content, typ)
-    except (httpx.HTTPError, DateiFehler, OSError, ValueError):
-        return
-    daten.bild = f"api/dateien/{name}"
+    daten.bild = lokal
     daten.bild_quelle = daten.bild_quelle or url
 
 
