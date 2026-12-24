@@ -212,6 +212,7 @@ def test_lokale_ki_vom_setup(tmp_path):
     assert speicher["e"].ki_anbieter == "ollama" and speicher["e"].ki_modell == "qwen3-vl:4b"
     datei = json.loads((tmp_path / "lokale-ki.json").read_text())
     assert datei["fertig"] is True
+    assert (tmp_path / "lokale-ki-geladen.txt").read_text().split() == ["qwen3-vl:4b"]  # für den Deinstaller
     # nächster Start: nichts mehr laden
     lk2, _ = _lokale_ki(tmp_path, fake)
     lk2.beim_start()
@@ -230,6 +231,7 @@ def test_lokale_ki_als_ersatz(tmp_path):
 
     asyncio.run(ablauf())
     assert fake.gezogen == []  # schon vorhanden
+    assert not (tmp_path / "lokale-ki-geladen.txt").exists()  # nicht von uns geladen
     assert speicher["e"].ki_anbieter == "claude"
     assert speicher["e"].ki_ersatz_anbieter == "ollama" and speicher["e"].ki_ersatz_modell == "qwen3-vl:8b-instruct"
 

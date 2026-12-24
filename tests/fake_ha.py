@@ -73,6 +73,13 @@ async def dienst(domain: str, service: str, request: Request, authorization: str
     _auth(authorization)
     d = await request.json()
     app.state.aufrufe.append((domain, service, d))
+    if domain == "light":
+        app.state.zustaende[d["entity_id"]]["state"] = service.removeprefix("turn_")
+    if domain == "scene" and service == "create":
+        app.state.szene = {k: app.state.zustaende[k]["state"] for k in d["snapshot_entities"]}
+    if domain == "scene" and service == "turn_on":
+        for k, v in app.state.szene.items():
+            app.state.zustaende[k]["state"] = v
     if domain == "timer":
         eid = d["entity_id"]
         z = app.state.zustaende.setdefault(eid, {"state": "idle", "attributes": {}})

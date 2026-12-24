@@ -25,6 +25,9 @@ from .einstellungen import Einstellungen
 log = logging.getLogger("kochbuch.lokale_ki")
 
 DATEI = "lokale-ki.json"
+# Modelle, die diese App selbst auf den eigenen PC geladen hat (eine Zeile je
+# Modell). Der Windows-Deinstaller bietet genau diese zum Entfernen an.
+GELADEN = "lokale-ki-geladen.txt"
 STANDARD_URL = "http://localhost:11434"
 WARTEN_AUF_OLLAMA = 180  # Sekunden – Ollama startet nach der Installation erst noch
 
@@ -33,6 +36,7 @@ class LokaleKI:
     def __init__(self, ordner: Path, einst_laden: Callable[[], Einstellungen],
                  einst_speichern: Callable[[dict], Einstellungen], transport=None):
         self.datei = ordner / DATEI
+        self.geladen = ordner / GELADEN
         self.einst_laden = einst_laden
         self.einst_speichern = einst_speichern
         self.transport = transport
@@ -54,6 +58,16 @@ class LokaleKI:
             self.datei.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
         except OSError as e:
             log.warning("lokale-ki.json nicht schreibbar: %s", e)
+
+    def _geladen_merken(self, modell: str, url: str) -> None:
+        if url not in (STANDARD_URL, "http://127.0.0.1:11434"):
+            return  # fremder Server – dort räumt die App nichts auf
+        try:
+            bisher = self.geladen.read_text(encoding="utf-8").split() if self.geladen.exists() else []
+            if modell not in bisher:
+                self.geladen.write_text("\n".join([*bisher, modell]) + "\n", encoding="utf-8")
+        except OSError as e:
+            log.warning("%s nicht schreibbar: %s", GELADEN, e)
 
     def beim_start(self) -> None:
         w = self.wunsch()
@@ -147,6 +161,7 @@ class LokaleKI:
                 self.zustand.update(status="laedt", modell=m, text="Modell wird heruntergeladen")
                 try:
                     await self._ziehen(url, m)
+                    self._geladen_merken(m, url)
                     modell = m
                     break
                 except RuntimeError as e:

@@ -14,8 +14,10 @@ Das Transkript holt yt-dlp, weil YouTube die Untertitel-Adresse aus der Seite
 ohne Zusatz-Token leer ausliefert. yt-dlp wird im Add-on regelmäßig
 aktualisiert (``ytdlp_aktualisieren``), weil YouTube häufig etwas ändert.
 
-**Keine Bilder aus dem Video** (kein Vorschaubild, kein Standbild) – fremde
-Fotos werden grundsätzlich nicht übernommen (CLAUDE.md 3, 4).
+**Bild:** Das Vorschaubild des Videos wird nur vorgeschlagen; übernommen wird
+es erst, wenn der Nutzer in der Vorschau den Haken setzt (Ralf, 24.12.2026).
+Beim Teilen als .granny-Datei bleibt es draußen. Standbilder aus dem Video
+werden nicht erzeugt.
 """
 
 from __future__ import annotations
@@ -125,7 +127,26 @@ async def video_laden(vid: str, transport: Optional[httpx.AsyncBaseTransport] = 
         "beschreibung": details.get("shortDescription") or "",
         "dauer": int(details.get("lengthSeconds") or 0),
         "untertitel_sprachen": [s.get("languageCode") for s in spuren if isinstance(s, dict)],
+        "vorschaubild": vorschaubild(details, vid),
     }
+
+
+def vorschaubild(details: dict, vid: str) -> str:
+    """Größtes Vorschaubild des Videos (nur als Vorschlag, 2.3)."""
+    bilder = [b for b in ((details.get("thumbnail") or {}).get("thumbnails") or [])
+              if isinstance(b, dict) and str(b.get("url", "")).startswith("https://")]
+    if bilder:
+        return max(bilder, key=lambda b: (b.get("width") or 0) * (b.get("height") or 0))["url"]
+    return f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+
+
+def ist_youtube_bild(bild_quelle: str | None) -> bool:
+    """Stammt ein Rezeptbild aus einem YouTube-Video? Solche fremden Bilder
+    bleiben beim Teilen als .granny-Datei draußen (Ralf, 24.12.2026)."""
+    if not bild_quelle:
+        return False
+    host = (urlparse(bild_quelle).hostname or "").lower().removeprefix("www.")
+    return host in _HOSTS or host.endswith("ytimg.com")
 
 
 # ---------------------------------------------------------------- Transkript (yt-dlp)
@@ -474,7 +495,11 @@ def _grundgeruest(video: dict) -> dict:
         "portionen_einheit": "Personen",
         "portionen_bestaetigt": False,
         "portionen_quelle": "",
-        "bild": None,  # bewusst: kein Vorschaubild/Standbild aus dem Video
+        # Vorschaubild nur als Vorschlag: der Nutzer setzt in der Vorschau den Haken
+        # (Ralf, 24.12.2026). Standbilder aus dem Video werden nicht erzeugt.
+        "bild": None,
+        "bild_vorschlag": video.get("vorschaubild"),
+        "bild_vorschlag_quelle": url,
         "quelle_url": url,
         "quelle_domain": "youtube.com",
         "tags": ["YouTube"],
@@ -553,7 +578,7 @@ async def entwurf_mit_ki(video: dict, transkript: Optional[dict], e: Einstellung
     basis = _grundgeruest(video)
     for k in ("notizen",):
         entwurf[k] = (entwurf[k] + "\n\n" + basis[k]).strip() if entwurf[k] else basis[k]
-    for k in ("bild", "quelle_url", "quelle_domain", "import_hinweise"):
+    for k in ("bild", "bild_vorschlag", "bild_vorschlag_quelle", "quelle_url", "quelle_domain", "import_hinweise"):
         entwurf[k] = basis[k]
     entwurf["tags"] = basis["tags"]
     entwurf["ki_dienst"] = roh.get("_dienst", "")

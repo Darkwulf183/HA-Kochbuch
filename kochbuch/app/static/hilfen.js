@@ -243,7 +243,7 @@ export function textFenster(titel, text, rezeptDatei = null) {
         <button class="haupt" data-a="kopie">Kopieren</button>
         <button data-a="datei">Als Textdatei speichern</button>
       </div>
-      ${rezeptDatei ? `<p class="feldhinweis">Oder als <a href="${esc(rezeptDatei)}" download>Rezept-Datei speichern</a> – die kann jemand anderes in Granny's Kitchen Box unter „Importieren → Aus einer Rezept-Datei“ einlesen.</p>` : ""}
+      ${rezeptDatei ? `<p class="feldhinweis">Oder als <a href="${esc(rezeptDatei)}" download>Rezept-Datei speichern</a> – die kann jemand anderes in Granny's Kitchen Box unter „Importieren → Datei wählen“ einlesen.</p>` : ""}
     </div>`;
   document.body.appendChild(huelle);
   const ta = huelle.querySelector("textarea");
@@ -317,7 +317,7 @@ export function rezeptTeilenFenster(r, text) {
         <a class="knopf breit" href="${esc(url)}" download data-a="datei-speichern">Rezept-Datei speichern <small>.granny auf dieses Gerät</small></a>
         <button class="breit" data-a="text-teilen">Als Text teilen <small>zum Lesen ohne App</small></button>
       </div>
-      <p class="feldhinweis">Empfänger: in Granny's Kitchen Box auf „Importieren → Aus einer Rezept-Datei“ tippen und die Datei wählen. Unter Windows reicht ein Doppelklick auf die Datei.</p>
+      <p class="feldhinweis">Empfänger: in Granny's Kitchen Box auf „Importieren → Datei wählen“ tippen und die Datei wählen. Unter Windows reicht ein Doppelklick auf die Datei.</p>
     </div>`;
   document.body.appendChild(huelle);
   const zu = () => { huelle.remove(); document.removeEventListener("keydown", taste); window.removeEventListener("hashchange", zu); };

@@ -1,5 +1,71 @@
 # Änderungen
 
+## 2.3.4 (24.12.2026)
+
+- **Sicherheit:** Der Schutz vor Änderungen durch fremde Webseiten griff nicht,
+  wenn die App im Heimnetz direkt über http geöffnet war (Docker oder
+  freigegebener Port 8099). Jetzt gilt er auch dort. Wer einen eigenen
+  Reverse-Proxy ohne https nutzt, muss den Namen als `Host` oder
+  `X-Forwarded-Host` weitergeben, sonst lehnt die App das Speichern ab.
+- Rezept-Dateien mit fehlenden oder doppelten internen Nummern überschreiben
+  beim Öffnen keine Zutaten oder Schritte mehr.
+
+## 2.3.3 (24.12.2026)
+
+- **Sicherheit, bitte aktualisieren:** Eine manipulierte Rezept-Datei (.granny
+  oder .json) konnte beim Öffnen fremden Programmcode in der App ausführen.
+  Rezept-Dateien werden jetzt streng geprüft und nur noch bekannte Felder
+  übernommen.
+- Die Quelle eines Rezepts wird nur noch bei echten Web-Adressen ein Link,
+  sonst steht dort der Text.
+- Fremde Webseiten können im Browser keine Änderungen mehr an die App schicken.
+  Die Windows-Version antwortet nur noch auf Aufrufe vom eigenen Rechner.
+
+## 2.3.2 (24.12.2026)
+
+- Vorbereitung für die Windows-Version: Die App merkt sich, welche Modelle sie
+  selbst in Ollama auf dem eigenen PC geladen hat, damit sie sich beim
+  Deinstallieren wieder entfernen lassen. Im Add-on ändert sich nichts.
+
+## 2.3.1 (24.12.2026)
+
+- **iPhone-Fotos (HEIC):** Zum Lesen nutzt die App jetzt einen schlankeren
+  Baustein. An der Bedienung ändert sich nichts.
+
+## 2.3.0 (24.12.2026)
+
+- **YouTube-Import mit Foto:** In der Vorschau gibt es jetzt den Haken
+  „Vorschaubild des Videos als Rezeptfoto übernehmen“. Du entscheidest bei
+  jedem Import selbst. Mit Haken wird das Bild in der App gespeichert und mit
+  Quellenangabe (youtube.com) gezeigt und gedruckt.
+- Beim **Teilen als Rezept-Datei** (.granny) bleibt so ein Video-Vorschaubild
+  draußen, weil es dem Kanal gehört. Eigene Fotos werden wie bisher
+  mitgeschickt.
+
+## 2.2.2 (22.12.2026)
+
+- **Rezeptfotos beim Import aus Links kommen zuverlässiger an:** Viele
+  Rezeptseiten liefern ihre Fotos über Server, die die App bisher abgewiesen
+  haben (fremde Programmkennung, fehlende Herkunftsseite oder unklarer
+  Dateityp). Dann blieb nur ein Verweis aufs Web-Bild, der später oft nicht
+  mehr lud. Jetzt meldet sich die App wie ein Browser, nennt die Rezeptseite
+  als Herkunft und erkennt das Bild am Inhalt – das Foto wird beim Speichern
+  fest in der App abgelegt.
+- **Fotos aus anderen Apps:** Beim Umzug aus Nextcloud Kochbuch, Mealie
+  (Rezept-JSON), Paprika und Plan to Eat werden auch Fotos übernommen, die
+  dort nur als Web-Adresse stehen, und beim Speichern lokal abgelegt.
+
+## 2.2.1 (22.12.2026)
+
+- **Blinkendes Licht repariert:** Bisher nutzte die App die Blink-Funktion von
+  Home Assistant, die viele Lampen (z. B. WiZ und WLED) gar nicht können – dort
+  passierte nichts. Jetzt schaltet die App das Licht selbst etwa 10 Sekunden
+  lang aus und an und stellt danach den vorherigen Zustand wieder her. Neuer
+  Knopf **„Licht testen“** in den Einstellungen.
+- **Importieren aufgeräumt:** Link, Rezept-Datei und „andere App“ sind jetzt
+  ein gemeinsames Feld neben „Foto, Handschrift oder PDF“. Für Dateien gibt es
+  nur noch einen Knopf, die App erkennt selbst, was es ist.
+
 ## 2.2.0 (19.12.2026)
 
 - **Fortschrittsanzeige beim KI-Import:** Statt nur „bitte warten“ zeigt die

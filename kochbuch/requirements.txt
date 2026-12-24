@@ -6,6 +6,6 @@ websockets>=12
 recipe-scrapers>=15.0
 anthropic>=2.20
 pillow>=11
-pillow-heif>=0.18
+pi-heif>=1.1
 pypdfium2>=4.30
 yt-dlp[default]>=2026.12

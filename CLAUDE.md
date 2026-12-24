@@ -8,7 +8,7 @@ Entwickler-Schnelleinstieg, ab Abschnitt 1 folgt die Spezifikation.
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
 > Stand: 19.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), dazu
 > YouTube-Import (Version 2.1.0, 4.17) und Fortschritt/Texterkennung/lokale KI
-> (Version 2.2.0, 4.18), siehe Abschnitt 11. Add-on- und Windows-Versionsnummern
+> (Version 2.2.0, 4.18; Korrekturen 2.2.1), siehe Abschnitt 11. Add-on- und Windows-Versionsnummern
 > laufen seit 19.12.2026 auseinander (Ralf: „nicht schlimm“).
 > Die Windows-Version (4.8) liegt seit 15.12.2026 im **privaten** Repo
 > `darkwulf183/grannys-kitchen-box-windows` mit eigenen Releases.
@@ -589,7 +589,9 @@ Kindern im Vergleich zu Erwachsenen; in den Einstellungen änderbar):
   - Ton + Vibration im Browser
   - HA-**TTS-Ansage**: „Timer *Backen* ist abgelaufen.“
   - HA-**Push** aufs Handy
-  - optional **Licht** blinken lassen
+  - optional **Licht** blinken lassen – durch eigenes Aus-/Einschalten
+    (5×, danach alter Zustand per `scene.create`), **nicht** mit `flash`: das
+    ignorieren WiZ/WLED (Ralfs Lampen) stillschweigend (2.2.1)
   - Was davon passiert, ist in den Einstellungen wählbar
 
 ### 4.5 Kochzeiten aufzeichnen („Wie lange brauche ich wirklich?“)
@@ -846,6 +848,9 @@ Drei Stufen, Einstellungen → Mein Profil:
   oder Sicherungs-ZIP), Paprika (`.paprikarecipes`), Tandoor (Export-ZIP),
   Nextcloud Cookbook (Ordner-ZIP mit `recipe.json`), Copy Me That (HTML-ZIP),
   Plan to Eat (CSV). Fehlende Grundportionen rot, Pflichtbestätigung wie 4.0.
+- **Import-Seite (Ralf, 22.12.2026, 2.2.1):** nur zwei Felder nebeneinander –
+  links Foto/Handschrift/PDF, rechts Link + ein Datei-Knopf für `.granny` und
+  Exporte anderer Apps (Erkennung automatisch).
 - **Hilfe in der App** über „?“ (`#/hilfe/<thema>`) mit eigenen Screenshots
   (`static/hilfe/`), README überarbeitet.
 
@@ -868,8 +873,15 @@ Drei Stufen, Einstellungen → Mein Profil:
 - **Immer Vorschau** mit `import_hinweise` (nicht gespeichert), Grundportionen
   bestätigen wie 4.0. Quelle = Video-Link, Notiz „Aus dem YouTube-Video … von
   Kanal“, Schlagwort „YouTube“.
-- **Keine Bilder aus dem Video** – weder Vorschaubild noch Standbild
-  (Ralfs Foto-Regel; Standbild-Frage offen).
+- **Bild (Ralf, 24.12.2026, Version 2.3.0):** Das **Vorschaubild** des Videos
+  (größtes aus `videoDetails.thumbnail`, sonst `hqdefault.jpg`) kommt nur als
+  `bild_vorschlag` in die Vorschau; übernommen wird es erst mit **Haken**
+  („Vorschaubild des Videos als Rezeptfoto übernehmen“, Standard aus). Dann
+  `bild_quelle` = Video-Link, beim Speichern lokal abgelegt. Beim **Teilen als
+  .granny-Datei bleibt es draußen** (`youtube.ist_youtube_bild` in
+  `sicherung.rezept_export`); in der Sicherungs-ZIP bleibt es. Keine
+  Standbilder aus dem Video. TikTok/Instagram bewusst nicht (Ralf: nur, wenn
+  zuverlässig ohne Anmeldung – derzeit nicht).
 - **yt-dlp aktuell halten:** im Image `yt-dlp[default]` + `deno`
   (JS-Laufzeit); zusätzlich aktualisiert die App yt-dlp höchstens alle 3 Tage
   beim Start nach `<daten>/werkzeuge/yt-dlp` (pip `--no-deps --target`,
@@ -1070,7 +1082,7 @@ Bewertung/Notiz, Speichern/Verwerfen). Timer laufen **auf dem App-Server**
 (Tabelle `timer`, Prüfschleife jede Sekunde) und werden auf die HA-Timer-Helfer
 `timer.kochbuch_timer_1…n` gespiegelt (per WebSocket `timer/create` aus der App
 anlegbar). Bei Ablauf: Ereignis `kochbuch_timer_abgelaufen`, `tts.speak`,
-`notify.*` (Push, time-sensitive), optional `light.turn_on` mit `flash`;
+`notify.*` (Push, time-sensitive), optional Licht-Signal (seit 2.2.1 eigenes Blinken);
 Sensor `sensor.kochbuch_status`. Kochsitzungen nach 4.5 inkl. Statistik in der
 Übersicht und „Bei dir meist …“ im Kochmodus. Einkaufsfenster nach 4.2 mit
 Erwachsene + Kinder, Profilen, Grundvorrat, Aufrunden und `todo.add_item`.
@@ -1174,3 +1186,32 @@ YouTube noch nicht getestet** (Cloud-Umgebung kommt nicht an youtube.com).
 4.18. Module `fortschritt.py`, `texterkennung.py`, `lokale_ki.py`, Tesseract im
 Dockerfile. 12 Tests in `tests/test_2_2.py` (Tesseract echt, wenn installiert;
 Ollama simuliert). **Mit echtem Ollama noch nicht getestet.**
+
+**Fotos beim Import (22.12.2026, Version 2.2.2):** Web-Bilder lädt
+`dateien.webbild_laden` (Browser-Kennung, Rezeptseite als Referer, Bildtyp
+am Inhalt erkannt statt am Header) – für Link-Import und Editor ebenso wie
+beim Speichern aus anderen Apps. Fremdimporte übernehmen Web-Bilder aus
+schema.org `image` (Nextcloud, Mealie-JSON), Paprika `image_url` und Plan to
+Eat „Photo Url“. YouTube weiterhin ohne Bild (4.17). Tests in
+`tests/test_bilder_import.py`.
+
+**YouTube-Vorschaubild (24.12.2026, Version 2.3.0):** nach 4.17 „Bild“.
+Tests in `tests/test_youtube.py`; Vorschau-Haken im Browser geprüft.
+
+**HEIC über pi-heif (24.12.2026, Version 2.3.1):** `pi-heif` statt `pillow-heif`,
+weil dessen x265-DLL unter GPL steht und die Windows-Version Freeware ist
+(Ralf, 24.12.2026). Deshalb **keine Pakete unter GPL/AGPL** in
+`kochbuch/requirements.txt` aufnehmen; Lizenz vorher prüfen. Test mit eigenem
+Beispielbild `tests/fixtures/beispiel.heic`.
+
+**Lizenz (Ralf, 24.12.2026):** Dieses Repo steht „für den Anfang“ unter **GPL 3**
+(`LICENSE`), die Windows-Version bleibt **Freeware** mit eigenen
+Nutzungsbedingungen. Beides zugleich geht, weil aller Code bisher von Ralf bzw.
+in seinem Auftrag entstanden ist. **Beiträge anderer** erst übernehmen, wenn sie der
+Nutzung in der Windows-Version zustimmen. Veröffentlichte GPL-Stände lassen
+sich nicht zurücknehmen, spätere Versionen können anders lizenziert werden.
+
+**Geladene Modelle merken (24.12.2026, Version 2.3.2):** `lokale_ki.py` schreibt
+selbst geladene Modelle (nur lokales Ollama) in `<daten>/lokale-ki-geladen.txt`,
+eine Zeile je Modell. Der Windows-Deinstaller liest die Datei – Name und Format
+nicht ändern.

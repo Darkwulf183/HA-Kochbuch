@@ -55,6 +55,11 @@ CREATE TABLE IF NOT EXISTS timer (
 def _jetzt() -> float:
     return time.time()
 
+# Licht-Signal bei Timer-Ablauf: so oft und so lange je Zustand (≈ 10 s)
+BLINK_ANZAHL = 5
+BLINK_SEKUNDEN = 1.0
+BLINK_SZENE = "kochbuch_vor_blinken"
+
 
 class Kochen:
     def __init__(self, con: sqlite3.Connection, einstellungen: Callable[[], Einstellungen],
@@ -65,6 +70,7 @@ class Kochen:
         con.executescript(SCHEMA)
         con.commit()
         self._aufgabe: Optional[asyncio.Task] = None
+        self._blinken: Optional[asyncio.Task] = None
         self.meldungen: list[str] = []   # letzte HA-Fehler, für die Einstellungsseite
 
     # ------------------------------------------------------------ HA-Hilfen
@@ -182,9 +188,46 @@ class Kochen:
         self.con.commit()
         return self.timer_holen(tid)
 
+    # ------------------------------------------------------------ Licht
+    async def _licht_blinken(self, ha: HomeAssistant, licht: str) -> None:
+        """Licht aus- und einschalten und danach den alten Zustand herstellen.
+
+        Bewusst nicht über light.turn_on mit „flash“: Das können nur manche
+        Lampen (z. B. Hue). Bei WiZ, WLED u. a. lässt HA den Wunsch ohne
+        Fehlermeldung weg, die Lampe geht dann höchstens an.
+        """
+        z = await ha.zustand(licht)
+        if not z or z["state"] not in ("on", "off"):
+            raise HAFehler(f"Das Licht {licht} ist gerade nicht erreichbar.")
+        # Zustand samt Farbe/Helligkeit/Effekt merken (Szene nur im Speicher von HA)
+        await ha.dienst("scene", "create", {"scene_id": BLINK_SZENE, "snapshot_entities": [licht]})
+        # Keine Helligkeit vorgeben: Lampen merken sie sich fürs nächste Einschalten.
+        folge = ("turn_off", "turn_on") if z["state"] == "on" else ("turn_on", "turn_off")
+        try:
+            for _ in range(BLINK_ANZAHL):
+                for dienst in folge:
+                    await ha.dienst("light", dienst, {"entity_id": licht, "transition": 0})
+                    await asyncio.sleep(BLINK_SEKUNDEN)
+        finally:
+            await ha.dienst("scene", "turn_on", {"entity_id": f"scene.{BLINK_SZENE}"})
+            await ha.dienst("scene", "delete", {"entity_id": f"scene.{BLINK_SZENE}"})
+
+    def _blinken_starten(self, licht: str) -> asyncio.Task:
+        """Im Hintergrund blinken, damit die Timer-Uhr weiterläuft. Blinkt es
+        schon, nicht noch einmal starten (sonst würde das Blinken gemerkt)."""
+        if not self._blinken or self._blinken.done():
+            self._blinken = asyncio.create_task(self._ha_sicher(lambda ha: self._licht_blinken(ha, licht)))
+        return self._blinken
+
     async def _ablauf_melden(self, t: dict, nur: str | None = None) -> None:
-        """Ablauf melden. nur="push" schickt ausschließlich die Push-Nachricht (Test)."""
+        """Ablauf melden. nur="push"/"licht" testet ausschließlich Push bzw. Licht."""
         e = self.einstellungen()
+        if nur == "licht":
+            if e.licht_entitaet:
+                await self._blinken_starten(e.licht_entitaet)
+            else:
+                self.meldungen.append("Kein Licht ausgewählt.")
+            return
         text = e.ansage_text.replace("{name}", t["name"])
         rezept = None
         if t.get("rezept_id"):
@@ -214,7 +257,7 @@ class Kochen:
                     "title": rezept or "Granny's Kitchen Box", "message": text,
                     "data": {"push": {"sound": "default", "interruption-level": "time-sensitive"}, "tag": f"kochbuch-timer-{t['id']}"}}))
         if e.licht_aktiv and e.licht_entitaet:
-            await self._ha_sicher(lambda ha: ha.dienst("light", "turn_on", {"entity_id": e.licht_entitaet, "flash": "long"}))
+            self._blinken_starten(e.licht_entitaet)
 
     async def ablaeufe_pruefen(self) -> list[dict]:
         """Abgelaufene Timer markieren und melden. Wird jede Sekunde aufgerufen."""
@@ -250,6 +293,10 @@ class Kochen:
         if self._aufgabe:
             self._aufgabe.cancel()
             self._aufgabe = None
+        if self._blinken and not self._blinken.done():
+            # Blinken abbrechen, das Licht dabei noch zurückstellen
+            self._blinken.cancel()
+            await asyncio.gather(self._blinken, return_exceptions=True)
 
     # ------------------------------------------------------------ Sitzungen
     def _sitzung_dict(self, row) -> dict:

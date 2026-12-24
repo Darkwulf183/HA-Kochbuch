@@ -25,6 +25,8 @@ const wartezeit = (r) => r.schritte.reduce((s, x) => s + (x.timer_sekunden || 0)
 // Eigenes Foto = lokal gespeichert und ohne Web-Herkunft (bild_quelle).
 const istEigenesBild = (r) => !!r.bild && (r.bild.startsWith("api/dateien/") || r.bild.startsWith("data:image/")) && !r.bild_quelle;
 const bildDomain = (r) => domainVon(r.bild_quelle || r.quelle_url || "");
+// Nur echte Web-Adressen werden ein Link – nie z. B. „javascript:…“ aus einer fremden Rezept-Datei.
+const istWebAdresse = (url) => /^https?:\/\//i.test(url || "");
 const domainVon = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
 // ---------- Router ----------
@@ -328,7 +330,7 @@ async function zeigeRezept(id) {
           ${r.originale?.length ? `<section class="originale nicht-drucken"><h3>Original</h3><div>${r.originale.map((n) => n.endsWith(".pdf")
             ? `<a class="knopf klein" href="api/dateien/${esc(n)}" target="_blank" rel="noopener">PDF öffnen</a>`
             : `<a href="api/dateien/${esc(n)}" target="_blank" rel="noopener"><img src="api/dateien/${esc(n)}" alt="Originalfoto"></a>`).join("")}</div></section>` : ""}
-          <div class="quelle"><a class="nicht-drucken" href="api/rezepte/${r.id}/export" download>Rezept-Datei speichern</a>${r.quelle_url ? `Quelle: <a href="${esc(r.quelle_url)}" target="_blank" rel="noopener">${esc(domain)}</a>` : ""}${bildNachweis && r.quelle_url && !istEigenesBild(r) && bildDomain(r) === domain ? "" : bildNachweis ? `<span class="nur-druck">${esc(bildNachweis)}</span>` : ""}</div>
+          <div class="quelle"><a class="nicht-drucken" href="api/rezepte/${r.id}/export" download>Rezept-Datei speichern</a>${r.quelle_url ? `Quelle: ${istWebAdresse(r.quelle_url) ? `<a href="${esc(r.quelle_url)}" target="_blank" rel="noopener">${esc(domain)}</a>` : esc(r.quelle_url)}` : ""}${bildNachweis && r.quelle_url && !istEigenesBild(r) && bildDomain(r) === domain ? "" : bildNachweis ? `<span class="nur-druck">${esc(bildNachweis)}</span>` : ""}</div>
         </div>
       </article>
       ${sitzungen.length ? `
@@ -449,26 +451,21 @@ function zeigeImport() {
         <div id="lokale-ki-status"></div>
         <p id="ki-status"></p>
       </form>
-      <div class="block">
-        <h2>Aus einer Rezept-Datei</h2>
-        <p class="feldhinweis">Eine geteilte Rezept-Datei (.granny, ältere auch .json) – mit Foto, falls dabei.</p>
-        <label class="knopf datei-wahl">Datei wählen<input type="file" accept=".granny,.json,application/json,application/octet-stream" id="rezeptdatei" hidden></label>
+      <div class="block import-rest">
+        <h2>Link, Rezept-Datei oder andere App</h2>
+        <form id="link">
+          <label>Link zum Rezept <input name="url" type="url" required placeholder="https://…"></label>
+          <p class="feldhinweis">Geht mit den meisten Rezeptseiten und mit <b>YouTube-Videos</b>.</p>
+          <p class="feldhinweis" id="yt-hinweis" hidden></p>
+          <label class="check" id="yt-ki" hidden><input type="checkbox" name="ki" checked> YouTube: auch das Gesprochene mit KI auslesen (sonst nur die Videobeschreibung)</label>
+          <div><button class="haupt">Rezept laden</button></div>
+          <p id="link-status"></p>
+        </form>
+        <div class="oder"><span>oder</span></div>
+        <label class="knopf datei-wahl">Datei wählen<input type="file" id="importdatei" accept=".granny,.json,.zip,.csv,.html,.htm,.paprikarecipes,.paprikarecipe,application/json,application/zip,text/csv,application/octet-stream" hidden></label>
+        <p class="feldhinweis">Geteilte Rezept-Datei (<b>.granny</b>) oder Export aus <b>Mealie</b>, <b>Paprika</b>, <b>Tandoor</b>, <b>Nextcloud Cookbook</b>, <b>Copy Me That</b> oder <b>Plan to Eat</b>. Die App erkennt selbst, was es ist. <a href="#/hilfe/fremd">So bekommst du die Export-Datei</a></p>
+        <p id="datei-status"></p>
       </div>
-      <div class="block">
-        <h2>Aus einer anderen App</h2>
-        <p class="feldhinweis">Export-Datei aus <b>Mealie</b> (ZIP oder JSON), <b>Paprika</b> (.paprikarecipes), <b>Tandoor</b> (ZIP), <b>Nextcloud Cookbook</b> (ZIP), <b>Copy Me That</b> (ZIP mit HTML) oder <b>Plan to Eat</b> (CSV). Du siehst vorher eine Vorschau.</p>
-        <label class="knopf datei-wahl">Export-Datei wählen<input type="file" id="fremddatei" accept=".zip,.json,.csv,.html,.htm,.paprikarecipes,.paprikarecipe,application/zip,application/json,text/csv" hidden></label>
-        <p id="fremd-status"></p>
-      </div>
-      <form id="link" class="block">
-        <h2>Aus einem Link</h2>
-        <label>Link zum Rezept <input name="url" type="url" required placeholder="https://…"></label>
-        <p class="feldhinweis">Funktioniert mit den meisten Rezeptseiten (schema.org/Recipe) und mit <b>YouTube-Videos</b>.</p>
-        <p class="feldhinweis" id="yt-hinweis" hidden></p>
-        <label class="check" id="yt-ki" hidden><input type="checkbox" name="ki" checked> YouTube: auch das Gesprochene mit KI auslesen (sonst nur die Videobeschreibung)</label>
-        <div><button class="haupt">Rezept laden</button></div>
-        <p id="link-status"></p>
-      </form>
     </div>`;
 
   const vorschau = () => {
@@ -478,24 +475,27 @@ function zeigeImport() {
     document.getElementById("ki-los").disabled = !dateien.length;
     document.getElementById("ocr-los").disabled = !dateien.length;
   };
-  document.getElementById("rezeptdatei").onchange = async (ev) => {
-    let d;
-    try { d = JSON.parse(await ev.target.files[0].text()); } catch { return hinweis("Das ist keine gültige Rezept-Datei."); }
-    dateiAlsEntwurf(d);
-  };
-  document.getElementById("fremddatei").onchange = async (ev) => {
+  // Ein Knopf für alle Dateien: eigene Rezept-Datei direkt öffnen, alles andere
+  // (auch JSON aus Mealie) erkennt der Server.
+  document.getElementById("importdatei").onchange = async (ev) => {
     const datei = ev.target.files[0];
+    ev.target.value = "";
     if (!datei) return;
-    const status = document.getElementById("fremd-status");
+    const status = document.getElementById("datei-status");
     status.className = "laedt"; status.textContent = "Lese die Datei …";
-    const form = new FormData();
-    form.append("datei", datei, datei.name);
     try {
+      if (/\.(granny|json)$/i.test(datei.name)) {
+        let d = null;
+        try { d = JSON.parse(await datei.text()); } catch { /* unten gemeldet */ }
+        if (istRezeptDatei(d)) return dateiAlsEntwurf(d);
+        if (!d || /\.granny$/i.test(datei.name)) throw new Error("Das ist keine gültige Rezept-Datei.");
+      }
+      const form = new FormData();
+      form.append("datei", datei, datei.name);
       const erg = await api("import/fremd", { method: "POST", body: form });
       sessionStorage.setItem("fremdimport", JSON.stringify(erg));
       location.hash = "#/fremd";
     } catch (e) { status.className = "fehler"; status.textContent = e.message; }
-    ev.target.value = "";
   };
   document.getElementById("dateien").onchange = (ev) => { dateien.push(...ev.target.files); ev.target.value = ""; vorschau(); };
   document.getElementById("vorschau").onclick = (ev) => { const b = ev.target.closest("[data-weg]"); if (b) { dateien.splice(+b.dataset.weg, 1); vorschau(); } };
@@ -529,6 +529,7 @@ function zeigeImport() {
   document.getElementById("ki").onsubmit = (ev) => { ev.preventDefault(); dateiImport("import/ki", true); };
   document.getElementById("ocr-los").onclick = () => dateiImport("import/texterkennung", false);
   appInfo(true).then((info) => {
+    if (!document.getElementById("ocr-los")) return; // Seite schon verlassen
     // Texterkennung anbieten, wenn installiert – ohne KI auch für PDFs mit echtem Text
     const zeigen = info.texterkennung || !info.ki;
     document.getElementById("ocr-los").hidden = !zeigen;
@@ -579,16 +580,58 @@ function istYoutube(url) {
   return /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test((url || "").trim());
 }
 
+function istRezeptDatei(d) {
+  return !!d && typeof d.titel === "string" && Array.isArray(d.zutaten) && Array.isArray(d.schritte);
+}
+
+/** Rezept-Dateien kommen von anderen: nur bekannte Felder mit passendem Typ
+ *  übernehmen (keine id, kein HTML in Zahlenfeldern, keine Verweise auf eigene Dateien). */
+function rezeptDateiLesen(d) {
+  const text = (x) => (typeof x === "string" ? x : typeof x === "number" ? String(x) : "");
+  const zahl = (x) => { const n = typeof x === "string" ? Number(x.trim().replace(",", ".") || NaN) : x; return typeof n === "number" && isFinite(n) && n >= 0 ? n : null; };
+  const objekte = (liste) => liste.filter((x) => x && typeof x === "object");
+  // Fehlende, ungültige oder doppelte IDs durch die nächste freie ersetzen – sonst überschreiben sich Zeilen im Editor.
+  const eindeutig = (liste, gueltig, neueId) => {
+    const ids = liste.map((x) => text(x.id)), vergeben = new Set(ids.filter((id) => gueltig.test(id))), gesehen = new Set();
+    return ids.map((id) => {
+      if (!gueltig.test(id) || gesehen.has(id)) { let n = 1; while (vergeben.has(neueId(n))) n++; id = neueId(n); vergeben.add(id); }
+      gesehen.add(id);
+      return id;
+    });
+  };
+  const zutaten = objekte(d.zutaten), schritte = objekte(d.schritte);
+  const zutatIds = eindeutig(zutaten, /^\d{4}$/, (n) => String(n).padStart(4, "0"));
+  const schrittIds = eindeutig(schritte, /./, (n) => `s${n}`);
+  const gp = zahl(d.grund_portionen);
+  const entwurf = {
+    titel: d.titel, beschreibung: text(d.beschreibung), notizen: text(d.notizen),
+    grund_portionen: gp >= 1 ? Math.round(gp) : null, portionen_einheit: text(d.portionen_einheit) || "Personen",
+    quelle_url: text(d.quelle_url) || null, bild: null, bild_quelle: null, tags: (Array.isArray(d.tags) ? d.tags : []).map(text).filter(Boolean),
+    kochbuch_ids: [], originale: [], art: d.art === "mischung" ? "mischung" : "gericht",
+    zutaten: zutaten.map((z, i) => ({
+      id: zutatIds[i],
+      menge: zahl(z.menge), einheit: text(z.einheit) || null, name: text(z.name),
+      ...(typeof z.lebensmittel === "string" ? { lebensmittel: z.lebensmittel } : {}),
+    })),
+    schritte: schritte.map((s, i) => ({
+      id: schrittIds[i], titel: text(s.titel), text: text(s.text),
+      timer_sekunden: zahl(s.timer_sekunden) >= 1 ? Math.round(zahl(s.timer_sekunden)) : null,
+    })),
+  };
+  if (text(d.bild_daten).startsWith("data:image/")) entwurf.bild = d.bild_daten;
+  else if (istWebAdresse(text(d.bild))) entwurf.bild = d.bild;
+  if (entwurf.bild) entwurf.bild_quelle = text(d.bild_quelle) || null;
+  return entwurf;
+}
+
 /** Inhalt einer .granny-Datei als Entwurf in den Editor (mit Bestätigung der Portionen). */
 function dateiAlsEntwurf(d) {
-  if (!d || typeof d.titel !== "string" || !Array.isArray(d.zutaten) || !Array.isArray(d.schritte)) {
+  if (!istRezeptDatei(d)) {
     hinweis("Das ist keine gültige Rezept-Datei.");
     location.hash = "#/import";
     return;
   }
-  const { format, bild_daten, ...rest } = d;
-  const entwurf = { portionen_einheit: "Personen", beschreibung: "", notizen: "", tags: [], kochbuch_ids: [], originale: [], ...rest };
-  if (bild_daten && String(bild_daten).startsWith("data:image/")) entwurf.bild = bild_daten;
+  const entwurf = rezeptDateiLesen(d);
   try { sessionStorage.setItem("entwurf", JSON.stringify(entwurf)); }
   catch { delete entwurf.bild; sessionStorage.setItem("entwurf", JSON.stringify(entwurf)); hinweis("Foto zu groß – Rezept ohne Foto übernommen"); }
   if (location.hash === "#/entwurf") route(); else location.hash = "#/entwurf";
@@ -651,7 +694,7 @@ async function zeigeEditor(vorlage, ausImport = false) {
         <div class="portionen-zeile">
           <button type="button" data-a="p-minus" aria-label="Weniger">−</button>
           <input name="grund_portionen" type="number" min="1" step="1" inputmode="numeric" required aria-label="Grundportionen"
-                 value="${r.grund_portionen ?? ""}" class="${r.grund_portionen ? "" : "pflicht-fehlt"}">
+                 value="${esc(r.grund_portionen ?? "")}" class="${r.grund_portionen ? "" : "pflicht-fehlt"}">
           <button type="button" data-a="p-plus" aria-label="Mehr">+</button>
           <select name="portionen_einheit" aria-label="Bezeichnung">${einheitenAuswahl(r.portionen_einheit)}</select>
         </div>
@@ -664,7 +707,7 @@ async function zeigeEditor(vorlage, ausImport = false) {
     return `
       <div class="zeile-zutat" data-zid="${esc(z.id)}">
         <span class="id">{${esc(z.id)}}</span>
-        <input data-f="menge" type="text" inputmode="decimal" placeholder="Menge" aria-label="Menge" value="${z.menge ?? ""}">
+        <input data-f="menge" type="text" inputmode="decimal" placeholder="Menge" aria-label="Menge" value="${esc(z.menge ?? "")}">
         <select data-f="einheit" aria-label="Einheit">${EINHEITEN.map((e) => `<option value="${e}" ${e === (z.einheit || "") ? "selected" : ""}>${e || "Stück"}</option>`).join("")}</select>
         <input class="name" data-f="name" placeholder="Name, z. B. Zwiebel, fein gerieben" aria-label="Name" value="${esc(z.name)}">
         <button type="button" class="symbol" data-a="z-weg" title="Zutat entfernen" aria-label="Zutat entfernen">✕</button>
@@ -698,6 +741,9 @@ async function zeigeEditor(vorlage, ausImport = false) {
     return `
       <div class="block">
         <h2>Bild</h2>
+        ${r.bild_vorschlag ? `<label class="check vorschaubild-wahl"><input type="checkbox" data-a="vorschaubild" ${r.bild === r.bild_vorschlag ? "checked" : ""}>
+          <span>Vorschaubild des Videos als Rezeptfoto übernehmen<br><span class="feldhinweis">Das Bild gehört dem Kanal. Es wird mit Quellenangabe gezeigt und beim Teilen als Rezept-Datei weggelassen.</span></span></label>
+          ${r.bild === r.bild_vorschlag ? "" : `<img class="bild-vorschau vorschlag" src="${esc(r.bild_vorschlag)}" alt="Vorschaubild des Videos" referrerpolicy="no-referrer">`}` : ""}
         ${r.bild ? `<img class="bild-vorschau" src="${esc(r.bild)}" alt="" referrerpolicy="no-referrer">
           <p class="feldhinweis">${istEigenesBild(r) ? "Eigenes Foto" : `Bild aus dem Netz${bildDomain(r) ? ` (${esc(bildDomain(r))})` : ""} – wird mit Quellenangabe gezeigt und gedruckt.`}</p>` : '<p class="feldhinweis">Noch kein Bild. Ein Foto vom fertigen Gericht macht auch den Ausdruck schöner.</p>'}
         <div class="grund-aktionen">
@@ -849,6 +895,12 @@ async function zeigeEditor(vorlage, ausImport = false) {
         }
         zeichnen();
       }
+      if (ev.target.dataset.a === "vorschaubild") {
+        einlesen();
+        if (ev.target.checked) { r.bild = r.bild_vorschlag; r.bild_quelle = r.bild_vorschlag_quelle; }
+        else if (r.bild === r.bild_vorschlag) { r.bild = null; r.bild_quelle = null; }
+        zeichnen();
+      }
       if (ev.target.dataset.a === "bild" && ev.target.files[0]) {
         einlesen();
         const form = new FormData();
@@ -987,7 +1039,7 @@ async function zeigeEditor(vorlage, ausImport = false) {
       zutaten: r.zutaten.filter((z) => z.name),
       schritte: r.schritte.filter((s) => s.titel || s.text).map((s, i) => ({ ...s, titel: s.titel || `Schritt ${i + 1}` })),
     };
-    for (const k of ["portionen_quelle", "quelle_domain", "unsicher", "ki_dienst", "ki_versuche", "_variante", "analyse", "warnungen", "quelle_app", "import_hinweise"]) delete daten[k];
+    for (const k of ["portionen_quelle", "quelle_domain", "unsicher", "ki_dienst", "ki_versuche", "_variante", "analyse", "warnungen", "quelle_app", "import_hinweise", "bild_vorschlag", "bild_vorschlag_quelle"]) delete daten[k];
     try {
       const gespeichert = neu
         ? await api("rezepte", { method: "POST", body: daten })

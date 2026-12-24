@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from datetime import date
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -17,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from . import fortschritt, importer, ki, texterkennung, youtube
 from .lokale_ki import LokaleKI
-from .dateien import Dateiablage, DateiFehler
+from .dateien import MAX_WEBBILD, Dateiablage, DateiFehler, webbild_laden
 from .db import Datenbank
 from .einstellungen import Einstellungen, EinstellungsSpeicher
 from .ha import HAFehler, HomeAssistant
@@ -99,7 +100,46 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.2.0", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.3.4", lifespan=lebenszyklus)
+
+LOKALE_NAMEN = {"127.0.0.1", "localhost", "::1"}
+
+
+def _fremder_zugriff(request: Request) -> bool:
+    """Kommt die Anfrage von einer fremden Webseite im Browser? (2.3.3, http im Heimnetz seit 2.3.4)
+
+    - Überall: ändernde Anfragen, die der Browser selbst als „cross-site“ meldet.
+      Bei einfachem http im Heimnetz (Tablet, Docker) schickt er diese Angabe nicht;
+      dann muss die Herkunft (Origin) zur aufgerufenen Adresse passen.
+    - Windows-Version: Sie hat keine Anmeldung und lauscht nur auf diesem Rechner,
+      darum gilt nur eine lokale Adresse als Host und Herkunft. Das verhindert auch,
+      dass eine Webseite ihren Namen auf 127.0.0.1 umbiegt (DNS-Rebinding).
+    Im Add-on wird der Host nicht geprüft: dort kommen die Aufrufe unter vielen
+    Namen an (Ingress, Add-on-Hostname, Tablet)."""
+    aendernd = request.method not in ("GET", "HEAD", "OPTIONS")
+    kopf = request.headers
+    herkunft = kopf.get("origin")
+    if aendernd and kopf.get("sec-fetch-site") == "cross-site":
+        return True
+    if os.environ.get("KOCHBUCH_MODUS") != "windows":
+        # Ingress ist ausgenommen: HA prüft dort selbst die Anmeldung und reicht
+        # nicht unbedingt den ursprünglichen Host durch. X-Ingress-Path und
+        # X-Forwarded-Host kann eine fremde Webseite nicht setzen (CORS-Vorabfrage).
+        if not aendernd or not herkunft or "sec-fetch-site" in kopf or "x-ingress-path" in kopf:
+            return False
+        weitergeleitet = kopf.get("x-forwarded-host", "").split(",")
+        eigene = {request.url.hostname, *(urlparse(f"//{h.strip()}").hostname for h in weitergeleitet if h.strip())}
+        return urlparse(herkunft).hostname not in eigene
+    if request.url.hostname not in LOKALE_NAMEN:
+        return True
+    return bool(aendernd and herkunft and urlparse(herkunft).hostname not in LOKALE_NAMEN)
+
+
+@app.middleware("http")
+async def nur_eigene_oberflaeche(request: Request, weiter):
+    if _fremder_zugriff(request):
+        return JSONResponse(status_code=403, content={"detail": "Zugriff von einer fremden Webseite abgelehnt."})
+    return await weiter(request)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
@@ -160,9 +200,6 @@ async def rezept(rid: int, request: Request):
     return _mit_analyse(request, _rezept(request, rid))
 
 
-MAX_WEBBILD = 10 * 1024 * 1024
-
-
 async def _bild_lokal(request: Request, daten: RezeptEingabe) -> None:
     """Web-Bild einmalig herunterladen und lokal ablegen: so bleibt es erhalten,
     auch wenn die Quelle verschwindet, und der Ausdruck braucht kein Internet.
@@ -181,20 +218,10 @@ async def _bild_lokal(request: Request, daten: RezeptEingabe) -> None:
         except (ValueError, DateiFehler, OSError):
             daten.bild = None
         return
-    if not url.startswith(("http://", "https://")):
+    lokal = await webbild_laden(url, request.app.state.dateien, request.app.state.bild_transport, daten.quelle_url)
+    if not lokal:
         return
-    try:
-        async with httpx.AsyncClient(timeout=15, follow_redirects=True,
-                                     transport=request.app.state.bild_transport,
-                                     headers={"User-Agent": "HA-Kochbuch/1.0"}) as c:
-            antwort = await c.get(url)
-        typ = antwort.headers.get("content-type", "").split(";")[0].strip()
-        if antwort.status_code != 200 or not typ.startswith("image/") or len(antwort.content) > MAX_WEBBILD:
-            return
-        name, _, _ = request.app.state.dateien.speichern(antwort.content, typ)
-    except (httpx.HTTPError, DateiFehler, OSError, ValueError):
-        return
-    daten.bild = f"api/dateien/{name}"
+    daten.bild = lokal
     daten.bild_quelle = daten.bild_quelle or url
 
 

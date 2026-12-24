@@ -216,9 +216,17 @@ button.chip:hover { color: var(--text); }
 .unsicher { background: var(--gelb-bg); border: 1px solid var(--gelb-rand); color: var(--gelb); border-radius: 14px; padding: 10px 16px; margin-bottom: 14px; }
 .unsicher ul { margin: 6px 0 0; padding-left: 18px; }
 .bild-vorschau { max-width: 100%; max-height: 240px; border-radius: 14px; object-fit: cover; }
+.bild-vorschau.vorschlag { opacity: .55; max-height: 160px; margin-top: 8px; }
+.vorschaubild-wahl { align-items: flex-start; margin-bottom: 10px; }
 .datei-wahl { cursor: pointer; }
-.import-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
-.import-raster form { gap: 12px; }
+.import-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: stretch; }
+.import-raster .block, .import-raster form { gap: 12px; align-content: start; }
+.import-raster p { margin: 0; }
+.import-raster [hidden], .import-raster p:empty, .import-raster div:empty { display: none; }
+.import-raster .datei-wahl { justify-self: start; }
+.import-rest form { display: grid; }
+.oder { display: flex; align-items: center; gap: 12px; color: var(--grau); font-size: 14px; }
+.oder::before, .oder::after { content: ""; flex: 1; border-top: 1px solid var(--linie); }
 .vorschau-bilder { display: flex; flex-wrap: wrap; gap: 10px; }
 .vorschau-bilder figure { margin: 0; position: relative; width: 100px; }
 .vorschau-bilder img, .vorschau-bilder .pdf { width: 100px; height: 100px; object-fit: cover; border-radius: 10px; display: grid; place-items: center; background: var(--flaeche); color: var(--grau); }

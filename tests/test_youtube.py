@@ -95,8 +95,9 @@ def test_ohne_ki_aus_der_beschreibung():
     assert e["zutaten"][6] == {"id": "0007", "menge": 1, "einheit": "TL", "name": "Salz"}
     assert "{0002}" in e["schritte"][0]["text"]  # Platzhalter gesetzt
     assert e["schritte"][2]["timer_sekunden"] == 1200
-    # kein Bild aus dem Video (Vorschaubild/Standbild)
-    assert e["bild"] is None and "ytimg" not in json.dumps(e)
+    # Vorschaubild nur als Vorschlag – übernommen wird es erst mit Haken in der Vorschau
+    assert e["bild"] is None and e["bild_vorschlag"] == "https://i.ytimg.com/vi/x/hq.jpg"
+    assert e["bild_vorschlag_quelle"] == "https://www.youtube.com/watch?v=44GSyPL-FvY"
     assert e["quelle_url"] == "https://www.youtube.com/watch?v=44GSyPL-FvY"
     assert "Kochkanal" in e["notizen"] and "YouTube" in e["tags"]
     assert e["import_hinweise"][0].startswith("Ohne KI übernommen")
@@ -233,3 +234,44 @@ def test_videoseite_ohne_daten():
     with pytest.raises(youtube.importer.ImportFehler) as f:
         asyncio.run(youtube.video_laden("44GSyPL-FvY", yt_transport("<html>Bitte zustimmen</html>")))
     assert "keine Videodaten" in str(f.value)
+
+
+def test_vorschaubild_groesstes_und_ersatz():
+    details = {"thumbnail": {"thumbnails": [{"url": "https://i.ytimg.com/a.jpg", "width": 120, "height": 90},
+                                            {"url": "https://i.ytimg.com/b.jpg", "width": 1280, "height": 720},
+                                            {"url": "http://unsicher/c.jpg", "width": 4000, "height": 3000}]}}
+    assert youtube.vorschaubild(details, "44GSyPL-FvY") == "https://i.ytimg.com/b.jpg"
+    assert youtube.vorschaubild({}, "44GSyPL-FvY") == "https://i.ytimg.com/vi/44GSyPL-FvY/hqdefault.jpg"
+
+
+def test_vorschaubild_mit_haken_speichern_aber_nicht_teilen(client):
+    """Mit Haken: Bild wird lokal gespeichert, Quelle = Video. In der .granny-Datei fehlt es."""
+    import app.main as main
+
+    main.app.state.web_transport = yt_transport(seite())
+    main.app.state.bild_transport = httpx.MockTransport(
+        lambda req: httpx.Response(200, content=_jpg(), headers={"content-type": "image/jpeg"}))
+    e = client.post("/api/import/link", json={"url": "https://youtu.be/44GSyPL-FvY"}).json()
+    # so macht es die Vorschau beim Haken
+    e["bild"], e["bild_quelle"] = e.pop("bild_vorschlag"), e.pop("bild_vorschlag_quelle")
+    e["portionen_bestaetigt"] = True
+    for k in ("import_hinweise", "portionen_quelle", "quelle_domain"):
+        e.pop(k)
+    r = client.post("/api/rezepte", json=e).json()
+    assert r["bild"].startswith("api/dateien/") and r["bild_quelle"] == "https://www.youtube.com/watch?v=44GSyPL-FvY"
+    export = client.get(f"/api/rezepte/{r['id']}/export").json()
+    assert "bild" not in export and "bild_daten" not in export and "bild_quelle" not in export
+    # eigenes Foto wird weiterhin mitgegeben
+    r["bild_quelle"] = None
+    client.put(f"/api/rezepte/{r['id']}", json=r)
+    assert "bild_daten" in client.get(f"/api/rezepte/{r['id']}/export").json()
+
+
+def _jpg() -> bytes:
+    import io
+
+    from PIL import Image
+
+    b = io.BytesIO()
+    Image.new("RGB", (40, 30), "red").save(b, "JPEG")
+    return b.getvalue()

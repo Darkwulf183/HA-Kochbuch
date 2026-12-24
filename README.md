@@ -69,7 +69,7 @@ seit 15.12.2026 getrennt gepflegt.
 **YouTube-Import (2.1)**
 - YouTube-Link einfügen: ohne KI wird das Rezept aus der Videobeschreibung
   übernommen, mit KI auch die Anleitung aus dem Gesprochenen (Untertitel).
-  Immer mit Vorschau; Bilder aus dem Video werden nicht übernommen.
+  Immer mit Vorschau; das Vorschaubild des Videos auf Wunsch per Haken.
 
 **Umzug aus anderen Apps**
 - Import aus **Mealie, Paprika, Tandoor, Nextcloud Cookbook, Copy Me That
@@ -114,7 +114,7 @@ seit 15.12.2026 getrennt gepflegt.
 
 **Rezepte teilen**
 - Als `.granny`-Datei mit Foto per WhatsApp, E-Mail usw. oder als Text;
-  Empfänger importieren die Datei über „Aus einer Rezept-Datei“
+  Empfänger importieren die Datei über „Importieren → Datei wählen“
 
 **Sicherung und Export** (Stufe 5)
 - Komplette Sicherung als ZIP (ohne API-Keys/Tokens), Einspielen ergänzt nur
@@ -224,6 +224,14 @@ kochbuch/             das Add-on (config.yaml, Dockerfile, App)
     static/           PWA (Vanilla JS, kein Build-Schritt), hilfe/ = Screenshots
 tests/                pytest, inkl. HA-Simulator (fake_ha.py)
 ```
+
+## Lizenz
+
+Copyright © 2026 Ralf N. Dieses Projekt (das Home-Assistant-Add-on) steht unter
+der **GNU General Public License, Version 3** – siehe [`LICENSE`](LICENSE). Die
+Nutzung erfolgt ohne Gewährleistung. Die Windows-Version ist ein eigenes
+Produkt desselben Rechteinhabers und wird als Freeware unter eigenen
+Bedingungen herausgegeben.
 
 ## Mitwirkende
 
