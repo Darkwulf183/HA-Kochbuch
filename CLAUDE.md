@@ -1129,3 +1129,8 @@ Nutzungsbedingungen. Beides zugleich geht, weil aller Code bisher von Ralf bzw.
 in seinem Auftrag entstanden ist. **Beiträge anderer** erst übernehmen, wenn sie der
 Nutzung in der Windows-Version zustimmen. Veröffentlichte GPL-Stände lassen
 sich nicht zurücknehmen, spätere Versionen können anders lizenziert werden.
+
+**Geladene Modelle merken (24.12.2026, Version 2.3.2):** `lokale_ki.py` schreibt
+selbst geladene Modelle (nur lokales Ollama) in `<daten>/lokale-ki-geladen.txt`,
+eine Zeile je Modell. Der Windows-Deinstaller liest die Datei – Name und Format
+nicht ändern.

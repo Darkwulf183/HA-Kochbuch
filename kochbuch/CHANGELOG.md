@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.3.2 (24.12.2026)
+
+- Vorbereitung für die Windows-Version: Die App merkt sich, welche Modelle sie
+  selbst in Ollama auf dem eigenen PC geladen hat, damit sie sich beim
+  Deinstallieren wieder entfernen lassen. Im Add-on ändert sich nichts.
+
 ## 2.3.1 (24.12.2026)
 
 - **iPhone-Fotos (HEIC):** Zum Lesen nutzt die App jetzt einen schlankeren
