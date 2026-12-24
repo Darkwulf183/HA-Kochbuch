@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Callable, Optional
@@ -29,7 +30,43 @@ DATEI = "lokale-ki.json"
 # Modell). Der Windows-Deinstaller bietet genau diese zum Entfernen an.
 GELADEN = "lokale-ki-geladen.txt"
 STANDARD_URL = "http://localhost:11434"
+EIGENER_PC = (STANDARD_URL, "http://127.0.0.1:11434")
 WARTEN_AUF_OLLAMA = 180  # Sekunden – Ollama startet nach der Installation erst noch
+STANDARD_MODELL = "qwen3-vl"
+# Pausen vor dem nächsten Versuch bei Netzfehlern; geht es zwischendurch voran,
+# zählt es wieder von vorn. Ollama setzt angefangene Downloads fort.
+PAUSEN = (15, 30, 60, 120, 300, 300)
+
+_ZERTIFIKAT = ("x509", "certificate")
+_DNS = ("no such host", "server misbehaving", "lookup ")
+_NETZ = ("max retries exceeded", "timeout", "timed out", "deadline exceeded", "connection re", "forcibly closed",
+         "eof", "dial tcp", "unreachable", "tls:")
+
+
+class Netzfehler(RuntimeError):
+    """Vorübergehender Fehler beim Herunterladen – ein neuer Versuch lohnt sich."""
+
+    def __init__(self, text: str, detail: str = ""):
+        super().__init__(text)
+        self.detail = detail
+
+
+def _fehler(meldung: str) -> RuntimeError:
+    """Meldung von Ollama einordnen: Netzfehler verständlich machen, Rest unverändert."""
+    m = meldung.lower()
+    if any(x in m for x in _ZERTIFIKAT):
+        text = ("Die sichere Verbindung zum Ollama-Server wurde abgelehnt, weil Windows bzw. der Server das Zertifikat "
+                "nicht kennt. Meist steckt ein Virenscanner mit HTTPS-Prüfung, eine Sperre im Router oder eine "
+                "gestörte Internetverbindung dahinter.")
+    elif any(x in m for x in _DNS):
+        text = ("Die Adresse des Ollama-Servers wurde nicht gefunden. Meist ist die Internetverbindung kurz weg "
+                "oder ein DNS-Filter (z. B. Pi-hole) sperrt sie.")
+    elif any(x in m for x in _NETZ):
+        text = "Die Internetverbindung wurde beim Herunterladen unterbrochen."
+    else:
+        return RuntimeError(f"Ollama: {meldung}")
+    # Download-Adressen enthalten eine lange Signatur, die niemandem hilft
+    return Netzfehler(text, re.sub(r"\?[^\s\"]+", "", meldung)[:400])
 
 
 class LokaleKI:
@@ -51,6 +88,11 @@ class LokaleKI:
             return None
         return d if isinstance(d, dict) and d.get("modell") else None
 
+    def standard_modell(self, url: str) -> str:
+        """Modell, wenn keins genannt ist: auf dem eigenen PC das vom Setup zur Hardware gewählte."""
+        w = self.wunsch()
+        return w["modell"] if w and url.rstrip("/") in EIGENER_PC else STANDARD_MODELL
+
     def _wunsch_merken(self, **neu) -> None:
         d = self.wunsch() or {}
         d.update(neu)
@@ -60,7 +102,7 @@ class LokaleKI:
             log.warning("lokale-ki.json nicht schreibbar: %s", e)
 
     def _geladen_merken(self, modell: str, url: str) -> None:
-        if url not in (STANDARD_URL, "http://127.0.0.1:11434"):
+        if url not in EIGENER_PC:
             return  # fremder Server – dort räumt die App nichts auf
         try:
             bisher = self.geladen.read_text(encoding="utf-8").split() if self.geladen.exists() else []
@@ -79,7 +121,9 @@ class LokaleKI:
     # ------------------------------------------------------------ Laden
     def starten(self, modell: str, url: str = STANDARD_URL, automatisch: bool = False) -> dict:
         if self.task and not self.task.done():
-            return self.status()
+            if self.zustand.get("status") != "pausiert":
+                return self.status()
+            self.task.cancel()  # wartet nur auf den nächsten Versuch → sofort neu starten
         self.zustand = {"status": "startet", "modell": modell, "url": url, "automatisch": automatisch,
                         "text": "Warte auf Ollama …", "geladen": 0, "gesamt": 0, "start": time.time()}
         self.task = asyncio.create_task(self._ablauf(modell, url.rstrip("/"), automatisch))
@@ -99,6 +143,8 @@ class LokaleKI:
             z["sekunden"] = round(time.time() - self.zustand["start"])
         w = self.wunsch()
         z["vom_setup"] = bool(w)
+        z["naechster_start"] = bool(w and not w.get("fertig"))  # beim_start versucht es erneut
+        z["setup_modell"] = w["modell"] if w else ""
         return z
 
     def _client(self, timeout) -> httpx.AsyncClient:
@@ -130,7 +176,7 @@ class LokaleKI:
         async with self._client(httpx.Timeout(None, connect=10)) as c:
             async with c.stream("POST", f"{url}/api/pull", json={"model": modell, "stream": True}) as r:
                 if r.status_code >= 400:
-                    raise RuntimeError(f"Ollama: Fehler {r.status_code}: {(await r.aread())[:200].decode('utf-8', 'replace')}")
+                    raise _fehler(f"Fehler {r.status_code}: {(await r.aread())[:200].decode('utf-8', 'replace')}")
                 async for zeile in r.aiter_lines():
                     if not zeile.strip():
                         continue
@@ -139,7 +185,7 @@ class LokaleKI:
                     except ValueError:
                         continue
                     if d.get("error"):
-                        raise RuntimeError(f"Ollama: {d['error']}")
+                        raise _fehler(str(d["error"]))
                     if d.get("digest") and d.get("total"):
                         teile[d["digest"]] = (int(d.get("completed") or 0), int(d["total"]))
                     self.zustand.update(
@@ -147,7 +193,28 @@ class LokaleKI:
                         geladen=sum(a for a, _ in teile.values()), gesamt=sum(b for _, b in teile.values()))
                     if d.get("status") == "success":
                         return
-        raise RuntimeError("Der Download wurde unterbrochen – er wird beim nächsten Start fortgesetzt.")
+        raise Netzfehler("Der Download wurde unterbrochen.")
+
+    async def _ziehen_mit_geduld(self, url: str, modell: str) -> None:
+        """Wie _ziehen, probiert es bei Netzfehlern nach einer Pause weiter."""
+        versuch, bester = 0, 0
+        while True:
+            self.zustand.update(status="laedt", text="Modell wird heruntergeladen", detail="")
+            try:
+                return await self._ziehen(url, modell)
+            except (Netzfehler, httpx.TransportError) as e:
+                fehler = e if isinstance(e, Netzfehler) else Netzfehler("Ollama hat die Verbindung beendet.", str(e))
+            if self.zustand["geladen"] > bester:
+                versuch, bester = 0, self.zustand["geladen"]
+            if versuch >= len(PAUSEN):
+                raise fehler
+            pause = PAUSEN[versuch]
+            versuch += 1
+            log.warning("Modell laden: %s (%s) – neuer Versuch in %s s", fehler, fehler.detail, pause)
+            dauer = f"{pause} Sekunden" if pause < 60 else "1 Minute" if pause == 60 else f"{pause // 60} Minuten"
+            self.zustand.update(status="pausiert", detail=fehler.detail,
+                                text=f"{fehler} Nächster Versuch in {dauer}, Geladenes bleibt erhalten.")
+            await asyncio.sleep(pause)
 
     async def _ablauf(self, modell: str, url: str, automatisch: bool) -> None:
         try:
@@ -158,9 +225,9 @@ class LokaleKI:
                 if await self._vorhanden(url, m):
                     modell = m
                     break
-                self.zustand.update(status="laedt", modell=m, text="Modell wird heruntergeladen")
+                self.zustand.update(modell=m)
                 try:
-                    await self._ziehen(url, m)
+                    await self._ziehen_mit_geduld(url, m)
                     self._geladen_merken(m, url)
                     modell = m
                     break
@@ -169,7 +236,8 @@ class LokaleKI:
                         continue  # z. B. kein „-instruct“-Tag → Standard-Tag versuchen
                     raise
             eingetragen = self._eintragen(modell, url)
-            if automatisch:
+            # Auch nach „Modell in Ollama laden“: sonst käme beim nächsten Start noch das Setup-Modell dazu
+            if automatisch or (self.wunsch() and url in EIGENER_PC):
                 self._wunsch_merken(fertig=True, modell=modell)
             self.zustand.update(status="fertig", modell=modell, text=eingetragen)
             log.info("Lokale KI bereit: %s (%s)", modell, eingetragen)
@@ -177,7 +245,7 @@ class LokaleKI:
             raise
         except Exception as e:  # noqa: BLE001 – Fehler landen in der Anzeige
             log.warning("Lokale KI einrichten fehlgeschlagen: %s", e)
-            self.zustand.update(status="fehler", text=str(e))
+            self.zustand.update(status="fehler", text=str(e), detail=getattr(e, "detail", ""))
 
     def _eintragen(self, modell: str, url: str) -> str:
         e = self.einst_laden()

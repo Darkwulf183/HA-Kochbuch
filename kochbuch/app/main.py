@@ -100,7 +100,7 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.3.4", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.3.5", lifespan=lebenszyklus)
 
 LOKALE_NAMEN = {"127.0.0.1", "localhost", "::1"}
 
@@ -513,7 +513,7 @@ async def import_texterkennung(request: Request, dateien: list[UploadFile] = Fil
 # ---------------------------------------------------------------- Lokale KI (Ollama, 2.2)
 
 class ModellLaden(BaseModel):
-    modell: str = Field(min_length=1, max_length=120)
+    modell: str = Field("", max_length=120)  # leer = passendes Standardmodell
     url: str = ""
 
 
@@ -526,10 +526,11 @@ async def lokale_ki_status(request: Request):
 async def lokale_ki_laden(a: ModellLaden, request: Request):
     """Modell in Ollama laden (Fortschritt über GET /api/lokale-ki) und eintragen."""
     lk: LokaleKI = request.app.state.lokale_ki
-    url = (a.url or _einst(request).ki_basis_url or "http://localhost:11434").strip()
+    e = _einst(request)
+    url = (a.url or (e.ki_basis_url if e.ki_anbieter == "ollama" else "") or "http://localhost:11434").strip()
     if not url.startswith(("http://", "https://")):
         raise HTTPException(422, "Bitte eine Server-Adresse wie http://localhost:11434 angeben.")
-    return lk.starten(a.modell.strip(), url)
+    return lk.starten(a.modell.strip() or lk.standard_modell(url), url)
 
 
 @app.get("/api/ki/anbieter")

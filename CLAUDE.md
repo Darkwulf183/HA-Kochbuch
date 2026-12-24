@@ -1225,3 +1225,10 @@ sich nicht zurücknehmen, spätere Versionen können anders lizenziert werden.
 selbst geladene Modelle (nur lokales Ollama) in `<daten>/lokale-ki-geladen.txt`,
 eine Zeile je Modell. Der Windows-Deinstaller liest die Datei – Name und Format
 nicht ändern.
+
+**Lokale KI bei Netzfehlern (24.12.2026, Version 2.3.5):** Netzfehler von Ollama
+(DNS, Zertifikat, Abbruch) erkennt `lokale_ki._fehler` am Text; die App versucht es
+nach Pausen (`PAUSEN`, Status `pausiert`) weiter und zeigt eine verständliche
+Meldung, das Original steht aufklappbar in `detail` (Adressen ohne Signatur).
+Leeres Modell bei `POST /api/lokale-ki/laden` = auf dem eigenen PC das Modell
+aus `lokale-ki.json`, sonst `qwen3-vl`. Zertifikatsprüfung **nie** abschalten.

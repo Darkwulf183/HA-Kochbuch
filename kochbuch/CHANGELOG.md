@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.3.5 (24.12.2026)
+
+- **Lokale KI (Ollama) gibt bei Netzfehlern nicht mehr sofort auf:** Bricht das
+  Herunterladen des Modells ab, versucht es die App mehrmals von selbst weiter.
+  Schon Geladenes bleibt erhalten.
+- „Modell in Ollama laden“ nimmt in der Windows-Version jetzt das Modell, das
+  das Setup für den PC ausgesucht hat, statt immer des großen Standardmodells.
+- Fehlermeldungen sagen verständlich, woran es liegt. Die technische Meldung
+  lässt sich aufklappen.
+
 ## 2.3.4 (24.12.2026)
 
 - **Sicherheit:** Der Schutz vor Änderungen durch fremde Webseiten griff nicht,

@@ -391,18 +391,19 @@ export async function lokaleKiAnzeigen(el, immer = false) {
     if (!el.isConnected) return false;
     let z;
     try { z = await api("lokale-ki"); } catch { return false; }
-    const laeuft = ["startet", "wartet", "laedt"].includes(z.status);
+    const laeuft = ["startet", "wartet", "laedt", "pausiert"].includes(z.status);
     if (!laeuft && !(immer && z.status !== "aus") && !(z.status === "fehler" && z.vom_setup)) { el.innerHTML = ""; return false; }
     let inhalt = "";
+    const detail = z.detail ? `<details class="feldhinweis"${el.querySelector("details")?.open ? " open" : ""}><summary>Technische Meldung</summary>${esc(z.detail)}</details>` : "";
     if (laeuft) {
       const teil = z.gesamt ? `${gb(z.geladen)} von ${gb(z.gesamt)} GB` : "";
       inhalt = `<b>Lokale KI wird eingerichtet</b> (Modell ${esc(z.modell || "")})<br>${esc(z.text || "")}${teil ? ` – ${teil}` : ""}
         ${z.gesamt ? `<progress max="${z.gesamt}" value="${z.geladen}"></progress>` : ""}
-        <span class="feldhinweis">Das läuft im Hintergrund weiter. Bis es fertig ist, geht der KI-Import mit einem anderen Dienst oder per Texterkennung.</span>`;
+        <span class="feldhinweis">Das läuft im Hintergrund weiter. Bis es fertig ist, geht der KI-Import mit einem anderen Dienst oder per Texterkennung.</span>${detail}`;
     } else if (z.status === "fertig") {
       inhalt = `<b>Lokale KI bereit</b> (Modell ${esc(z.modell || "")}). ${esc(z.text || "")}`;
     } else if (z.status === "fehler") {
-      inhalt = `<b>Lokale KI: Einrichten hat nicht geklappt.</b> ${esc(z.text || "")} – Beim nächsten Start der App wird es erneut versucht.`;
+      inhalt = `<b>Lokale KI: Einrichten hat nicht geklappt.</b> ${esc(z.text || "")}<br>${z.naechster_start ? "Beim nächsten Start der App wird es erneut versucht. Sofort geht es" : "Noch einmal versuchen:"} unter Einstellungen → Lokale KI mit „Modell in Ollama laden“.${detail}`;
     }
     el.innerHTML = `<div class="lokale-ki">${inhalt}</div>`;
     return laeuft;

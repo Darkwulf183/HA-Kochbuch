@@ -254,3 +254,76 @@ def test_lokale_ki_endpunkte(client):
     assert client.get("/api/lokale-ki").json()["status"] == "aus"
     r = client.post("/api/lokale-ki/laden", json={"modell": "qwen3-vl", "url": "ftp://x"})
     assert r.status_code == 422
+
+
+X509 = 'pull model manifest: Get "https://registry.ollama.ai/v2/x": tls: failed to verify certificate: x509: certificate signed by unknown authority'
+DNS = 'max retries exceeded: Get "https://abc.r2.cloudflarestorage.com/data?X-Amz-Signature=geheim": lookup abc.r2.cloudflarestorage.com: no such host'
+
+
+class WackligesOllama(FakeOllama):
+    """Die ersten Downloads scheitern mit den angegebenen Meldungen."""
+
+    def __init__(self, fehler):
+        super().__init__()
+        self.fehler = list(fehler)
+
+    def __call__(self, req):
+        if req.url.path == "/api/pull" and self.fehler:
+            self.gezogen.append(json.loads(req.content)["model"])
+            return httpx.Response(200, content=json.dumps({"error": self.fehler.pop(0)}).encode())
+        return super().__call__(req)
+
+
+def test_lokale_ki_netzfehler_neuer_versuch(tmp_path, monkeypatch):
+    from app import lokale_ki
+
+    monkeypatch.setattr(lokale_ki, "PAUSEN", (0, 0))
+    (tmp_path / "lokale-ki.json").write_text('{"modell": "qwen3-vl:2b-instruct"}', encoding="utf-8")
+    fake = WackligesOllama([X509, DNS])
+    lk, _ = _lokale_ki(tmp_path, fake)
+
+    async def ablauf():
+        lk.beim_start()
+        await lk.task
+
+    asyncio.run(ablauf())
+    assert lk.status()["status"] == "fertig" and not lk.status()["detail"]
+    assert fake.gezogen == ["qwen3-vl:2b-instruct"] * 3
+
+
+def test_lokale_ki_netzfehler_bleibt(tmp_path, monkeypatch):
+    from app import lokale_ki
+
+    monkeypatch.setattr(lokale_ki, "PAUSEN", (0,))
+    fake = WackligesOllama([DNS] * 5)
+    lk, _ = _lokale_ki(tmp_path, fake)
+
+    async def ablauf():
+        lk.starten("qwen3-vl:2b")
+        await lk.task
+
+    asyncio.run(ablauf())
+    s = lk.status()
+    assert s["status"] == "fehler" and "nicht gefunden" in s["text"] and len(fake.gezogen) == 2
+    assert "no such host" in s["detail"] and "geheim" not in s["detail"]
+    assert s["naechster_start"] is False  # von Hand gestartet, kein Auftrag vom Setup
+
+
+def test_lokale_ki_knopf_nimmt_setup_modell(tmp_path):
+    """Knopf während der Pause: sofort neu, mit dem Modell vom Setup; danach ist der Auftrag erledigt."""
+    (tmp_path / "lokale-ki.json").write_text('{"modell": "qwen3-vl:2b-instruct"}', encoding="utf-8")
+    fake = WackligesOllama([X509])
+    lk, _ = _lokale_ki(tmp_path, fake)
+    assert lk.standard_modell("http://localhost:11434/") == "qwen3-vl:2b-instruct"
+    assert lk.standard_modell("http://nas:11434") == "qwen3-vl"
+
+    async def ablauf():
+        lk.beim_start()
+        while lk.status()["status"] != "pausiert":
+            await asyncio.sleep(0.01)
+        assert "Zertifikat" in lk.status()["text"] and lk.status()["naechster_start"] is True
+        lk.starten(lk.standard_modell("http://localhost:11434"))
+        await lk.task
+
+    asyncio.run(ablauf())
+    assert lk.status()["status"] == "fertig" and lk.status()["naechster_start"] is False

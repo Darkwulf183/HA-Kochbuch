@@ -8,7 +8,7 @@ const GEHEIM = "••••••••";
 export async function zeigeEinstellungen() {
   app.onclick = null;
   app.innerHTML = '<p class="laedt">Lade Einstellungen …</p>';
-  const [e, status, anbieter, info] = await Promise.all([api("einstellungen"), api("ha/status"), api("ki/anbieter"), appInfo()]);
+  const [e, status, anbieter, info, lokaleKi] = await Promise.all([api("einstellungen"), api("ha/status"), api("ki/anbieter"), appInfo(), api("lokale-ki")]);
   // Windows-Version ohne HA: alles rund um Home Assistant eingeklappt statt Fehlermeldungen
   const ohne = ohneHA(info) && !status.eingerichtet;
   const ha = { tts: [], media: [], licht: [], todo: [], notify: [] };
@@ -133,7 +133,7 @@ export async function zeigeEinstellungen() {
         <h2>Lokale KI (Ollama)</h2>
         <p class="feldhinweis">Ollama läuft auf deinem Rechner bzw. Server – Fotos verlassen dein Heimnetz nicht. Ohne passende Grafikkarte dauert ein Rezeptfoto einige Minuten.${info.modus === "windows" ? " Ollama selbst installierst du am einfachsten mit dem Häkchen „Lokale KI“ im Setup von Granny's Kitchen Box." : ""}</p>
         <div class="knopfzeile"><button type="button" data-a="ollama-laden">Modell in Ollama laden</button></div>
-        <p class="feldhinweis">Lädt das oben bei Ollama eingetragene Modell (sonst ${esc(anbieter.ollama?.modell || "qwen3-vl")}) herunter und trägt Ollama als KI-Dienst ein – bzw. als Ersatz-Dienst, wenn schon ein anderer Dienst eingerichtet ist.</p>
+        <p class="feldhinweis">Lädt das oben bei Ollama eingetragene Modell (sonst ${lokaleKi.setup_modell ? `das vom Setup für diesen PC gewählte: ${esc(lokaleKi.setup_modell)}` : esc(anbieter.ollama?.modell || "qwen3-vl")}) herunter und trägt Ollama als KI-Dienst ein – bzw. als Ersatz-Dienst, wenn schon ein anderer Dienst eingerichtet ist.</p>
         <div id="lokale-ki-einst"></div>
       </div>
       <p class="feldhinweis">Der API-Key wird nur auf deinem Server gespeichert. Fotos werden zum Auslesen an den gewählten Dienst geschickt – bei Ollama bleibt alles im Heimnetz.</p>
@@ -255,7 +255,7 @@ export async function zeigeEinstellungen() {
         const haupt = f.ki_anbieter.value === "ollama";
         const ersatz = f.ki_ersatz_anbieter.value === "ollama";
         const p = haupt || !ersatz ? "ki_" : "ki_ersatz_";
-        const modell = (haupt || ersatz ? f[`${p}modell`].value.trim() : "") || anbieter.ollama?.modell || "qwen3-vl";
+        const modell = (haupt || ersatz ? f[`${p}modell`].value.trim() : "");  // leer = Server wählt das passende
         const url = haupt || ersatz ? f[`${p}basis_url`].value.trim() : "";
         await api("lokale-ki/laden", { method: "POST", body: { modell, url } });
         lokaleKiAnzeigen(document.getElementById("lokale-ki-einst"), true);
