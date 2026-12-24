@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.3.0 (24.12.2026)
+
+- **YouTube-Import mit Foto:** In der Vorschau gibt es jetzt den Haken
+  „Vorschaubild des Videos als Rezeptfoto übernehmen“. Du entscheidest bei
+  jedem Import selbst. Mit Haken wird das Bild in der App gespeichert und mit
+  Quellenangabe (youtube.com) gezeigt und gedruckt.
+- Beim **Teilen als Rezept-Datei** (.granny) bleibt so ein Video-Vorschaubild
+  draußen, weil es dem Kanal gehört. Eigene Fotos werden wie bisher
+  mitgeschickt.
+
 ## 2.2.2 (22.12.2026)
 
 - **Rezeptfotos beim Import aus Links kommen zuverlässiger an:** Viele

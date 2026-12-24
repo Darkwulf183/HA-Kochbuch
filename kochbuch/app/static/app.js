@@ -701,6 +701,9 @@ async function zeigeEditor(vorlage, ausImport = false) {
     return `
       <div class="block">
         <h2>Bild</h2>
+        ${r.bild_vorschlag ? `<label class="check vorschaubild-wahl"><input type="checkbox" data-a="vorschaubild" ${r.bild === r.bild_vorschlag ? "checked" : ""}>
+          <span>Vorschaubild des Videos als Rezeptfoto übernehmen<br><span class="feldhinweis">Das Bild gehört dem Kanal. Es wird mit Quellenangabe gezeigt und beim Teilen als Rezept-Datei weggelassen.</span></span></label>
+          ${r.bild === r.bild_vorschlag ? "" : `<img class="bild-vorschau vorschlag" src="${esc(r.bild_vorschlag)}" alt="Vorschaubild des Videos" referrerpolicy="no-referrer">`}` : ""}
         ${r.bild ? `<img class="bild-vorschau" src="${esc(r.bild)}" alt="" referrerpolicy="no-referrer">
           <p class="feldhinweis">${istEigenesBild(r) ? "Eigenes Foto" : `Bild aus dem Netz${bildDomain(r) ? ` (${esc(bildDomain(r))})` : ""} – wird mit Quellenangabe gezeigt und gedruckt.`}</p>` : '<p class="feldhinweis">Noch kein Bild. Ein Foto vom fertigen Gericht macht auch den Ausdruck schöner.</p>'}
         <div class="grund-aktionen">
@@ -852,6 +855,12 @@ async function zeigeEditor(vorlage, ausImport = false) {
         }
         zeichnen();
       }
+      if (ev.target.dataset.a === "vorschaubild") {
+        einlesen();
+        if (ev.target.checked) { r.bild = r.bild_vorschlag; r.bild_quelle = r.bild_vorschlag_quelle; }
+        else if (r.bild === r.bild_vorschlag) { r.bild = null; r.bild_quelle = null; }
+        zeichnen();
+      }
       if (ev.target.dataset.a === "bild" && ev.target.files[0]) {
         einlesen();
         const form = new FormData();
@@ -990,7 +999,7 @@ async function zeigeEditor(vorlage, ausImport = false) {
       zutaten: r.zutaten.filter((z) => z.name),
       schritte: r.schritte.filter((s) => s.titel || s.text).map((s, i) => ({ ...s, titel: s.titel || `Schritt ${i + 1}` })),
     };
-    for (const k of ["portionen_quelle", "quelle_domain", "unsicher", "ki_dienst", "ki_versuche", "_variante", "analyse", "warnungen", "quelle_app", "import_hinweise"]) delete daten[k];
+    for (const k of ["portionen_quelle", "quelle_domain", "unsicher", "ki_dienst", "ki_versuche", "_variante", "analyse", "warnungen", "quelle_app", "import_hinweise", "bild_vorschlag", "bild_vorschlag_quelle"]) delete daten[k];
     try {
       const gespeichert = neu
         ? await api("rezepte", { method: "POST", body: daten })

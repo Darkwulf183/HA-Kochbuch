@@ -194,6 +194,10 @@ def rezept_export(r: dict, dateiordner: Optional[Path] = None) -> dict:
     aus["schritte"] = [{k: v for k, v in s.items() if v is not None} for s in r["schritte"]]
     aus["format"] = "grannys-kitchen-box-rezept"
     bild = r.get("bild") or ""
+    from .youtube import ist_youtube_bild  # noqa: PLC0415
+
+    if ist_youtube_bild(r.get("bild_quelle")) or ist_youtube_bild(bild):
+        bild = ""  # fremdes Video-Vorschaubild nicht weitergeben (2.3)
     if bild.startswith(("http://", "https://")):
         aus["bild"] = bild
     elif dateiordner is not None and bild.startswith("api/dateien/"):

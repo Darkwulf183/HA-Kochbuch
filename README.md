@@ -69,7 +69,7 @@ seit 15.12.2026 getrennt gepflegt.
 **YouTube-Import (2.1)**
 - YouTube-Link einfügen: ohne KI wird das Rezept aus der Videobeschreibung
   übernommen, mit KI auch die Anleitung aus dem Gesprochenen (Untertitel).
-  Immer mit Vorschau; Bilder aus dem Video werden nicht übernommen.
+  Immer mit Vorschau; das Vorschaubild des Videos auf Wunsch per Haken.
 
 **Umzug aus anderen Apps**
 - Import aus **Mealie, Paprika, Tandoor, Nextcloud Cookbook, Copy Me That

@@ -792,8 +792,15 @@ Drei Stufen, Einstellungen → Mein Profil:
 - **Immer Vorschau** mit `import_hinweise` (nicht gespeichert), Grundportionen
   bestätigen wie 4.0. Quelle = Video-Link, Notiz „Aus dem YouTube-Video … von
   Kanal“, Schlagwort „YouTube“.
-- **Keine Bilder aus dem Video** – weder Vorschaubild noch Standbild
-  (Ralfs Foto-Regel; Standbild-Frage offen).
+- **Bild (Ralf, 24.12.2026, Version 2.3.0):** Das **Vorschaubild** des Videos
+  (größtes aus `videoDetails.thumbnail`, sonst `hqdefault.jpg`) kommt nur als
+  `bild_vorschlag` in die Vorschau; übernommen wird es erst mit **Haken**
+  („Vorschaubild des Videos als Rezeptfoto übernehmen“, Standard aus). Dann
+  `bild_quelle` = Video-Link, beim Speichern lokal abgelegt. Beim **Teilen als
+  .granny-Datei bleibt es draußen** (`youtube.ist_youtube_bild` in
+  `sicherung.rezept_export`); in der Sicherungs-ZIP bleibt es. Keine
+  Standbilder aus dem Video. TikTok/Instagram bewusst nicht (Ralf: nur, wenn
+  zuverlässig ohne Anmeldung – derzeit nicht).
 - **yt-dlp aktuell halten:** im Image `yt-dlp[default]` + `deno`
   (JS-Laufzeit); zusätzlich aktualisiert die App yt-dlp höchstens alle 3 Tage
   beim Start nach `<daten>/werkzeuge/yt-dlp` (pip `--no-deps --target`,
@@ -1106,3 +1113,6 @@ beim Speichern aus anderen Apps. Fremdimporte übernehmen Web-Bilder aus
 schema.org `image` (Nextcloud, Mealie-JSON), Paprika `image_url` und Plan to
 Eat „Photo Url“. YouTube weiterhin ohne Bild (4.17). Tests in
 `tests/test_bilder_import.py`.
+
+**YouTube-Vorschaubild (24.12.2026, Version 2.3.0):** nach 4.17 „Bild“.
+Tests in `tests/test_youtube.py`; Vorschau-Haken im Browser geprüft.
