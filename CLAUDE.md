@@ -81,10 +81,14 @@ docker compose up -d --build             # Docker-Variante, Daten in ./daten
 ### Versionen und Release (Ralfs Ablauf)
 - **Pflicht vor jedem größeren Release** (neue Funktionen, also x.Y.0 oder
   X.0.0; nicht bei reinen Korrekturen x.y.Z), Wunsch Ralf 24.12.2026:
-  1. `/security-review` über alle Änderungen seit dem letzten größeren Release
-  2. `/code-review high --fix` über dieselben Änderungen
-  3. Funde beheben, `pytest -q` erneut laufen lassen, erst dann Version
-     erhöhen und auf main pushen. Was offen bleibt, im CHANGELOG nennen.
+  1. `/security-review` über alle Änderungen seit dem letzten größeren Release,
+     Funde beheben
+  2. danach `/code-review high --fix` über dieselben Änderungen (prüft so auch
+     die Sicherheits-Korrekturen mit). **Nacheinander, nicht gleichzeitig:**
+     `--fix` ändert Dateien, beide Läufe würden sich sonst in die Quere kommen.
+  3. `pytest -q` erneut laufen lassen, erst dann Version erhöhen und auf main
+     pushen. **Vorher nichts von diesem Release auf main pushen.** Was offen
+     bleibt, im CHANGELOG nennen.
 - Neue Version = `version` in `kochbuch/config.yaml` **und** `version=` in
   `FastAPI(...)` in `main.py` erhöhen, Abschnitt `## <version> (Datum)` oben
   in `kochbuch/CHANGELOG.md` (wird zum Release-Text). Bei Änderungen an
