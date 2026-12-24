@@ -25,3 +25,18 @@ def test_windows_nur_vom_eigenen_rechner(client, monkeypatch):
     assert client.get("/api/einstellungen", headers={"Host": "boese.example"}).status_code == 403
     assert client.post("/api/kochbuecher", json={"name": "X"},
                        headers={"Host": "127.0.0.1:8099", "Origin": "https://boese.example"}).status_code == 403
+
+
+def test_http_im_heimnetz_ohne_sec_fetch(client):
+    """Bei http (kein localhost) schickt der Browser kein Sec-Fetch-Site – dann zählt Origin."""
+    lan = {"Host": "192.168.1.5:8099"}
+    for herkunft in ("https://boese.example", "null"):
+        assert client.post("/api/kochbuecher", json={"name": "X"}, headers={**lan, "Origin": herkunft}).status_code == 403
+    assert client.get("/api/kochbuecher").json() == []
+    erlaubt = [
+        {**lan, "Origin": "http://192.168.1.5:8099"},                                     # Tablet direkt
+        {"Host": "app:8099", "X-Forwarded-Host": "kochen.lan", "Origin": "http://kochen.lan"},      # Reverse-Proxy
+        {"Host": "app:8099", "X-Ingress-Path": "/api/hassio_ingress/x", "Origin": "http://ha.lan:8123"},  # HA-Seitenleiste
+    ]
+    for i, kopf in enumerate(erlaubt):
+        assert client.post("/api/kochbuecher", json={"name": f"K{i}"}, headers=kopf).status_code == 201

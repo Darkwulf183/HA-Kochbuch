@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.3.4 (24.12.2026)
+
+- **Sicherheit:** Der Schutz vor Änderungen durch fremde Webseiten griff nicht,
+  wenn die App im Heimnetz direkt über http geöffnet war (Docker oder
+  freigegebener Port 8099). Jetzt gilt er auch dort. Wer einen eigenen
+  Reverse-Proxy ohne https nutzt, muss den Namen als `Host` oder
+  `X-Forwarded-Host` weitergeben, sonst lehnt die App das Speichern ab.
+- Rezept-Dateien mit fehlenden oder doppelten internen Nummern überschreiben
+  beim Öffnen keine Zutaten oder Schritte mehr.
+
 ## 2.3.3 (24.12.2026)
 
 - **Sicherheit, bitte aktualisieren:** Eine manipulierte Rezept-Datei (.granny

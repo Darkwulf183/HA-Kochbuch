@@ -590,19 +590,31 @@ function rezeptDateiLesen(d) {
   const text = (x) => (typeof x === "string" ? x : typeof x === "number" ? String(x) : "");
   const zahl = (x) => { const n = typeof x === "string" ? Number(x.trim().replace(",", ".") || NaN) : x; return typeof n === "number" && isFinite(n) && n >= 0 ? n : null; };
   const objekte = (liste) => liste.filter((x) => x && typeof x === "object");
+  // Fehlende, ungültige oder doppelte IDs durch die nächste freie ersetzen – sonst überschreiben sich Zeilen im Editor.
+  const eindeutig = (liste, gueltig, neueId) => {
+    const ids = liste.map((x) => text(x.id)), vergeben = new Set(ids.filter((id) => gueltig.test(id))), gesehen = new Set();
+    return ids.map((id) => {
+      if (!gueltig.test(id) || gesehen.has(id)) { let n = 1; while (vergeben.has(neueId(n))) n++; id = neueId(n); vergeben.add(id); }
+      gesehen.add(id);
+      return id;
+    });
+  };
+  const zutaten = objekte(d.zutaten), schritte = objekte(d.schritte);
+  const zutatIds = eindeutig(zutaten, /^\d{4}$/, (n) => String(n).padStart(4, "0"));
+  const schrittIds = eindeutig(schritte, /./, (n) => `s${n}`);
   const gp = zahl(d.grund_portionen);
   const entwurf = {
     titel: d.titel, beschreibung: text(d.beschreibung), notizen: text(d.notizen),
     grund_portionen: gp >= 1 ? Math.round(gp) : null, portionen_einheit: text(d.portionen_einheit) || "Personen",
     quelle_url: text(d.quelle_url) || null, bild: null, bild_quelle: null, tags: (Array.isArray(d.tags) ? d.tags : []).map(text).filter(Boolean),
     kochbuch_ids: [], originale: [], art: d.art === "mischung" ? "mischung" : "gericht",
-    zutaten: objekte(d.zutaten).map((z, i) => ({
-      id: /^\d{4}$/.test(text(z.id)) ? text(z.id) : String(i + 1).padStart(4, "0"),
+    zutaten: zutaten.map((z, i) => ({
+      id: zutatIds[i],
       menge: zahl(z.menge), einheit: text(z.einheit) || null, name: text(z.name),
       ...(typeof z.lebensmittel === "string" ? { lebensmittel: z.lebensmittel } : {}),
     })),
-    schritte: objekte(d.schritte).map((s, i) => ({
-      id: text(s.id) || `s${i + 1}`, titel: text(s.titel), text: text(s.text),
+    schritte: schritte.map((s, i) => ({
+      id: schrittIds[i], titel: text(s.titel), text: text(s.text),
       timer_sekunden: zahl(s.timer_sekunden) >= 1 ? Math.round(zahl(s.timer_sekunden)) : null,
     })),
   };

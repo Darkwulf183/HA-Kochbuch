@@ -100,28 +100,38 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.3.3", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.3.4", lifespan=lebenszyklus)
 
 LOKALE_NAMEN = {"127.0.0.1", "localhost", "::1"}
 
 
 def _fremder_zugriff(request: Request) -> bool:
-    """Kommt die Anfrage von einer fremden Webseite im Browser? (2.3.3)
+    """Kommt die Anfrage von einer fremden Webseite im Browser? (2.3.3, http im Heimnetz seit 2.3.4)
 
     - Überall: ändernde Anfragen, die der Browser selbst als „cross-site“ meldet.
+      Bei einfachem http im Heimnetz (Tablet, Docker) schickt er diese Angabe nicht;
+      dann muss die Herkunft (Origin) zur aufgerufenen Adresse passen.
     - Windows-Version: Sie hat keine Anmeldung und lauscht nur auf diesem Rechner,
       darum gilt nur eine lokale Adresse als Host und Herkunft. Das verhindert auch,
       dass eine Webseite ihren Namen auf 127.0.0.1 umbiegt (DNS-Rebinding).
     Im Add-on wird der Host nicht geprüft: dort kommen die Aufrufe unter vielen
     Namen an (Ingress, Add-on-Hostname, Tablet)."""
     aendernd = request.method not in ("GET", "HEAD", "OPTIONS")
-    if aendernd and request.headers.get("sec-fetch-site") == "cross-site":
+    kopf = request.headers
+    herkunft = kopf.get("origin")
+    if aendernd and kopf.get("sec-fetch-site") == "cross-site":
         return True
     if os.environ.get("KOCHBUCH_MODUS") != "windows":
-        return False
+        # Ingress ist ausgenommen: HA prüft dort selbst die Anmeldung und reicht
+        # nicht unbedingt den ursprünglichen Host durch. X-Ingress-Path und
+        # X-Forwarded-Host kann eine fremde Webseite nicht setzen (CORS-Vorabfrage).
+        if not aendernd or not herkunft or "sec-fetch-site" in kopf or "x-ingress-path" in kopf:
+            return False
+        weitergeleitet = kopf.get("x-forwarded-host", "").split(",")
+        eigene = {request.url.hostname, *(urlparse(f"//{h.strip()}").hostname for h in weitergeleitet if h.strip())}
+        return urlparse(herkunft).hostname not in eigene
     if request.url.hostname not in LOKALE_NAMEN:
         return True
-    herkunft = request.headers.get("origin")
     return bool(aendernd and herkunft and urlparse(herkunft).hostname not in LOKALE_NAMEN)
 
 
