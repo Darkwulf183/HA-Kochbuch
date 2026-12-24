@@ -216,7 +216,7 @@ export async function zeigeEinstellungen() {
       for (const n of ["anbieter", "modell", "basis_url"]) f[`${p}${n}`].value = neu[`${p}${n}`];
     }
   }
-  const ollamaStand = () => lokaleKiAnzeigen(document.getElementById("lokale-ki-einst"), true, ollamaNachziehen);
+  const ollamaStand = (gestartet = false) => lokaleKiAnzeigen(document.getElementById("lokale-ki-einst"), true, ollamaNachziehen, gestartet);
 
   async function speichern(still = false) {
     const neu = await api("einstellungen", { method: "PUT", body: sammeln() });
@@ -272,12 +272,16 @@ export async function zeigeEinstellungen() {
       } else if (b.dataset.a === "ollama-laden") {
         await speichern(true);
         await api("lokale-ki/laden", { method: "POST", body: ollamaFelder() });
-        ollamaStand();
+        ollamaStand(true);
       } else if (b.dataset.a === "ollama-test") {
         // Ohne Speichern: getestet wird, was gerade in den Feldern steht
         const ziel = ollamaFelder();
-        // Eingetragen, aber ohne Modell: der Import nimmt dann das Standardmodell, also auch der Test
-        if ([f.ki_anbieter.value, f.ki_ersatz_anbieter.value].includes("ollama")) ziel.modell ||= anbieter.ollama.modell;
+        // Eingetragen, aber Modell oder Adresse leer: der Import nimmt dann den Standard, also auch der Test
+        // (eine leere Adresse würde der Server sonst durch die zuletzt gespeicherte ersetzen)
+        if ([f.ki_anbieter.value, f.ki_ersatz_anbieter.value].includes("ollama")) {
+          ziel.modell ||= anbieter.ollama.modell;
+          ziel.url ||= anbieter.ollama.url;
+        }
         const s = document.getElementById("ollama-status");
         const fs = fortschrittStarten(s, "Test wird gestartet");
         try {

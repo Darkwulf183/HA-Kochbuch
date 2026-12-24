@@ -384,11 +384,11 @@ export function fortschrittStarten(el, erster = "Wird hochgeladen") {
 }
 
 /** Lokale KI (Windows-Setup mit Häkchen bzw. Modell-Download): Stand anzeigen, solange er läuft (2.2).
- *  beiFertig wird aufgerufen, wenn ein laufendes Einrichten geklappt hat. */
-export async function lokaleKiAnzeigen(el, immer = false, beiFertig = null) {
+ *  beiFertig wird aufgerufen, wenn ein laufendes Einrichten geklappt hat. lief = true: gerade per
+ *  Knopf gestartet – ist das Modell schon da, kann es vor der ersten Abfrage fertig sein. */
+export async function lokaleKiAnzeigen(el, immer = false, beiFertig = null, lief = false) {
   if (!el) return;
   const gb = (b) => (b / 1e9).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  let lief = false;
   const malen = async () => {
     if (!el.isConnected) return false;
     let z;

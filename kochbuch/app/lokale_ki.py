@@ -191,7 +191,7 @@ class LokaleKI:
             tipp = " Unter Windows: Startmenü → Ollama." if url in EIGENER_PC else ""
             raise ki.KIFehler(f"Ollama antwortet nicht unter {url}. Läuft Ollama?{tipp}") from e
         if modell not in namen and f"{modell}:latest" not in namen:
-            if self.task and not self.task.done():
+            if self._wird_geladen(modell, url):
                 raise ki.KIFehler("Ollama läuft, aber das Modell wird gerade noch heruntergeladen. "
                                   "Bitte danach noch einmal testen.")
             da = f"Vorhanden: {', '.join(namen)}." if namen else "Es ist noch kein Modell geladen."
@@ -209,6 +209,15 @@ class LokaleKI:
         if "ollama" not in (e.ki_anbieter, e.ki_ersatz_anbieter):
             text += " Ollama ist noch nicht als KI-Dienst gespeichert."
         return text
+
+    def _wird_geladen(self, modell: str, url: str) -> bool:
+        """Lädt die App gerade genau dieses Modell auf diesen Server? „-instruct“ zählt nicht,
+        weil _ablauf notfalls auf das Modell ohne diesen Zusatz ausweicht."""
+        if not self.task or self.task.done():
+            return False
+        z = self.zustand
+        return (z.get("url", "").rstrip("/") == url
+                and z.get("modell", "").removesuffix("-instruct") == modell.removesuffix("-instruct"))
 
     async def _rechnet_auf(self, url: str, modell: str) -> str:
         """Grafikkarte oder Prozessor? Nur ein Zusatz – fehlt die Angabe, bleibt er weg."""

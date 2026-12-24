@@ -385,3 +385,28 @@ def test_ollama_testen_fehler(client):
     r = _ollama_test(client, ChatOllama({"qwen3-vl:latest"}, status=500))
     assert "Beispielbild" in r.json()["detail"] and "system memory" in r.json()["detail"]
     assert _ollama_test(client, ChatOllama(), url="ftp://x").status_code == 422
+
+
+def test_ollama_testen_waehrend_download(tmp_path):
+    """„Wird gerade heruntergeladen“ nur für das Modell, das wirklich geladen wird."""
+    from app import ki
+
+    lk, _ = _lokale_ki(tmp_path, WackligesOllama([X509]))
+
+    async def meldung(modell, url="http://localhost:11434"):
+        try:
+            return await lk.testen(modell, url)
+        except ki.KIFehler as e:
+            return str(e)
+
+    async def ablauf():
+        lk.starten("qwen3-vl:2b-instruct", "http://localhost:11434/")
+        while lk.status()["status"] != "pausiert":
+            await asyncio.sleep(0.01)
+        assert "gerade noch heruntergeladen" in await meldung("qwen3-vl:2b-instruct")
+        assert "gerade noch heruntergeladen" in await meldung("qwen3-vl:2b")
+        assert "llava:7b fehlt" in await meldung("llava:7b")
+        assert "qwen3-vl:2b fehlt" in await meldung("qwen3-vl:2b", "http://nas:11434")
+        await lk.stoppen()
+
+    asyncio.run(ablauf())
