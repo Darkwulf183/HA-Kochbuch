@@ -25,6 +25,8 @@ const wartezeit = (r) => r.schritte.reduce((s, x) => s + (x.timer_sekunden || 0)
 // Eigenes Foto = lokal gespeichert und ohne Web-Herkunft (bild_quelle).
 const istEigenesBild = (r) => !!r.bild && (r.bild.startsWith("api/dateien/") || r.bild.startsWith("data:image/")) && !r.bild_quelle;
 const bildDomain = (r) => domainVon(r.bild_quelle || r.quelle_url || "");
+// Nur echte Web-Adressen werden ein Link – nie z. B. „javascript:…“ aus einer fremden Rezept-Datei.
+const istWebAdresse = (url) => /^https?:\/\//i.test(url || "");
 const domainVon = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
 // ---------- Router ----------
@@ -328,7 +330,7 @@ async function zeigeRezept(id) {
           ${r.originale?.length ? `<section class="originale nicht-drucken"><h3>Original</h3><div>${r.originale.map((n) => n.endsWith(".pdf")
             ? `<a class="knopf klein" href="api/dateien/${esc(n)}" target="_blank" rel="noopener">PDF öffnen</a>`
             : `<a href="api/dateien/${esc(n)}" target="_blank" rel="noopener"><img src="api/dateien/${esc(n)}" alt="Originalfoto"></a>`).join("")}</div></section>` : ""}
-          <div class="quelle"><a class="nicht-drucken" href="api/rezepte/${r.id}/export" download>Rezept-Datei speichern</a>${r.quelle_url ? `Quelle: <a href="${esc(r.quelle_url)}" target="_blank" rel="noopener">${esc(domain)}</a>` : ""}${bildNachweis && r.quelle_url && !istEigenesBild(r) && bildDomain(r) === domain ? "" : bildNachweis ? `<span class="nur-druck">${esc(bildNachweis)}</span>` : ""}</div>
+          <div class="quelle"><a class="nicht-drucken" href="api/rezepte/${r.id}/export" download>Rezept-Datei speichern</a>${r.quelle_url ? `Quelle: ${istWebAdresse(r.quelle_url) ? `<a href="${esc(r.quelle_url)}" target="_blank" rel="noopener">${esc(domain)}</a>` : esc(r.quelle_url)}` : ""}${bildNachweis && r.quelle_url && !istEigenesBild(r) && bildDomain(r) === domain ? "" : bildNachweis ? `<span class="nur-druck">${esc(bildNachweis)}</span>` : ""}</div>
         </div>
       </article>
       ${sitzungen.length ? `
@@ -582,6 +584,34 @@ function istRezeptDatei(d) {
   return !!d && typeof d.titel === "string" && Array.isArray(d.zutaten) && Array.isArray(d.schritte);
 }
 
+/** Rezept-Dateien kommen von anderen: nur bekannte Felder mit passendem Typ
+ *  übernehmen (keine id, kein HTML in Zahlenfeldern, keine Verweise auf eigene Dateien). */
+function rezeptDateiLesen(d) {
+  const text = (x) => (typeof x === "string" ? x : typeof x === "number" ? String(x) : "");
+  const zahl = (x) => { const n = typeof x === "string" ? Number(x.trim().replace(",", ".") || NaN) : x; return typeof n === "number" && isFinite(n) && n >= 0 ? n : null; };
+  const objekte = (liste) => liste.filter((x) => x && typeof x === "object");
+  const gp = zahl(d.grund_portionen);
+  const entwurf = {
+    titel: d.titel, beschreibung: text(d.beschreibung), notizen: text(d.notizen),
+    grund_portionen: gp >= 1 ? Math.round(gp) : null, portionen_einheit: text(d.portionen_einheit) || "Personen",
+    quelle_url: text(d.quelle_url) || null, bild: null, bild_quelle: null, tags: (Array.isArray(d.tags) ? d.tags : []).map(text).filter(Boolean),
+    kochbuch_ids: [], originale: [], art: d.art === "mischung" ? "mischung" : "gericht",
+    zutaten: objekte(d.zutaten).map((z, i) => ({
+      id: /^\d{4}$/.test(text(z.id)) ? text(z.id) : String(i + 1).padStart(4, "0"),
+      menge: zahl(z.menge), einheit: text(z.einheit) || null, name: text(z.name),
+      ...(typeof z.lebensmittel === "string" ? { lebensmittel: z.lebensmittel } : {}),
+    })),
+    schritte: objekte(d.schritte).map((s, i) => ({
+      id: text(s.id) || `s${i + 1}`, titel: text(s.titel), text: text(s.text),
+      timer_sekunden: zahl(s.timer_sekunden) >= 1 ? Math.round(zahl(s.timer_sekunden)) : null,
+    })),
+  };
+  if (text(d.bild_daten).startsWith("data:image/")) entwurf.bild = d.bild_daten;
+  else if (istWebAdresse(text(d.bild))) entwurf.bild = d.bild;
+  if (entwurf.bild) entwurf.bild_quelle = text(d.bild_quelle) || null;
+  return entwurf;
+}
+
 /** Inhalt einer .granny-Datei als Entwurf in den Editor (mit Bestätigung der Portionen). */
 function dateiAlsEntwurf(d) {
   if (!istRezeptDatei(d)) {
@@ -589,9 +619,7 @@ function dateiAlsEntwurf(d) {
     location.hash = "#/import";
     return;
   }
-  const { format, bild_daten, ...rest } = d;
-  const entwurf = { portionen_einheit: "Personen", beschreibung: "", notizen: "", tags: [], kochbuch_ids: [], originale: [], ...rest };
-  if (bild_daten && String(bild_daten).startsWith("data:image/")) entwurf.bild = bild_daten;
+  const entwurf = rezeptDateiLesen(d);
   try { sessionStorage.setItem("entwurf", JSON.stringify(entwurf)); }
   catch { delete entwurf.bild; sessionStorage.setItem("entwurf", JSON.stringify(entwurf)); hinweis("Foto zu groß – Rezept ohne Foto übernommen"); }
   if (location.hash === "#/entwurf") route(); else location.hash = "#/entwurf";
@@ -654,7 +682,7 @@ async function zeigeEditor(vorlage, ausImport = false) {
         <div class="portionen-zeile">
           <button type="button" data-a="p-minus" aria-label="Weniger">−</button>
           <input name="grund_portionen" type="number" min="1" step="1" inputmode="numeric" required aria-label="Grundportionen"
-                 value="${r.grund_portionen ?? ""}" class="${r.grund_portionen ? "" : "pflicht-fehlt"}">
+                 value="${esc(r.grund_portionen ?? "")}" class="${r.grund_portionen ? "" : "pflicht-fehlt"}">
           <button type="button" data-a="p-plus" aria-label="Mehr">+</button>
           <select name="portionen_einheit" aria-label="Bezeichnung">${einheitenAuswahl(r.portionen_einheit)}</select>
         </div>
@@ -667,7 +695,7 @@ async function zeigeEditor(vorlage, ausImport = false) {
     return `
       <div class="zeile-zutat" data-zid="${esc(z.id)}">
         <span class="id">{${esc(z.id)}}</span>
-        <input data-f="menge" type="text" inputmode="decimal" placeholder="Menge" aria-label="Menge" value="${z.menge ?? ""}">
+        <input data-f="menge" type="text" inputmode="decimal" placeholder="Menge" aria-label="Menge" value="${esc(z.menge ?? "")}">
         <select data-f="einheit" aria-label="Einheit">${EINHEITEN.map((e) => `<option value="${e}" ${e === (z.einheit || "") ? "selected" : ""}>${e || "Stück"}</option>`).join("")}</select>
         <input class="name" data-f="name" placeholder="Name, z. B. Zwiebel, fein gerieben" aria-label="Name" value="${esc(z.name)}">
         <button type="button" class="symbol" data-a="z-weg" title="Zutat entfernen" aria-label="Zutat entfernen">✕</button>

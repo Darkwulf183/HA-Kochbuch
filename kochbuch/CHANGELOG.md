@@ -1,5 +1,16 @@
 # Änderungen
 
+## 2.3.3 (24.12.2026)
+
+- **Sicherheit, bitte aktualisieren:** Eine manipulierte Rezept-Datei (.granny
+  oder .json) konnte beim Öffnen fremden Programmcode in der App ausführen.
+  Rezept-Dateien werden jetzt streng geprüft und nur noch bekannte Felder
+  übernommen.
+- Die Quelle eines Rezepts wird nur noch bei echten Web-Adressen ein Link,
+  sonst steht dort der Text.
+- Fremde Webseiten können im Browser keine Änderungen mehr an die App schicken.
+  Die Windows-Version antwortet nur noch auf Aufrufe vom eigenen Rechner.
+
 ## 2.3.2 (24.12.2026)
 
 - Vorbereitung für die Windows-Version: Die App merkt sich, welche Modelle sie

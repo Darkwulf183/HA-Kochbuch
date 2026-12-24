@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from datetime import date
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -99,7 +100,36 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.3.0", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.3.3", lifespan=lebenszyklus)
+
+LOKALE_NAMEN = {"127.0.0.1", "localhost", "::1"}
+
+
+def _fremder_zugriff(request: Request) -> bool:
+    """Kommt die Anfrage von einer fremden Webseite im Browser? (2.3.3)
+
+    - Überall: ändernde Anfragen, die der Browser selbst als „cross-site“ meldet.
+    - Windows-Version: Sie hat keine Anmeldung und lauscht nur auf diesem Rechner,
+      darum gilt nur eine lokale Adresse als Host und Herkunft. Das verhindert auch,
+      dass eine Webseite ihren Namen auf 127.0.0.1 umbiegt (DNS-Rebinding).
+    Im Add-on wird der Host nicht geprüft: dort kommen die Aufrufe unter vielen
+    Namen an (Ingress, Add-on-Hostname, Tablet)."""
+    aendernd = request.method not in ("GET", "HEAD", "OPTIONS")
+    if aendernd and request.headers.get("sec-fetch-site") == "cross-site":
+        return True
+    if os.environ.get("KOCHBUCH_MODUS") != "windows":
+        return False
+    if request.url.hostname not in LOKALE_NAMEN:
+        return True
+    herkunft = request.headers.get("origin")
+    return bool(aendernd and herkunft and urlparse(herkunft).hostname not in LOKALE_NAMEN)
+
+
+@app.middleware("http")
+async def nur_eigene_oberflaeche(request: Request, weiter):
+    if _fremder_zugriff(request):
+        return JSONResponse(status_code=403, content={"detail": "Zugriff von einer fremden Webseite abgelehnt."})
+    return await weiter(request)
 
 
 # Hinweis: Alle Endpunkte sind „async“, damit die gemeinsame SQLite-Verbindung
