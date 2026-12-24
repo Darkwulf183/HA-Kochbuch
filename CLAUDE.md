@@ -1122,3 +1122,10 @@ weil dessen x265-DLL unter GPL steht und die Windows-Version Freeware ist
 (Ralf, 24.12.2026). Deshalb **keine Pakete unter GPL/AGPL** in
 `kochbuch/requirements.txt` aufnehmen; Lizenz vorher prüfen. Test mit eigenem
 Beispielbild `tests/fixtures/beispiel.heic`.
+
+**Lizenz (Ralf, 24.12.2026):** Dieses Repo steht „für den Anfang“ unter **GPL 3**
+(`LICENSE`), die Windows-Version bleibt **Freeware** mit eigenen
+Nutzungsbedingungen. Beides zugleich geht, weil aller Code bisher von Ralf bzw.
+in seinem Auftrag entstanden ist. **Beiträge anderer** erst übernehmen, wenn sie der
+Nutzung in der Windows-Version zustimmen. Veröffentlichte GPL-Stände lassen
+sich nicht zurücknehmen, spätere Versionen können anders lizenziert werden.

@@ -225,6 +225,14 @@ kochbuch/             das Add-on (config.yaml, Dockerfile, App)
 tests/                pytest, inkl. HA-Simulator (fake_ha.py)
 ```
 
+## Lizenz
+
+Copyright © 2026 Ralf N. Dieses Projekt (das Home-Assistant-Add-on) steht unter
+der **GNU General Public License, Version 3** – siehe [`LICENSE`](LICENSE). Die
+Nutzung erfolgt ohne Gewährleistung. Die Windows-Version ist ein eigenes
+Produkt desselben Rechteinhabers und wird als Freeware unter eigenen
+Bedingungen herausgegeben.
+
 ## Mitwirkende
 
 - **Ralf N** – Maintainer, Idee, Anforderungen, Tests
