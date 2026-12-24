@@ -1232,3 +1232,8 @@ nach Pausen (`PAUSEN`, Status `pausiert`) weiter und zeigt eine verständliche
 Meldung, das Original steht aufklappbar in `detail` (Adressen ohne Signatur).
 Leeres Modell bei `POST /api/lokale-ki/laden` = auf dem eigenen PC das Modell
 aus `lokale-ki.json`, sonst `qwen3-vl`. Zertifikatsprüfung **nie** abschalten.
+
+**„Ollama testen“ (24.12.2026, Version 2.4.0, Nutzerwunsch):** eigener Knopf im
+Block „Lokale KI“, `POST /api/lokale-ki/test` → `LokaleKI.testen` (läuft Ollama,
+Modell da, Beispielbild lesen; Dauer und Grafikkarte/Prozessor aus `/api/ps`).
+Prüft nur Ollama, ohne Ersatz-Dienst und ohne die Einstellungen zu speichern.

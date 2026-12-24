@@ -383,10 +383,12 @@ export function fortschrittStarten(el, erster = "Wird hochgeladen") {
   return { vorgang, stopp() { aus = true; clearInterval(t1); clearInterval(t2); } };
 }
 
-/** Lokale KI (Windows-Setup mit Häkchen bzw. Modell-Download): Stand anzeigen, solange er läuft (2.2). */
-export async function lokaleKiAnzeigen(el, immer = false) {
+/** Lokale KI (Windows-Setup mit Häkchen bzw. Modell-Download): Stand anzeigen, solange er läuft (2.2).
+ *  beiFertig wird aufgerufen, wenn ein laufendes Einrichten geklappt hat. */
+export async function lokaleKiAnzeigen(el, immer = false, beiFertig = null) {
   if (!el) return;
   const gb = (b) => (b / 1e9).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  let lief = false;
   const malen = async () => {
     if (!el.isConnected) return false;
     let z;
@@ -406,6 +408,8 @@ export async function lokaleKiAnzeigen(el, immer = false) {
       inhalt = `<b>Lokale KI: Einrichten hat nicht geklappt.</b> ${esc(z.text || "")}<br>${z.naechster_start ? "Beim nächsten Start der App wird es erneut versucht. Sofort geht es" : "Noch einmal versuchen:"} unter Einstellungen → Lokale KI mit „Modell in Ollama laden“.${detail}`;
     }
     el.innerHTML = `<div class="lokale-ki">${inhalt}</div>`;
+    if (lief && z.status === "fertig") beiFertig?.();
+    lief = laeuft;
     return laeuft;
   };
   if (await malen()) {

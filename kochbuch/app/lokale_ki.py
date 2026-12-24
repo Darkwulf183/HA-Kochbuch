@@ -21,6 +21,7 @@ from typing import Callable, Optional
 
 import httpx
 
+from . import fortschritt, ki
 from .einstellungen import Einstellungen
 
 log = logging.getLogger("kochbuch.lokale_ki")
@@ -67,6 +68,11 @@ def _fehler(meldung: str) -> RuntimeError:
         return RuntimeError(f"Ollama: {meldung}")
     # Download-Adressen enthalten eine lange Signatur, die niemandem hilft
     return Netzfehler(text, re.sub(r"\?[^\s\"]+", "", meldung)[:400])
+
+
+def _dauer(sekunden: float) -> str:
+    s = max(1, round(sekunden))
+    return f"{s} s" if s < 60 else f"{s // 60} min {s % 60} s"
 
 
 class LokaleKI:
@@ -169,6 +175,55 @@ class LokaleKI:
             r = await c.get(f"{url}/api/tags")
         namen = {m.get("name") for m in r.json().get("models", [])}
         return modell in namen or (":" not in modell and f"{modell}:latest" in namen)
+
+    # ------------------------------------------------------------ Test (2.4)
+    async def testen(self, modell: str, url: str) -> str:
+        """Prüft nur Ollama, egal ob es Haupt-, Ersatz- oder noch gar kein Dienst ist:
+        Läuft es? Ist das Modell da? Liest es ein Testbild? Fehler als ki.KIFehler."""
+        url = url.rstrip("/")
+        fortschritt.melden("Verbindung zu Ollama wird geprüft")
+        try:
+            async with self._client(10) as c:
+                r = await c.get(f"{url}/api/tags")
+            r.raise_for_status()
+            namen = sorted(str(m["name"]) for m in r.json()["models"] or [])
+        except (httpx.HTTPError, httpx.InvalidURL, ValueError, KeyError, TypeError) as e:
+            tipp = " Unter Windows: Startmenü → Ollama." if url in EIGENER_PC else ""
+            raise ki.KIFehler(f"Ollama antwortet nicht unter {url}. Läuft Ollama?{tipp}") from e
+        if modell not in namen and f"{modell}:latest" not in namen:
+            if self.task and not self.task.done():
+                raise ki.KIFehler("Ollama läuft, aber das Modell wird gerade noch heruntergeladen. "
+                                  "Bitte danach noch einmal testen.")
+            da = f"Vorhanden: {', '.join(namen)}." if namen else "Es ist noch kein Modell geladen."
+            raise ki.KIFehler(f"Ollama läuft, aber das Modell {modell} fehlt. {da} "
+                              "Mit „Modell in Ollama laden“ lässt es sich holen.")
+        start = time.monotonic()
+        nur_ollama = Einstellungen(ki_anbieter="ollama", ki_modell=modell, ki_basis_url=url)
+        try:
+            ergebnis = await ki.verbindung_testen(nur_ollama, transport=self.transport)
+        except ki.KIFehler as e:
+            raise ki.KIFehler(f"Ollama läuft und das Modell {modell} ist da, aber der Test mit einem Beispielbild "
+                              f"hat nicht geklappt. {e}") from e
+        text = f"{ergebnis} Dauer: {_dauer(time.monotonic() - start)}{await self._rechnet_auf(url, modell)}."
+        e = self.einst_laden()
+        if "ollama" not in (e.ki_anbieter, e.ki_ersatz_anbieter):
+            text += " Ollama ist noch nicht als KI-Dienst gespeichert."
+        return text
+
+    async def _rechnet_auf(self, url: str, modell: str) -> str:
+        """Grafikkarte oder Prozessor? Nur ein Zusatz – fehlt die Angabe, bleibt er weg."""
+        try:
+            async with self._client(10) as c:
+                r = await c.get(f"{url}/api/ps")
+            for m in r.json()["models"]:
+                if m["name"] in (modell, f"{modell}:latest"):
+                    vram, gesamt = m.get("size_vram") or 0, m["size"]
+                    return (", gerechnet auf dem Prozessor" if not vram else
+                            ", gerechnet auf der Grafikkarte" if vram >= gesamt else
+                            ", gerechnet teils auf der Grafikkarte, teils auf dem Prozessor")
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            pass
+        return ""
 
     async def _ziehen(self, url: str, modell: str) -> None:
         """POST /api/pull als Datenstrom; Fortschritt über alle Teile summiert."""

@@ -439,10 +439,10 @@ async def verbindung_testen(e: Einstellungen, transport=None) -> str:
 
     from PIL import Image, ImageDraw
 
-    im = Image.new("RGB", (640, 320), "white")
+    im = Image.new("RGB", (900, 320), "white")
     d = ImageDraw.Draw(im)
     d.text((20, 20), "Testrezept Pfannkuchen\nfuer 2 Personen\n200 g Mehl\n2 Eier\n300 ml Milch\n"
-                     "1. Mehl, Eier und Milch verruehren. 10 Minuten ruhen lassen.\n2. In der Pfanne ausbacken.", fill="black")
+                     "1. Mehl, Eier und Milch verruehren. 10 Minuten ruhen lassen.\n2. In der Pfanne ausbacken.", fill="black", font_size=24)
     buf = io.BytesIO()
     im.save(buf, "PNG")
     entwurf = await auslesen(e, [Datei(buf.getvalue(), "image/png")], transport=transport)

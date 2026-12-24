@@ -152,7 +152,7 @@ const THEMEN = [
       <li><b>Home Assistant:</b> Timer-Helfer, Sprachansage, Push, Licht.</li>
       <li><b>Kochstart-Erinnerung</b> und <b>Essenszeiten</b>.</li>
       <li><b>Einkaufen:</b> Grundvorrat, Aufrunden, Sortierung nach Abteilung, Faktoren für Kinder.</li>
-      <li><b>KI-Dienst:</b> Claude, Gemini, OpenAI oder ein lokales Modell (Ollama). Den API-Key bekommst du beim jeweiligen Anbieter.</li>
+      <li><b>KI-Dienst:</b> Claude, Gemini, OpenAI oder ein lokales Modell (Ollama). Den API-Key bekommst du beim jeweiligen Anbieter. Ob die lokale KI geht, zeigt „Ollama testen“.</li>
       <li><b>Sicherung:</b> alles in einer ZIP-Datei herunterladen oder einspielen. Automatische Sicherungen vor Updates findest du dort auch.</li>
     </ul>`],
 ];

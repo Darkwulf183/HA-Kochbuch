@@ -1,5 +1,17 @@
 # Änderungen
 
+## 2.4.0 (24.12.2026)
+
+- **Neuer Knopf „Ollama testen“** unter Einstellungen → Lokale KI: prüft nur
+  Ollama, auch wenn ein anderer KI-Dienst eingestellt oder Ollama nur
+  Ersatz-Dienst ist. Der Test sagt, ob Ollama läuft, ob das Modell da ist und ob
+  es ein Beispielbild lesen kann, dazu die Dauer und ob Grafikkarte oder
+  Prozessor rechnet.
+- Nach „Modell in Ollama laden“ stehen Dienst und Modell gleich in den Feldern
+  darüber. Bisher blieben sie leer, und „Speichern“ löschte den Eintrag wieder.
+- Das Beispielbild beim Testen hat größere Schrift, damit auch kleine Modelle
+  es lesen können.
+
 ## 2.3.5 (24.12.2026)
 
 - **Lokale KI (Ollama) gibt bei Netzfehlern nicht mehr sofort auf:** Bricht das

@@ -327,3 +327,61 @@ def test_lokale_ki_knopf_nimmt_setup_modell(tmp_path):
 
     asyncio.run(ablauf())
     assert lk.status()["status"] == "fertig" and lk.status()["naechster_start"] is False
+
+
+# ---------------------------------------------------------------- „Ollama testen“ (2.4)
+
+REZEPT = {"titel": "Pfannkuchen", "grund_portionen": 2, "zutaten": [{"id": "0001", "menge": 200, "einheit": "g", "name": "Mehl"}],
+          "schritte": [{"id": "s1", "titel": "Rühren", "text": "{0001} verrühren.", "timer_sekunden": None}]}
+
+
+class ChatOllama(FakeOllama):
+    def __init__(self, vorhanden=(), vram=0, status=200):
+        super().__init__(vorhanden)
+        self.vram, self.status, self.gefragt = vram, status, []
+
+    def __call__(self, req):
+        if req.url.path == "/api/chat":
+            d = json.loads(req.content)
+            self.gefragt.append(d["model"])
+            assert d["messages"][1]["images"]
+            if self.status != 200:
+                return httpx.Response(self.status, text="model requires more system memory")
+            return httpx.Response(200, json={"message": {"content": json.dumps(REZEPT)}})
+        if req.url.path == "/api/ps":
+            return httpx.Response(200, json={"models": [{"name": n, "size": 100, "size_vram": self.vram} for n in self.gefragt]})
+        return super().__call__(req)
+
+
+def _ollama_test(client, fake, **body):
+    client.app.state.lokale_ki.transport = httpx.MockTransport(fake)
+    return client.post("/api/lokale-ki/test", json=body)
+
+
+def test_ollama_testen_auch_neben_anderem_dienst(client):
+    client.put("/api/einstellungen", json={"ki_anbieter": "claude", "ki_api_key": "x"})
+    fake = ChatOllama({"qwen3-vl:4b"}, vram=100)
+    r = _ollama_test(client, fake, modell="qwen3-vl:4b", vorgang="ollama-test-1")
+    assert r.status_code == 200, r.text
+    m = r.json()["meldung"]
+    assert "Pfannkuchen" in m and "auf der Grafikkarte" in m and "noch nicht als KI-Dienst" in m
+    assert fake.gefragt == ["qwen3-vl:4b"]
+    f = client.get("/api/import/fortschritt/ollama-test-1").json()
+    assert f["fertig"] and "Verbindung zu Ollama" in f["schritte"][0]["text"]
+    client.put("/api/einstellungen", json={"ki_ersatz_anbieter": "ollama"})
+    m = _ollama_test(client, ChatOllama({"qwen3-vl:4b"}), modell="qwen3-vl:4b").json()["meldung"]
+    assert "auf dem Prozessor" in m and "noch nicht" not in m
+
+
+def test_ollama_testen_fehler(client):
+    def aus(req):
+        raise httpx.ConnectError("refused")
+
+    r = _ollama_test(client, aus)
+    assert r.status_code == 422 and "Ollama antwortet nicht" in r.json()["detail"]
+    r = _ollama_test(client, ChatOllama({"llama3:8b"}), modell="qwen3-vl:4b")
+    assert "qwen3-vl:4b fehlt" in r.json()["detail"] and "llama3:8b" in r.json()["detail"]
+    assert "noch kein Modell" in _ollama_test(client, ChatOllama()).json()["detail"]
+    r = _ollama_test(client, ChatOllama({"qwen3-vl:latest"}, status=500))
+    assert "Beispielbild" in r.json()["detail"] and "system memory" in r.json()["detail"]
+    assert _ollama_test(client, ChatOllama(), url="ftp://x").status_code == 422

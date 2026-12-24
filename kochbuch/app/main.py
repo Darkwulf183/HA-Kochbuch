@@ -100,7 +100,7 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.3.5", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.4.0", lifespan=lebenszyklus)
 
 LOKALE_NAMEN = {"127.0.0.1", "localhost", "::1"}
 
@@ -522,15 +522,37 @@ async def lokale_ki_status(request: Request):
     return request.app.state.lokale_ki.status()
 
 
-@app.post("/api/lokale-ki/laden")
-async def lokale_ki_laden(a: ModellLaden, request: Request):
-    """Modell in Ollama laden (Fortschritt über GET /api/lokale-ki) und eintragen."""
+def _ollama_ziel(a: ModellLaden, request: Request) -> tuple[str, str]:
+    """(Modell, Adresse) aus der Anfrage, sonst aus den Einstellungen bzw. vom Setup."""
     lk: LokaleKI = request.app.state.lokale_ki
     e = _einst(request)
     url = (a.url or (e.ki_basis_url if e.ki_anbieter == "ollama" else "") or "http://localhost:11434").strip()
     if not url.startswith(("http://", "https://")):
         raise HTTPException(422, "Bitte eine Server-Adresse wie http://localhost:11434 angeben.")
-    return lk.starten(a.modell.strip() or lk.standard_modell(url), url)
+    return a.modell.strip() or lk.standard_modell(url), url
+
+
+@app.post("/api/lokale-ki/laden")
+async def lokale_ki_laden(a: ModellLaden, request: Request):
+    """Modell in Ollama laden (Fortschritt über GET /api/lokale-ki) und eintragen."""
+    return request.app.state.lokale_ki.starten(*_ollama_ziel(a, request))
+
+
+class OllamaTest(ModellLaden):
+    vorgang: str = ""  # ID für die Fortschrittsanzeige
+
+
+@app.post("/api/lokale-ki/test")
+async def lokale_ki_test(a: OllamaTest, request: Request):
+    """Nur Ollama testen, unabhängig vom eingestellten Haupt-Dienst (2.4)."""
+    modell, url = _ollama_ziel(a, request)
+    fortschritt.beginnen(a.vorgang)
+    try:
+        return {"meldung": await request.app.state.lokale_ki.testen(modell, url)}
+    except ki.KIFehler as e:
+        raise HTTPException(422, str(e)) from e
+    finally:
+        fortschritt.beenden()
 
 
 @app.get("/api/ki/anbieter")
