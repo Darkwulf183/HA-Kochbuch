@@ -1,5 +1,10 @@
 # Änderungen
 
+## 2.3.1 (24.12.2026)
+
+- **iPhone-Fotos (HEIC):** Zum Lesen nutzt die App jetzt einen schlankeren
+  Baustein. An der Bedienung ändert sich nichts.
+
 ## 2.3.0 (24.12.2026)
 
 - **YouTube-Import mit Foto:** In der Vorschau gibt es jetzt den Haken

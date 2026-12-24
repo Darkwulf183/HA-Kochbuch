@@ -1116,3 +1116,9 @@ Eat „Photo Url“. YouTube weiterhin ohne Bild (4.17). Tests in
 
 **YouTube-Vorschaubild (24.12.2026, Version 2.3.0):** nach 4.17 „Bild“.
 Tests in `tests/test_youtube.py`; Vorschau-Haken im Browser geprüft.
+
+**HEIC über pi-heif (24.12.2026, Version 2.3.1):** `pi-heif` statt `pillow-heif`,
+weil dessen x265-DLL unter GPL steht und die Windows-Version Freeware ist
+(Ralf, 24.12.2026). Deshalb **keine Pakete unter GPL/AGPL** in
+`kochbuch/requirements.txt` aufnehmen; Lizenz vorher prüfen. Test mit eigenem
+Beispielbild `tests/fixtures/beispiel.heic`.

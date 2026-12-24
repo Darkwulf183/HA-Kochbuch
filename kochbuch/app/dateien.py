@@ -21,8 +21,8 @@ class DateiFehler(Exception):
 
 
 def _heic_aktivieren() -> None:
-    try:  # iPhone-Fotos; optional
-        from pillow_heif import register_heif_opener
+    try:  # iPhone-Fotos; optional. pi-heif liest nur (ohne x265, das unter GPL steht)
+        from pi_heif import register_heif_opener
         register_heif_opener()
     except ImportError:
         pass
