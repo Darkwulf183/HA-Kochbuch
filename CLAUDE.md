@@ -941,10 +941,20 @@ Drei Stufen, Einstellungen → Mein Profil:
   auf das Kochbuch in HA).
 - Löschen gilt **auf beiden Seiten**, auf der anderen Seite über den
   Papierkorb (4.19) – der muss also vorher fertig sein.
+- **Nur im Heimnetz**, über die Heimnetz-IP von Home Assistant; kein Zugriff
+  aus dem Internet.
+- Verbinden über einen **Link mit Schlüssel**, den man in HA bekommt (Ralfs
+  Idee, ersetzt den zuerst überlegten Code zum Abtippen).
 
 **Vorschlag von Claude, von Ralf noch nicht ausdrücklich bestätigt**
-- Home Assistant ist die Zentrale; einmalig koppeln mit einem Code aus HA, den
-  man in der Windows-App eingibt.
+- Home Assistant ist die Zentrale. Ablauf: im Kochbuch in HA „Windows-App
+  koppeln“ → Link kopieren (`http://<Heimnetz-IP>:<Port>/koppeln#<Schlüssel>`)
+  → in der Windows-App unter Einstellungen → Kopplung einfügen → „Verbinden“.
+- Der Link gilt nur einmal und etwa 10 Minuten; beim Verbinden bekommt der PC
+  einen eigenen dauerhaften Schlüssel. HA zeigt die gekoppelten Geräte, jedes
+  lässt sich wieder trennen.
+- Eigener Port für den Abgleich, der nur mit Schlüssel antwortet (Port 8099 hat
+  kein Passwort). HA sollte eine feste IP haben (FRITZ!Box).
 - Danach automatisch im Heimnetz, samt Fotos; am PC geht es auch offline weiter.
 - Rezept auf beiden Seiten geändert: nichts still überschreiben, beide
   Fassungen zeigen und auswählen lassen.
