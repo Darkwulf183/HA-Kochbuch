@@ -42,13 +42,39 @@ const THEMEN = [
       <li><b>YouTube-Video:</b> Link zum Kochvideo ins gleiche Feld. <b>Ohne KI</b> übernimmt die App nur ein Rezept, das in der Videobeschreibung steht (Zutatenliste, Anleitung falls vorhanden). <b>Mit KI</b> liest sie zusätzlich das Gesprochene (Untertitel) und schreibt die komplette Anleitung; nur gesagte Mengen und Zeiten sind zum Prüfen markiert. Gibt YouTube keine Untertitel heraus, steht in der Vorschau, dass nur die Beschreibung genutzt wurde. Das Vorschaubild des Videos kannst du in der Vorschau per Haken als Rezeptfoto übernehmen; beim Teilen als Rezept-Datei bleibt es draußen. Ein eigenes Foto geht natürlich auch.</li>
       <li><b>Foto oder PDF (KI):</b> Rezeptkarte, Kochbuchseite, Screenshot oder <b>Omas handschriftliches Rezept</b>. Mehrere Fotos pro Rezept sind möglich. Dafür muss in den Einstellungen ein KI-Dienst eingerichtet sein. Während die KI liest, zeigt die App die einzelnen Schritte und eine laufende Uhr.</li>
       <li><b>Foto oder PDF ohne KI (Texterkennung):</b> Knopf „Ohne KI lesen“. Liest <b>gedruckten</b> Text (Kochbuchseite, Ausdruck, PDF) und sucht darin Überschriften wie „Zutaten“ und „Zubereitung“. Handschrift kann die Texterkennung kaum lesen. Was nicht zugeordnet werden konnte, steht komplett in den Notizen. In der Windows-Version wird die Texterkennung per Häkchen im Setup mitinstalliert.</li>
-      <li><b>Lokale KI (Ollama):</b> KI auf dem eigenen Rechner, ohne API-Key und ohne dass Fotos das Haus verlassen. Windows: Häkchen „Lokale KI“ im Setup – die App lädt danach das Modell und trägt es selbst ein. Ohne passende Grafikkarte dauert ein Foto einige Minuten.</li>
+      <li><b>Lokale KI (Ollama):</b> KI auf dem eigenen Rechner, ohne API-Key und ohne dass Fotos das Haus verlassen. Windows: Häkchen „Lokale KI“ im Setup – die App lädt danach das Modell und trägt es selbst ein. Ohne passende Grafikkarte dauert ein Foto einige Minuten. <a href="#/hilfe/ollama">Anleitung mit Bildern</a></li>
       <li><b>Gewürzmischung / Rub:</b> Haken „Das ist eine Gewürzmischung“ setzen – dann wird z. B. ein Etikett oder ein Rub-Rezept als Mischung gespeichert.</li>
       <li><b>Rezept-Datei (.granny):</b> ein geteiltes Rezept einlesen.</li>
       <li><b>Aus einer anderen App:</b> Export-Datei aus Mealie, Paprika, Tandoor, Nextcloud Kochbuch, Copy Me That oder Plan to Eat.</li>
     </ul>
     <p>Es wird <b>nie direkt gespeichert</b>: Du siehst immer erst eine Vorschau. Unsichere Stellen sind markiert, die Portionenzahl musst du bestätigen. Passt ein Rezept nicht zu deinem Profil, bietet die Vorschau Ersatz an (Original behalten, ersetzen oder als Variante speichern).</p>
     ${bild("import.png", "Import-Seite")}`],
+
+  ["ollama", "Lokale KI (Ollama) einrichten", `
+    <p>Mit Ollama läuft die KI auf deinem eigenen Rechner: ohne API-Key, und deine Fotos bleiben zu Hause. Nach der Installation sind es nur ein paar Klicks.</p>
+    <h3>1. Ollama installieren</h3>
+    <p><b>Windows:</b> Im Setup von Granny's Kitchen Box das Häkchen „Lokale KI“ setzen. Das geht auch nachträglich, einfach das Setup noch einmal ausführen. Danach läuft Ollama im Hintergrund. Öffnet sich dabei ein Ollama-Fenster, kannst du es schließen. Anmelden musst du dich dort nicht.</p>
+    <p>Mit diesem Häkchen macht die App die Schritte 2 und 3 beim ersten Start von selbst. Dann geht es für dich bei Schritt 4 weiter, sobald „Lokale KI bereit“ in den Einstellungen steht.</p>
+    <p><b>Home Assistant:</b> Ollama läuft auf einem anderen Rechner oder Server in deinem Heimnetz. Dort muss der Zugriff aus dem Netzwerk erlaubt sein.</p>
+    <h3>2. Ollama als Dienst auswählen</h3>
+    <p>In der App die <a href="#/einstellungen">Einstellungen</a> öffnen und bis „KI-Import“ gehen. Unter <b>Dienst</b> „Ollama (lokal)“ auswählen. Das Feld <b>Modell</b> kannst du leer lassen. Die <b>Server-Adresse</b> brauchst du nur, wenn Ollama auf einem anderen Rechner läuft, zum Beispiel <code>http://192.168.178.20:11434</code>.</p>
+    ${bild("ollama-1.png", "Einstellungen: bei „Dienst“ Ollama (lokal) auswählen")}
+    <h3>3. Modell laden</h3>
+    <p>Etwas weiter unten bei „Lokale KI (Ollama)“ auf <b>„Modell in Ollama laden“</b> klicken und warten, bis „Lokale KI bereit“ erscheint. Das sind einige GB und dauert je nach Internet 10 bis 60 Minuten. Du kannst die App solange normal benutzen.</p>
+    ${bild("ollama-2.png", "Nach dem Laden steht dort „Lokale KI bereit“")}
+    <h3>4. Testen</h3>
+    <p>Auf <b>„Ollama testen“</b> klicken. Die App lässt die KI ein kleines Beispielrezept lesen. Kommt „Verbindung klappt“, ist alles fertig. Wie lange der Test gedauert hat, steht dabei. Ein ganzes Rezept dauert ein Mehrfaches davon.</p>
+    ${bild("ollama-3.png", "Der Test hat geklappt")}
+    <h3>5. Speichern und loslegen</h3>
+    <p>Ganz unten auf <b>„Speichern“</b> klicken. Danach unter <a href="#/import">Importieren</a> „Fotos oder PDF wählen“ und dann <b>„Mit KI auslesen“</b> anklicken.</p>
+    ${bild("ollama-4.png", "Import: erst das Foto wählen, dann „Mit KI auslesen“")}
+    <h3>Wenn es hakt</h3>
+    <ul>
+      <li><b>„Ollama antwortet nicht“:</b> Ollama über das Windows-Startmenü starten und noch einmal testen.</li>
+      <li><b>Es dauert sehr lange:</b> Im Feld „Modell“ ein kleineres eintragen und laden: <code>qwen3-vl:4b-instruct</code> oder <code>qwen3-vl:2b-instruct</code>. Kleine Modelle lesen etwas ungenauer.</li>
+      <li><b>Das Modell „denkt erst lange nach“:</b> Es fehlt der Zusatz <code>-instruct</code>. Nimm eines der Modelle mit diesem Zusatz.</li>
+      <li><b>Gedruckter Text:</b> Hier ist „Ohne KI lesen (Texterkennung)“ meist viel schneller.</li>
+    </ul>`],
 
   ["fremd", "Aus anderen Apps umziehen", `
     <table class="hilfe-tabelle">
@@ -152,7 +178,7 @@ const THEMEN = [
       <li><b>Home Assistant:</b> Timer-Helfer, Sprachansage, Push, Licht.</li>
       <li><b>Kochstart-Erinnerung</b> und <b>Essenszeiten</b>.</li>
       <li><b>Einkaufen:</b> Grundvorrat, Aufrunden, Sortierung nach Abteilung, Faktoren für Kinder.</li>
-      <li><b>KI-Dienst:</b> Claude, Gemini, OpenAI oder ein lokales Modell (Ollama). Den API-Key bekommst du beim jeweiligen Anbieter. Ob die lokale KI geht, zeigt „Ollama testen“.</li>
+      <li><b>KI-Dienst:</b> Claude, Gemini, OpenAI oder ein lokales Modell (Ollama). Den API-Key bekommst du beim jeweiligen Anbieter. Wie du Ollama einrichtest, steht unter <a href="#/hilfe/ollama">Lokale KI (Ollama)</a>.</li>
       <li><b>Sicherung:</b> alles in einer ZIP-Datei herunterladen oder einspielen. Automatische Sicherungen vor Updates findest du dort auch.</li>
     </ul>`],
 ];

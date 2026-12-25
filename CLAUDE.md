@@ -1272,7 +1272,7 @@ nicht ändern.
 nach Pausen (`PAUSEN`, Status `pausiert`) weiter und zeigt eine verständliche
 Meldung, das Original steht aufklappbar in `detail` (Adressen ohne Signatur).
 Leeres Modell bei `POST /api/lokale-ki/laden` = auf dem eigenen PC das Modell
-aus `lokale-ki.json`, sonst `qwen3-vl`. Zertifikatsprüfung **nie** abschalten.
+aus `lokale-ki.json`, sonst `qwen3-vl:8b-instruct` (bis 2.4.3 `qwen3-vl`). Zertifikatsprüfung **nie** abschalten.
 
 **„Ollama testen“ (24.12.2026, Version 2.4.0, Nutzerwunsch):** eigener Knopf im
 Block „Lokale KI“, `POST /api/lokale-ki/test` → `LokaleKI.testen` (läuft Ollama,
@@ -1296,4 +1296,18 @@ brechen ab. Ursache bestätigt: Bei Ralf kam die Meldung nach etwa 20 Minuten (=
 Foto-Import, bis der Platz voll war. qwen3-vl neigt zu Endlosschleifen, bei
 `temperature 0` am meisten. `ki.wiederholt_sich` erkennt das im Datenstrom; dann (und
 bei vollem Platz) genau ein zweiter Versuch mit etwas Zufall (`OLLAMA_VERSUCHE`). Das
-Ende der abgebrochenen Antwort steht im Protokoll. **Mit echtem Modell noch nicht getestet.**
+Ende der abgebrochenen Antwort steht im Protokoll.
+
+**Echter Ollama-Test (25.12.2026, Version 2.4.4):** Mit Ollama 0.40 ohne Grafikkarte
+getestet: `qwen3-vl:4b-instruct` liest das Testbild und das Köfte-Rezept als Bild (18
+Zutaten) vollständig, Umlaute mit Fehlern. `qwen3-vl` **ohne `-instruct`** denkt vor der
+Antwort lange nach, auch mit `think: false`; darum nur `-instruct` vorschlagen. Ollama
+bricht Schleifen auch selbst ab („token repeat limit reached“) → zweiter Versuch.
+**Kein kompaktes JSON verlangen:** spart zwar ein Drittel der Token, brachte das Modell
+beim Köfte-Rezept aber in eine Schleife. Beispiele in `ANWEISUNG`
+schreiben kleine Modelle gern ab.
+
+**Ollama-Anleitung (25.12.2026, Version 2.4.4, Nutzerwunsch):** Aufklappbar unter
+Einstellungen → Lokale KI (offen, solange Ollama nicht eingetragen ist) und mit Bildern in
+der Hilfe (`#/hilfe/ollama`, `static/hilfe/ollama-1…4.png`, eigene Screenshots). Ändern sich
+dort Knöpfe oder Ablauf, beide Texte und die Bilder nachziehen.

@@ -416,6 +416,11 @@ code.kopierbar { background: var(--code-bg); padding: 4px 8px; border-radius: 6p
   #druck-einkauf .druck-fuss { margin-top: 8mm; color: #999; font-size: 8pt; }
 }
 .knopfzeile.zwei > button { flex: 1 1 0; }
+#ollama-block > .kopf { margin: 0; }
+details.anleitung { margin: 4px 0 12px; }
+details.anleitung > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+details.anleitung li { margin: 6px 0; }
+details.anleitung a { color: var(--text); }
 details.ha-optional > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 details.ha-optional[open] > summary { margin-bottom: 12px; }
 details.ha-optional .block { background: none; padding: 12px 0 0; }

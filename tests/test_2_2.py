@@ -315,7 +315,7 @@ def test_lokale_ki_knopf_nimmt_setup_modell(tmp_path):
     fake = WackligesOllama([X509])
     lk, _ = _lokale_ki(tmp_path, fake)
     assert lk.standard_modell("http://localhost:11434/") == "qwen3-vl:2b-instruct"
-    assert lk.standard_modell("http://nas:11434") == "qwen3-vl"
+    assert lk.standard_modell("http://nas:11434") == "qwen3-vl:8b-instruct"
 
     async def ablauf():
         lk.beim_start()

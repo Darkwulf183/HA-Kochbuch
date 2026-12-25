@@ -33,7 +33,7 @@ GELADEN = "lokale-ki-geladen.txt"
 STANDARD_URL = "http://localhost:11434"
 EIGENER_PC = (STANDARD_URL, "http://127.0.0.1:11434")
 WARTEN_AUF_OLLAMA = 180  # Sekunden – Ollama startet nach der Installation erst noch
-STANDARD_MODELL = "qwen3-vl"
+STANDARD_MODELL = ki.ANBIETER["ollama"]["modell"]
 # Pausen vor dem nächsten Versuch bei Netzfehlern; geht es zwischendurch voran,
 # zählt es wieder von vorn. Ollama setzt angefangene Downloads fort.
 PAUSEN = (15, 30, 60, 120, 300, 300)
@@ -190,6 +190,8 @@ class LokaleKI:
         except (httpx.HTTPError, httpx.InvalidURL, ValueError, KeyError, TypeError) as e:
             tipp = " Unter Windows: Startmenü → Ollama." if url in EIGENER_PC else ""
             raise ki.KIFehler(f"Ollama antwortet nicht unter {url}. Läuft Ollama?{tipp}") from e
+        if modell == STANDARD_MODELL and modell not in namen and "qwen3-vl:latest" in namen:
+            modell = "qwen3-vl"  # Vorgabe bis 2.4.3, wie in ki.Ollama
         if modell not in namen and f"{modell}:latest" not in namen:
             if self._wird_geladen(modell, url):
                 raise ki.KIFehler("Ollama läuft, aber das Modell wird gerade noch heruntergeladen. "

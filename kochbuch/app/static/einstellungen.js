@@ -130,13 +130,26 @@ export async function zeigeEinstellungen() {
       ${kiBlock("ki_ersatz_", "Ersatz-Dienst, falls der erste scheitert (optional)")}
       <div><button type="button" data-a="ki-test">KI-Verbindung testen</button> <span id="ki-status" class="feldhinweis"></span></div>
       <div class="block" id="ollama-block" ${[e.ki_anbieter, e.ki_ersatz_anbieter].includes("ollama") || info.modus === "windows" ? "" : "hidden"}>
-        <h2>Lokale KI (Ollama)</h2>
-        <p class="feldhinweis">Ollama läuft auf deinem Rechner bzw. Server – Fotos verlassen dein Heimnetz nicht. Ohne passende Grafikkarte dauert ein Rezeptfoto einige Minuten.${info.modus === "windows" ? " Ollama selbst installierst du am einfachsten mit dem Häkchen „Lokale KI“ im Setup von Granny's Kitchen Box." : ""}</p>
-        <div class="knopfzeile"><button type="button" data-a="ollama-test">Ollama testen</button>
-          <button type="button" data-a="ollama-laden">Modell in Ollama laden</button></div>
+        <div class="kopf"><h2>Lokale KI (Ollama)</h2>${hilfeKnopf("ollama")}</div>
+        <p class="feldhinweis">Ollama läuft auf deinem Rechner bzw. Server – Fotos verlassen dein Heimnetz nicht. Ohne passende Grafikkarte dauert ein Rezeptfoto einige Minuten.${info.modus === "windows" ? "" : ""}</p>
+        <details class="anleitung" ${[e.ki_anbieter, e.ki_ersatz_anbieter].includes("ollama") ? "" : "open"}>
+          <summary>Anleitung: So richtest du Ollama ein</summary>
+          <ol>
+            <li>${info.modus === "windows"
+              ? "<b>Ollama installieren:</b> am einfachsten mit dem Häkchen „Lokale KI“ im Setup von Granny's Kitchen Box. Danach läuft Ollama im Hintergrund. Öffnet sich dabei ein Ollama-Fenster, kannst du es schließen. Anmelden musst du dich dort nicht."
+              : "<b>Ollama installieren</b> und starten, auf einem Rechner oder Server in deinem Heimnetz. Dort muss der Zugriff aus dem Netzwerk erlaubt sein."}</li>
+            <li>Oben bei „KI-Import“ unter <b>Dienst</b> „Ollama (lokal)“ auswählen. Das Feld <b>Modell</b> kannst du leer lassen.${info.modus === "windows" ? "" : " Bei <b>Server-Adresse</b> die Adresse des Rechners eintragen, zum Beispiel http://192.168.178.20:11434."}</li>
+            <li>Hier <b>„Modell in Ollama laden“</b> anklicken und warten, bis „Lokale KI bereit“ erscheint. Das sind einige GB und dauert je nach Internet 10 bis 60 Minuten.</li>
+            <li><b>„Ollama testen“</b> anklicken. Kommt „Verbindung klappt“, ist alles fertig.</li>
+            <li>Ganz unten <b>„Speichern“</b> anklicken.</li>
+          </ol>
+          <p class="feldhinweis">${info.modus === "windows" ? "Mit dem Häkchen „Lokale KI“ im Setup macht die App die Schritte 2 und 3 beim ersten Start von selbst. " : ""}Dieselbe Anleitung mit Bildern: <a href="#/hilfe/ollama">Hilfe → Lokale KI (Ollama)</a></p>
+        </details>
+        <div class="knopfzeile"><button type="button" data-a="ollama-laden">Modell in Ollama laden</button>
+          <button type="button" data-a="ollama-test">Ollama testen</button></div>
         <div id="ollama-status"></div>
         <p class="feldhinweis">„Ollama testen“ prüft nur Ollama, auch wenn oben ein anderer Dienst eingestellt ist: ob es läuft, ob das Modell da ist und ob es ein Beispielbild lesen kann.</p>
-        <p class="feldhinweis">„Modell in Ollama laden“ lädt das oben bei Ollama eingetragene Modell (sonst ${lokaleKi.setup_modell ? `das vom Setup für diesen PC gewählte: ${esc(lokaleKi.setup_modell)}` : esc(anbieter.ollama?.modell || "qwen3-vl")}) herunter und trägt Ollama als KI-Dienst ein – bzw. als Ersatz-Dienst, wenn schon ein anderer Dienst eingerichtet ist.</p>
+        <p class="feldhinweis">„Modell in Ollama laden“ lädt das oben bei Ollama eingetragene Modell (sonst ${lokaleKi.setup_modell ? `das vom Setup für diesen PC gewählte: ${esc(lokaleKi.setup_modell)}` : esc(anbieter.ollama?.modell || "")}) herunter und trägt Ollama als KI-Dienst ein – bzw. als Ersatz-Dienst, wenn schon ein anderer Dienst eingerichtet ist.</p>
         <div id="lokale-ki-einst"></div>
       </div>
       <p class="feldhinweis">Der API-Key wird nur auf deinem Server gespeichert. Fotos werden zum Auslesen an den gewählten Dienst geschickt – bei Ollama bleibt alles im Heimnetz.</p>

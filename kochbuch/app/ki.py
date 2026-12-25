@@ -30,7 +30,7 @@ ANBIETER = {
     "claude": {"name": "Claude (Anthropic)", "modell": "claude-opus-5-5", "key": True},
     "openai": {"name": "OpenAI", "modell": "gpt-6-sol", "key": True},
     "gemini": {"name": "Google Gemini", "modell": "gemini-3.8-flash", "key": True},
-    "ollama": {"name": "Ollama (lokal)", "modell": "qwen3-vl", "key": False, "url": "http://localhost:11434"},
+    "ollama": {"name": "Ollama (lokal)", "modell": "qwen3-vl:8b-instruct", "key": False, "url": "http://localhost:11434"},
     "openai_kompatibel": {"name": "OpenAI-kompatibler Server", "modell": "", "key": False, "url": "http://localhost:8000/v1"},
 }
 
@@ -88,7 +88,7 @@ Regeln:
 - grund_portionen: Suche nach „für 4 Personen“, „4 Portionen“, „ergibt 12 Stück“, „1 Blech“. Nichts gefunden → null. Nicht raten.
 - Enthält die Vorlage Mengen für mehrere Personenzahlen nebeneinander (z. B. HelloFresh: 2 und 4 Personen), übernimm genau eine Spalte (bevorzugt die kleinere, wenn nichts anderes gewünscht ist), setze grund_portionen auf diese Zahl und erkläre es in portionen_hinweis.
 - Handschrift: Lies sorgfältig. Wo ein Wort oder eine Zahl nicht sicher lesbar ist, nimm die wahrscheinlichste Lesart und trage die Stelle in „unsicher“ ein (z. B. stelle „Zutat 0003 Menge“, hinweis „250 oder 350 g?“). Lieber markieren als raten.
-- Notizen: Tipps, Beilagen, Herkunft („Rezept von Oma Erna“), alles was nicht Zutat oder Schritt ist.
+- Notizen: Tipps, Beilagen, Herkunft (nur, wenn sie in der Vorlage steht), alles was nicht Zutat oder Schritt ist.
 - Gibt es mehrere Bilder, gehören sie zu einem Rezept (z. B. Vorder- und Rückseite)."""
 
 
@@ -230,6 +230,8 @@ class Gemini(Anbieter):
 OLLAMA_ANTWORT_TOKEN = 8192
 OLLAMA_TOKEN_JE_BILD = 4096  # Fotos haben höchstens 2000 px Kantenlänge
 OLLAMA_KONTEXT_MAX = 32768
+# „qwen3-vl“ ohne „-instruct“ denkt minutenlang nach (auch mit think=false) und füllt damit den Platz
+OLLAMA_OHNE_DENKEN = ANBIETER["ollama"]["modell"]
 # Kleine Modelle (qwen3-vl) wiederholen manchmal endlos dasselbe, vor allem bei temperature 0. Ein neuer
 # Versuch mit gleichen Einstellungen liefe in dieselbe Schleife, deshalb mit etwas Zufall.
 OLLAMA_VERSUCHE = (
@@ -240,6 +242,10 @@ OLLAMA_VERSUCHE = (
 
 class Festgefahren(Exception):
     """Das Modell wiederholt sich endlos oder schreibt, bis der Platz voll ist."""
+
+
+class NurGedacht(Festgefahren):
+    """Ein „denkendes“ Modell hat den Platz mit Nachdenken gefüllt, ohne zu antworten."""
 
 
 def wiederholt_sich(text: str) -> bool:
@@ -296,12 +302,24 @@ class Ollama(Anbieter):
                         try:
                             return await self._strom(c, f"{basis}/api/chat", body)
                         except KIFehler as e:
+                            if "Fehler 404" in str(e) and self.modell == OLLAMA_OHNE_DENKEN:
+                                # Bis 2.4.3 war „qwen3-vl“ die Vorgabe. Wer nur das geladen hat, behält es
+                                self.modell = body["model"] = "qwen3-vl"
+                                return await self._strom(c, f"{basis}/api/chat", body)
                             if not platz or "memory" not in str(e).lower():
                                 raise
                             # Zu wenig Arbeitsspeicher für so viel Platz: mit Ollamas eigener Einstellung versuchen
                             log.warning("Speicher reicht nicht für num_ctx=%d: %s", platz.pop("num_ctx"), e)
                             body["options"] = dict(stil)
                             return await self._strom(c, f"{basis}/api/chat", body)
+                    except NurGedacht as e:
+                        # Noch ein Versuch würde wieder genauso lange nachdenken
+                        log.warning("Ollama (%s): %s", self.modell, e)
+                        tipp = (f" Bitte in den Einstellungen das Modell {OLLAMA_OHNE_DENKEN} eintragen und laden, das "
+                                "ohne langes Nachdenken antwortet (für langsame PCs gibt es auch 4b-instruct und 2b-instruct)."
+                                if self.modell.startswith("qwen3-vl") else " Bitte ein anderes Modell nehmen.")
+                        raise KIFehler(f"Das Modell {self.modell} denkt erst lange nach und kam dabei nicht bis zum "
+                                       f"Rezept.{tipp}") from e
                     except Festgefahren as e:
                         log.warning("Ollama (%s), Versuch %d: %s", self.modell, nr + 1, e)
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
@@ -333,6 +351,8 @@ class Ollama(Anbieter):
                     d = json.loads(zeile)
                 except ValueError as e:
                     raise KIFehler("Ollama hat eine unlesbare Antwort geschickt.") from e
+                if "repeat limit" in str(d.get("error")):  # Ollama erkennt Schleifen inzwischen auch selbst
+                    raise Festgefahren(f"{d['error']} nach {len(text)} Zeichen, Ende: {(text or gedanken)[-200:]!r}")
                 if d.get("error"):
                     raise KIFehler(f"Ollama: {str(d['error'])[:300]}")
                 nachricht = d.get("message") or {}
@@ -345,6 +365,8 @@ class Ollama(Anbieter):
                     gedanken += nachricht["thinking"]
                 if d.get("done"):
                     if d.get("done_reason") == "length":
+                        if gedanken and not text.strip():
+                            raise NurGedacht(f"Platz voll nach {len(gedanken)} Zeichen Nachdenken")
                         raise Festgefahren(f"Platz voll nach {len(text)} Zeichen, Ende: {text[-200:]!r}")
                     return text
                 if len(text) + len(gedanken) - geprueft >= 200:

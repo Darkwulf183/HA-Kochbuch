@@ -1,5 +1,21 @@
 # Änderungen
 
+## 2.4.4 (25.12.2026)
+
+- **Anleitung für Ollama:** Unter Einstellungen → Lokale KI steht jetzt Schritt für
+  Schritt, was du nach der Installation anklicken musst. In der Hilfe gibt es
+  dieselbe Anleitung mit Bildern.
+- **Lokale KI (Ollama), richtiges Modell:** Das bisher vorgeschlagene Modell
+  „qwen3-vl“ denkt vor jeder Antwort sehr lange nach und wird dabei oft nicht
+  fertig. Vorschlag ist jetzt „qwen3-vl:8b-instruct“, das ohne langes Nachdenken antwortet. Das
+  Windows-Setup wählt schon immer ein solches Modell.
+- Bleibt ein Modell beim Nachdenken hängen, sagt die Meldung das und nennt ein
+  passendes Modell.
+- Bricht Ollama selbst ab, weil sich das Modell wiederholt („token repeat limit
+  reached“), versucht es die App jetzt noch einmal mit anderen Einstellungen.
+- Die KI erfindet keine Herkunft mehr („Rezept von Oma Erna“), wenn im Rezept
+  keine steht.
+
 ## 2.4.3 (25.12.2026)
 
 - **Lokale KI (Ollama) fährt sich nicht mehr minutenlang fest:** Kleine Modelle

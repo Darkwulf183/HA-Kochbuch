@@ -256,6 +256,43 @@ def test_ollama_schleife_neuer_versuch_mit_zufall(feld):
     assert [o["temperature"] for o in optionen] == [0, 0.7] and optionen[0]["num_ctx"] == optionen[1]["num_ctx"]
 
 
+def test_ollama_bricht_schleife_selbst_ab():
+    """Echte Meldung von Ollama 0.40 (2.4.4)."""
+    antworten = [httpx.Response(200, content=b'{"message": {"content": "{"}}\n'
+                                             b'{"error": "prediction aborted, token repeat limit reached"}'),
+                 _strom({"content": json.dumps(GUT)})]
+    assert _ollama_frage(lambda req: antworten.pop(0))["titel"] == GUT["titel"]
+    assert not antworten
+
+
+def test_ollama_denkendes_modell_verstaendlich():
+    """„qwen3-vl“ ohne „-instruct“ füllt den Platz mit Nachdenken, ein neuer Versuch bringt nichts (2.4.4)."""
+    anfragen = []
+
+    def handler(req):
+        anfragen.append(1)
+        return httpx.Response(200, json={"message": {"thinking": "Okay, let's see"}, "done": True, "done_reason": "length"})
+
+    with pytest.raises(ki.KIFehler, match="qwen3-vl:4b denkt erst lange nach.*qwen3-vl:8b-instruct"):
+        asyncio.run(ki.json_anfrage(_einst(ki_anbieter="ollama", ki_modell="qwen3-vl:4b"), "s", "p", ki.SCHEMA,
+                                    transport=httpx.MockTransport(handler)))
+    assert len(anfragen) == 1
+
+
+def test_ollama_altes_standardmodell_geht_weiter():
+    """Leeres Modellfeld und nur das bis 2.4.3 vorgegebene „qwen3-vl“ geladen."""
+    modelle = []
+
+    def handler(req):
+        modelle.append(json.loads(req.content)["model"])
+        if modelle[-1] != "qwen3-vl":
+            return httpx.Response(404, json={"error": f"model '{modelle[-1]}' not found"})
+        return _strom({"content": json.dumps(GUT)})
+
+    assert _ollama_frage(handler)["titel"] == GUT["titel"]
+    assert modelle == ["qwen3-vl:8b-instruct", "qwen3-vl"]
+
+
 def test_ersatzdienst_bei_fehler():
     def handler(req):
         if "openai" in str(req.url):

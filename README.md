@@ -185,7 +185,7 @@ und nie wieder angezeigt.
 | Claude | `claude-opus-5-5` | console.anthropic.com |
 | OpenAI | `gpt-6-sol` | platform.openai.com |
 | Gemini | `gemini-3.8-flash` | aistudio.google.com |
-| Ollama (lokal) | `qwen3-vl` | kein Key, Server-Adresse z. B. `http://unraid:11434` |
+| Ollama (lokal) | `qwen3-vl:8b-instruct` | kein Key, Server-Adresse z. B. `http://unraid:11434` |
 
 ## Bilder
 
