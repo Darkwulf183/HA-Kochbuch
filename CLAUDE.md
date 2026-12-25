@@ -1285,3 +1285,9 @@ brachen ab („kein gültiges JSON“). `ki.ollama_kontext` schätzt den Bedarf 
 `num_ctx` (höchstens 32768); reicht der Arbeitsspeicher nicht, zweiter Versuch ohne
 `num_ctx`. `done_reason: "length"` = abgeschnitten → eigene Meldung. **Mit echtem
 Ollama noch nicht getestet.**
+
+**Ollama als Datenstrom (25.12.2026, Version 2.4.2):** Bei Ralf kam nach 2.4.1 „keine
+Verbindung ()“, obwohl Ollama lief; die leere Klammer passt zu Zeitlimit oder hartem
+Abbruch. `Ollama._strom` liest `/api/chat` jetzt als Datenstrom: Die 20 Minuten gelten
+nur noch für Stille, jeder Fehlerfall hat eine eigene Meldung, endlose Leerzeichen
+brechen ab. **Ursache bei Ralf noch nicht bestätigt.**

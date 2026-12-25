@@ -230,6 +230,7 @@ class Gemini(Anbieter):
 OLLAMA_ANTWORT_TOKEN = 8192
 OLLAMA_TOKEN_JE_BILD = 4096  # Fotos haben höchstens 2000 px Kantenlänge
 OLLAMA_KONTEXT_MAX = 32768
+OLLAMA_LEER_MAX = 1000  # Zeichen; bei erzwungenem JSON schreiben Modelle manchmal endlos Leerzeichen
 
 
 def ollama_kontext(nachrichten: list[dict]) -> int:
@@ -245,7 +246,8 @@ class Ollama(Anbieter):
     """Lokale Modelle. PDFs werden vorher in Bilder umgewandelt."""
 
     def _http(self, **kw) -> httpx.AsyncClient:
-        # Lokal ohne Grafikkarte rechnet der Prozessor – das dauert mitunter mehrere Minuten
+        # Lokal ohne Grafikkarte rechnet der Prozessor – das dauert mitunter viele Minuten.
+        # Das Zeitlimit gilt nur für Stille: Die Antwort kommt als Datenstrom (2.4.2).
         return httpx.AsyncClient(timeout=httpx.Timeout(1200, connect=10), transport=self.transport, **kw)
 
     async def anfragen(self, dateien, nachrichten, system=ANWEISUNG, schema=SCHEMA):
@@ -263,26 +265,63 @@ class Ollama(Anbieter):
         for i, n in enumerate(nachrichten[1:]):
             messages.append({"role": "assistant" if i % 2 == 0 else "user", "content": n})
         optionen = {"temperature": 0, "num_ctx": ollama_kontext(messages)}
-        body = {"model": self.modell, "messages": messages, "format": schema, "stream": False, "options": optionen}
+        body = {"model": self.modell, "messages": messages, "format": schema, "stream": True, "options": optionen}
         try:
             async with self._http() as c:
-                r = await c.post(f"{basis}/api/chat", json=body)
-                if r.status_code >= 500 and "memory" in r.text.lower():
+                try:
+                    text, grund = await self._strom(c, f"{basis}/api/chat", body)
+                except KIFehler as e:
+                    if "memory" not in str(e).lower():
+                        raise
                     # Zu wenig Arbeitsspeicher für so viel Platz: mit Ollamas eigener Einstellung versuchen
-                    log.warning("Ollama: Speicher reicht nicht für num_ctx=%d: %s", optionen.pop("num_ctx"), r.text[:200])
-                    r = await c.post(f"{basis}/api/chat", json=body)
+                    log.warning("Speicher reicht nicht für num_ctx=%d: %s", optionen.pop("num_ctx"), e)
+                    text, grund = await self._strom(c, f"{basis}/api/chat", body)
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            raise KIFehler(f"Ollama antwortet nicht unter {basis}. Läuft Ollama?") from e
+        except httpx.TimeoutException as e:
+            raise KIFehler("Ollama hat 20 Minuten lang nichts geliefert. Der PC ist für dieses Modell wahrscheinlich "
+                           "zu langsam. Bitte ein kleineres Modell nehmen.") from e
         except httpx.HTTPError as e:
-            raise KIFehler(f"Ollama: keine Verbindung zu {basis} ({e}).") from e
-        if r.status_code >= 400:
-            raise KIFehler(f"Ollama: Fehler {r.status_code}: {r.text[:300]}")
-        antwort = r.json()
-        if antwort.get("done_reason") == "length":
+            raise KIFehler("Ollama hat die Verbindung mittendrin abgebrochen, vielleicht reicht der Arbeitsspeicher "
+                           f"nicht. Bitte Ollama neu starten und noch einmal versuchen ({type(e).__name__}).") from e
+        if grund == "length":
             if "num_ctx" in optionen:
                 raise KIFehler("Ollama: Die Antwort wurde abgeschnitten, weil sie zu lang für das Modell wurde. "
                                "Bitte noch einmal versuchen oder ein anderes Modell nehmen.")
             raise KIFehler("Ollama: Die Antwort wurde abgeschnitten, weil der Arbeitsspeicher nicht für das ganze "
                            "Rezept reicht. Bitte andere Programme schließen oder ein kleineres Modell nehmen.")
-        return antwort.get("message", {}).get("content", "")
+        return text
+
+    @staticmethod
+    async def _strom(c: httpx.AsyncClient, url: str, body: dict) -> tuple[str, str]:
+        """POST /api/chat als Datenstrom → (Text, Grund für das Ende)."""
+        text, leer = "", 0
+        async with c.stream("POST", url, json=body) as r:
+            if r.status_code >= 400:
+                raise KIFehler(f"Ollama: Fehler {r.status_code}: {(await r.aread())[:300].decode('utf-8', 'replace')}")
+            async for zeile in r.aiter_lines():
+                if not zeile.strip():
+                    continue
+                try:
+                    d = json.loads(zeile)
+                except ValueError as e:
+                    raise KIFehler("Ollama hat eine unlesbare Antwort geschickt.") from e
+                if d.get("error"):
+                    raise KIFehler(f"Ollama: {str(d['error'])[:300]}")
+                nachricht = d.get("message") or {}
+                teil = nachricht.get("content") or ""
+                if teil:
+                    fortschritt.melden("KI schreibt die Antwort")
+                    text += teil
+                    leer = 0 if teil.strip() else leer + len(teil)
+                    if leer > OLLAMA_LEER_MAX:
+                        raise KIFehler("Ollama hat sich verrannt und nur noch Leerzeichen geschrieben. "
+                                       "Bitte noch einmal versuchen oder ein anderes Modell nehmen.")
+                elif nachricht.get("thinking"):
+                    fortschritt.melden("KI denkt nach")
+                if d.get("done"):
+                    return text, d.get("done_reason") or ""
+        raise KIFehler("Ollama hat die Antwort mittendrin beendet. Bitte noch einmal versuchen.")
 
 
 KLASSEN = {"claude": Claude, "openai": OpenAI, "openai_kompatibel": OpenAI, "gemini": Gemini, "ollama": Ollama}

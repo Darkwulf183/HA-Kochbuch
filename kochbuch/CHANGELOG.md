@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.4.2 (25.12.2026)
+
+- **Lokale KI (Ollama) wird bei langen Rezepten nicht mehr nach 20 Minuten
+  abgebrochen:** Solange Ollama etwas schreibt, wartet die App weiter. Bisher
+  kam dann „keine Verbindung“, obwohl Ollama lief.
+- Die Fortschrittsanzeige zeigt, ob die lokale KI noch nachdenkt oder schon
+  schreibt.
+- Fehlermeldungen unterscheiden jetzt, ob Ollama nicht läuft, zu langsam ist
+  oder mittendrin abgebrochen hat.
+
 ## 2.4.1 (25.12.2026)
 
 - **Lokale KI (Ollama) bricht bei langen Rezepten nicht mehr mittendrin ab:**

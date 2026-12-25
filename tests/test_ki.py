@@ -123,7 +123,7 @@ def test_ollama_pdf_wird_zu_bildern():
     def handler(req):
         gesehen["url"] = str(req.url)
         gesehen["body"] = json.loads(req.content)
-        return httpx.Response(200, json={"message": {"content": json.dumps(GUT)}})
+        return httpx.Response(200, json={"message": {"content": json.dumps(GUT)}, "done": True})
 
     e = _einst(ki_anbieter="ollama", ki_basis_url="http://nas:11434")
     asyncio.run(ki.auslesen(e, [ki.Datei(puffer.getvalue(), "application/pdf")], transport=httpx.MockTransport(handler)))
@@ -143,7 +143,7 @@ def test_ollama_bekommt_genug_platz():
 
     def handler(req):
         platz.append(json.loads(req.content)["options"]["num_ctx"])
-        return httpx.Response(200, json={"message": {"content": json.dumps(GUT)}, "done_reason": "stop"})
+        return httpx.Response(200, json={"message": {"content": json.dumps(GUT)}, "done": True, "done_reason": "stop"})
 
     _ollama_frage(handler)
     _ollama_frage(handler, "x" * 30_000)
@@ -159,7 +159,7 @@ def test_ollama_abgeschnittene_antwort_verstaendlich():
 
     def handler(req):
         anfragen.append(1)
-        return httpx.Response(200, json={"message": {"content": json.dumps(GUT, indent=2)[:300]}, "done_reason": "length"})
+        return httpx.Response(200, json={"message": {"content": json.dumps(GUT, indent=2)[:300]}, "done": True, "done_reason": "length"})
 
     with pytest.raises(ki.KIFehler, match="abgeschnitten") as f:
         _ollama_frage(handler)
@@ -173,12 +173,61 @@ def test_ollama_zu_wenig_speicher_faellt_zurueck():
         optionen.append(json.loads(req.content)["options"])
         if "num_ctx" in optionen[-1]:
             return httpx.Response(500, json={"error": "model requires more system memory (9 GiB) than is available"})
-        return httpx.Response(200, json={"message": {"content": json.dumps(GUT)}, "done_reason": grund})
+        return httpx.Response(200, json={"message": {"content": json.dumps(GUT)}, "done": True, "done_reason": grund})
 
     assert _ollama_frage(handler)["titel"] == GUT["titel"]
     assert len(optionen) == 2
     with pytest.raises(ki.KIFehler, match="Arbeitsspeicher"):
         _ollama_frage(lambda r: handler(r, "length"))
+
+
+def _strom(*teile, ende=True):
+    zeilen = [json.dumps({"message": t}) for t in teile] + ([json.dumps({"done": True, "done_reason": "stop"})] if ende else [])
+    return httpx.Response(200, content="\n".join(zeilen).encode())
+
+
+def test_ollama_antwort_als_datenstrom():
+    """Als Datenstrom gilt das Zeitlimit nur für Stille, nicht für die ganze Antwort (2.4.2)."""
+    from app import fortschritt
+
+    text = json.dumps(GUT, ensure_ascii=False)
+    gesehen = {}
+
+    def handler(req):
+        gesehen.update(json.loads(req.content))
+        return _strom({"thinking": "hm"}, *({"content": text[i:i + 7]} for i in range(0, len(text), 7)))
+
+    async def lauf():
+        fortschritt.beginnen("strom-test")
+        return await ki.json_anfrage(_einst(ki_anbieter="ollama"), "s", "p", ki.SCHEMA, transport=httpx.MockTransport(handler))
+
+    assert asyncio.run(lauf())["titel"] == GUT["titel"] and gesehen["stream"] is True
+    assert [s["text"] for s in fortschritt.lesen("strom-test")["schritte"]][1:] == ["KI denkt nach", "KI schreibt die Antwort"]
+
+
+@pytest.mark.parametrize("fehler, meldung", [
+    (httpx.ConnectError("All connection attempts failed"), "Läuft Ollama"),
+    (httpx.ConnectTimeout(""), "Läuft Ollama"),
+    (httpx.ReadTimeout(""), "20 Minuten"),
+    (httpx.ReadError(""), "mittendrin abgebrochen"),
+])
+def test_ollama_fehler_werden_unterschieden(fehler, meldung):
+    def handler(req):
+        raise fehler
+
+    with pytest.raises(ki.KIFehler, match=meldung):
+        _ollama_frage(handler)
+
+
+def test_ollama_strom_mit_fehlern():
+    for antwort, meldung in [
+        (_strom({"content": '{"titel":'}, ende=False), "mittendrin beendet"),
+        (_strom({"content": "{"}, *[{"content": " " * 100}] * 11), "Leerzeichen"),
+        (httpx.Response(200, json={"error": "runner crashed"}), "runner crashed"),
+        (httpx.Response(200, content=b"<html>"), "unlesbar"),
+    ]:
+        with pytest.raises(ki.KIFehler, match=meldung):
+            _ollama_frage(lambda req: antwort)
 
 
 def test_ersatzdienst_bei_fehler():

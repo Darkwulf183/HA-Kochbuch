@@ -347,7 +347,7 @@ class ChatOllama(FakeOllama):
             assert d["messages"][1]["images"]
             if self.status != 200:
                 return httpx.Response(self.status, text="model requires more system memory")
-            return httpx.Response(200, json={"message": {"content": json.dumps(REZEPT)}})
+            return httpx.Response(200, json={"message": {"content": json.dumps(REZEPT)}, "done": True})
         if req.url.path == "/api/ps":
             return httpx.Response(200, json={"models": [{"name": n, "size": 100, "size_vram": self.vram} for n in self.gefragt]})
         return super().__call__(req)
