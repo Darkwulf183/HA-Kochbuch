@@ -1290,4 +1290,4 @@ Ollama noch nicht getestet.**
 Verbindung ()“, obwohl Ollama lief; die leere Klammer passt zu Zeitlimit oder hartem
 Abbruch. `Ollama._strom` liest `/api/chat` jetzt als Datenstrom: Die 20 Minuten gelten
 nur noch für Stille, jeder Fehlerfall hat eine eigene Meldung, endlose Leerzeichen
-brechen ab. **Ursache bei Ralf noch nicht bestätigt.**
+brechen ab. Ursache bestätigt: Bei Ralf kam die Meldung nach etwa 20 Minuten (= altes Zeitlimit).
