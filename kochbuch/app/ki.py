@@ -225,6 +225,22 @@ class Gemini(Anbieter):
         return "".join(p.get("text", "") for p in kandidaten[0].get("content", {}).get("parts", []))
 
 
+# Ollama gibt einem Modell von sich aus oft nur 4096 Token Platz (unter 24 GB Grafikspeicher),
+# für Frage und Antwort zusammen. Das reicht für kein Rezept: Die Antwort bricht mittendrin ab.
+OLLAMA_ANTWORT_TOKEN = 8192
+OLLAMA_TOKEN_JE_BILD = 4096  # Fotos haben höchstens 2000 px Kantenlänge
+OLLAMA_KONTEXT_MAX = 32768
+
+
+def ollama_kontext(nachrichten: list[dict]) -> int:
+    """Platzbedarf in Token, großzügig geschätzt (3 Zeichen je Token) und nur so groß wie nötig,
+    denn mehr Platz kostet Arbeitsspeicher. Grobe Stufen, damit Ollama das Modell selten neu lädt."""
+    zeichen = sum(len(n["content"]) for n in nachrichten)
+    bilder = sum(len(n.get("images", [])) for n in nachrichten)
+    bedarf = zeichen // 3 + bilder * OLLAMA_TOKEN_JE_BILD + OLLAMA_ANTWORT_TOKEN
+    return min(-(-bedarf // 4096) * 4096, OLLAMA_KONTEXT_MAX)
+
+
 class Ollama(Anbieter):
     """Lokale Modelle. PDFs werden vorher in Bilder umgewandelt."""
 
@@ -246,16 +262,27 @@ class Ollama(Anbieter):
                     {"role": "user", "content": nachrichten[0], **({"images": bilder} if bilder else {})}]
         for i, n in enumerate(nachrichten[1:]):
             messages.append({"role": "assistant" if i % 2 == 0 else "user", "content": n})
+        optionen = {"temperature": 0, "num_ctx": ollama_kontext(messages)}
+        body = {"model": self.modell, "messages": messages, "format": schema, "stream": False, "options": optionen}
         try:
             async with self._http() as c:
-                r = await c.post(f"{basis}/api/chat", json={"model": self.modell, "messages": messages,
-                                                             "format": schema, "stream": False,
-                                                             "options": {"temperature": 0}})
+                r = await c.post(f"{basis}/api/chat", json=body)
+                if r.status_code >= 500 and "memory" in r.text.lower():
+                    # Zu wenig Arbeitsspeicher für so viel Platz: mit Ollamas eigener Einstellung versuchen
+                    log.warning("Ollama: Speicher reicht nicht für num_ctx=%d: %s", optionen.pop("num_ctx"), r.text[:200])
+                    r = await c.post(f"{basis}/api/chat", json=body)
         except httpx.HTTPError as e:
             raise KIFehler(f"Ollama: keine Verbindung zu {basis} ({e}).") from e
         if r.status_code >= 400:
             raise KIFehler(f"Ollama: Fehler {r.status_code}: {r.text[:300]}")
-        return r.json().get("message", {}).get("content", "")
+        antwort = r.json()
+        if antwort.get("done_reason") == "length":
+            if "num_ctx" in optionen:
+                raise KIFehler("Ollama: Die Antwort wurde abgeschnitten, weil sie zu lang für das Modell wurde. "
+                               "Bitte noch einmal versuchen oder ein anderes Modell nehmen.")
+            raise KIFehler("Ollama: Die Antwort wurde abgeschnitten, weil der Arbeitsspeicher nicht für das ganze "
+                           "Rezept reicht. Bitte andere Programme schließen oder ein kleineres Modell nehmen.")
+        return antwort.get("message", {}).get("content", "")
 
 
 KLASSEN = {"claude": Claude, "openai": OpenAI, "openai_kompatibel": OpenAI, "gemini": Gemini, "ollama": Ollama}

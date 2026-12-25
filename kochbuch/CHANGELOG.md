@@ -1,5 +1,14 @@
 # Änderungen
 
+## 2.4.1 (25.12.2026)
+
+- **Lokale KI (Ollama) bricht bei langen Rezepten nicht mehr mittendrin ab:**
+  Ollama bekommt jetzt so viel Platz, wie Videotext, Fotos und Rezept brauchen.
+  Bisher galt Ollamas kleine Voreinstellung, und beim YouTube-Import kam dann
+  „Die Antwort war kein gültiges JSON“. Das braucht etwas mehr Arbeitsspeicher.
+- Wird eine Antwort von Ollama trotzdem abgeschnitten, sagt die App das
+  verständlich.
+
 ## 2.4.0 (24.12.2026)
 
 - **Neuer Knopf „Ollama testen“** unter Einstellungen → Lokale KI: prüft nur

@@ -1237,3 +1237,10 @@ aus `lokale-ki.json`, sonst `qwen3-vl`. Zertifikatsprüfung **nie** abschalten.
 Block „Lokale KI“, `POST /api/lokale-ki/test` → `LokaleKI.testen` (läuft Ollama,
 Modell da, Beispielbild lesen; Dauer und Grafikkarte/Prozessor aus `/api/ps`).
 Prüft nur Ollama, ohne Ersatz-Dienst und ohne die Einstellungen zu speichern.
+
+**Platz für Ollama (25.12.2026, Version 2.4.1):** Ollama gibt Modellen unter 24 GB
+Grafikspeicher nur 4096 Token für Frage und Antwort zusammen; längere Antworten
+brachen ab („kein gültiges JSON“). `ki.ollama_kontext` schätzt den Bedarf und setzt
+`num_ctx` (höchstens 32768); reicht der Arbeitsspeicher nicht, zweiter Versuch ohne
+`num_ctx`. `done_reason: "length"` = abgeschnitten → eigene Meldung. **Mit echtem
+Ollama noch nicht getestet.**

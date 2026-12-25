@@ -132,6 +132,55 @@ def test_ollama_pdf_wird_zu_bildern():
     assert gesehen["body"]["format"]["type"] == "object"
 
 
+def _ollama_frage(handler, prompt="Rezept"):
+    return asyncio.run(ki.json_anfrage(_einst(ki_anbieter="ollama"), ki.ANWEISUNG, prompt, ki.SCHEMA,
+                                       transport=httpx.MockTransport(handler)))
+
+
+def test_ollama_bekommt_genug_platz():
+    """Ohne num_ctx nimmt Ollama oft 4096 Token, dann bricht die Antwort ab (2.4.1)."""
+    platz = []
+
+    def handler(req):
+        platz.append(json.loads(req.content)["options"]["num_ctx"])
+        return httpx.Response(200, json={"message": {"content": json.dumps(GUT)}, "done_reason": "stop"})
+
+    _ollama_frage(handler)
+    _ollama_frage(handler, "x" * 30_000)
+    _ollama_frage(handler, "x" * 500_000)
+    assert 8192 < platz[0] < platz[1] < platz[2] == ki.OLLAMA_KONTEXT_MAX
+    assert platz[1] >= 10_000 + ki.OLLAMA_ANTWORT_TOKEN
+    mit_bild = [{"role": "user", "content": "", "images": ["a", "b"]}]
+    assert ki.ollama_kontext(mit_bild) == 2 * ki.OLLAMA_TOKEN_JE_BILD + ki.OLLAMA_ANTWORT_TOKEN
+
+
+def test_ollama_abgeschnittene_antwort_verstaendlich():
+    anfragen = []
+
+    def handler(req):
+        anfragen.append(1)
+        return httpx.Response(200, json={"message": {"content": json.dumps(GUT, indent=2)[:300]}, "done_reason": "length"})
+
+    with pytest.raises(ki.KIFehler, match="abgeschnitten") as f:
+        _ollama_frage(handler)
+    assert "JSON" not in str(f.value) and len(anfragen) == 1
+
+
+def test_ollama_zu_wenig_speicher_faellt_zurueck():
+    optionen = []
+
+    def handler(req, grund="stop"):
+        optionen.append(json.loads(req.content)["options"])
+        if "num_ctx" in optionen[-1]:
+            return httpx.Response(500, json={"error": "model requires more system memory (9 GiB) than is available"})
+        return httpx.Response(200, json={"message": {"content": json.dumps(GUT)}, "done_reason": grund})
+
+    assert _ollama_frage(handler)["titel"] == GUT["titel"]
+    assert len(optionen) == 2
+    with pytest.raises(ki.KIFehler, match="Arbeitsspeicher"):
+        _ollama_frage(lambda r: handler(r, "length"))
+
+
 def test_ersatzdienst_bei_fehler():
     def handler(req):
         if "openai" in str(req.url):
