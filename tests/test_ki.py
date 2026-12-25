@@ -161,9 +161,9 @@ def test_ollama_abgeschnittene_antwort_verstaendlich():
         anfragen.append(1)
         return httpx.Response(200, json={"message": {"content": json.dumps(GUT, indent=2)[:300]}, "done": True, "done_reason": "length"})
 
-    with pytest.raises(ki.KIFehler, match="abgeschnitten") as f:
+    with pytest.raises(ki.KIFehler, match="kein Ende gefunden") as f:
         _ollama_frage(handler)
-    assert "JSON" not in str(f.value) and len(anfragen) == 1
+    assert "JSON" not in str(f.value) and len(anfragen) == 2
 
 
 def test_ollama_zu_wenig_speicher_faellt_zurueck():
@@ -222,12 +222,38 @@ def test_ollama_fehler_werden_unterschieden(fehler, meldung):
 def test_ollama_strom_mit_fehlern():
     for antwort, meldung in [
         (_strom({"content": '{"titel":'}, ende=False), "mittendrin beendet"),
-        (_strom({"content": "{"}, *[{"content": " " * 100}] * 11), "Leerzeichen"),
         (httpx.Response(200, json={"error": "runner crashed"}), "runner crashed"),
         (httpx.Response(200, content=b"<html>"), "unlesbar"),
     ]:
         with pytest.raises(ki.KIFehler, match=meldung):
             _ollama_frage(lambda req: antwort)
+
+
+def test_wiederholung_erkennen():
+    zutat = '{"id": "%04d", "menge": 1, "einheit": "g", "name": "%s"}, '
+    namen = "Mehl Milch Ei Salz Zucker Butter Hefe Öl Quark Zimt".split()
+    assert ki.wiederholt_sich("{" + " " * 500)
+    assert ki.wiederholt_sich("[" + "".join(zutat % (i, "Salz") for i in range(5, 40)))
+    assert not ki.wiederholt_sich("[" + "".join(zutat % (i, "Salz") for i in range(5)))
+    assert not ki.wiederholt_sich("".join(zutat % (i, n) for i, n in enumerate(namen * 2)))
+    for ind in (None, 2, 4):
+        text = json.dumps(GUT, indent=ind, ensure_ascii=False)
+        assert not any(ki.wiederholt_sich(text[:n]) for n in range(len(text)))
+
+
+@pytest.mark.parametrize("feld", ["content", "thinking"])
+def test_ollama_schleife_neuer_versuch_mit_zufall(feld):
+    """Bei Ralf schrieb das Modell beim Foto-Import weiter, bis der Platz voll war (2.4.3)."""
+    optionen = []
+
+    def handler(req):
+        optionen.append(json.loads(req.content)["options"])
+        if len(optionen) == 1:
+            return _strom(*({feld: '{"name": "Salz", "nr": %d}, ' % i} for i in range(10, 99)))
+        return _strom({"content": json.dumps(GUT)})
+
+    assert _ollama_frage(handler)["titel"] == GUT["titel"]
+    assert [o["temperature"] for o in optionen] == [0, 0.7] and optionen[0]["num_ctx"] == optionen[1]["num_ctx"]
 
 
 def test_ersatzdienst_bei_fehler():

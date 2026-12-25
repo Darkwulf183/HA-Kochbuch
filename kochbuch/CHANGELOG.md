@@ -1,5 +1,13 @@
 # Änderungen
 
+## 2.4.3 (25.12.2026)
+
+- **Lokale KI (Ollama) fährt sich nicht mehr minutenlang fest:** Kleine Modelle
+  wiederholen manchmal endlos dasselbe. Die App merkt das jetzt schnell, bricht
+  ab und versucht es von selbst noch einmal mit anderen Einstellungen.
+- Klappt es auch dann nicht, sagt die Meldung, was hilft. Bei gedrucktem Text ist
+  das oft „Ohne KI lesen (Texterkennung)“.
+
 ## 2.4.2 (25.12.2026)
 
 - **Lokale KI (Ollama) wird bei langen Rezepten nicht mehr nach 20 Minuten

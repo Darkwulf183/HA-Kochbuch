@@ -230,7 +230,27 @@ class Gemini(Anbieter):
 OLLAMA_ANTWORT_TOKEN = 8192
 OLLAMA_TOKEN_JE_BILD = 4096  # Fotos haben höchstens 2000 px Kantenlänge
 OLLAMA_KONTEXT_MAX = 32768
-OLLAMA_LEER_MAX = 1000  # Zeichen; bei erzwungenem JSON schreiben Modelle manchmal endlos Leerzeichen
+# Kleine Modelle (qwen3-vl) wiederholen manchmal endlos dasselbe, vor allem bei temperature 0. Ein neuer
+# Versuch mit gleichen Einstellungen liefe in dieselbe Schleife, deshalb mit etwas Zufall.
+OLLAMA_VERSUCHE = (
+    {"temperature": 0},
+    {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "repeat_penalty": 1.05},
+)
+
+
+class Festgefahren(Exception):
+    """Das Modell wiederholt sich endlos oder schreibt, bis der Platz voll ist."""
+
+
+def wiederholt_sich(text: str) -> bool:
+    """Endet der Text mit mindestens 8 gleichen Stücken (zusammen ab 400 Zeichen)? Ziffern zählen als gleich,
+    damit auch „0041 Salz, 0042 Salz …“ auffällt."""
+    ende = re.sub(r"\d", "0", text[-3200:])
+    for laenge in range(1, 401):
+        mal = max(8, -(-400 // laenge))
+        if len(ende) >= laenge * mal and ende.endswith(ende[-laenge:] * mal):
+            return True
+    return False
 
 
 def ollama_kontext(nachrichten: list[dict]) -> int:
@@ -264,18 +284,26 @@ class Ollama(Anbieter):
                     {"role": "user", "content": nachrichten[0], **({"images": bilder} if bilder else {})}]
         for i, n in enumerate(nachrichten[1:]):
             messages.append({"role": "assistant" if i % 2 == 0 else "user", "content": n})
-        optionen = {"temperature": 0, "num_ctx": ollama_kontext(messages)}
-        body = {"model": self.modell, "messages": messages, "format": schema, "stream": True, "options": optionen}
+        platz = {"num_ctx": ollama_kontext(messages)}
         try:
             async with self._http() as c:
-                try:
-                    text, grund = await self._strom(c, f"{basis}/api/chat", body)
-                except KIFehler as e:
-                    if "memory" not in str(e).lower():
-                        raise
-                    # Zu wenig Arbeitsspeicher für so viel Platz: mit Ollamas eigener Einstellung versuchen
-                    log.warning("Speicher reicht nicht für num_ctx=%d: %s", optionen.pop("num_ctx"), e)
-                    text, grund = await self._strom(c, f"{basis}/api/chat", body)
+                for nr, stil in enumerate(OLLAMA_VERSUCHE):
+                    if nr:
+                        fortschritt.melden("KI hat sich verrannt – neuer Versuch mit anderen Einstellungen")
+                    body = {"model": self.modell, "messages": messages, "format": schema, "stream": True,
+                            "options": {**stil, **platz}}
+                    try:
+                        try:
+                            return await self._strom(c, f"{basis}/api/chat", body)
+                        except KIFehler as e:
+                            if not platz or "memory" not in str(e).lower():
+                                raise
+                            # Zu wenig Arbeitsspeicher für so viel Platz: mit Ollamas eigener Einstellung versuchen
+                            log.warning("Speicher reicht nicht für num_ctx=%d: %s", platz.pop("num_ctx"), e)
+                            body["options"] = dict(stil)
+                            return await self._strom(c, f"{basis}/api/chat", body)
+                    except Festgefahren as e:
+                        log.warning("Ollama (%s), Versuch %d: %s", self.modell, nr + 1, e)
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise KIFehler(f"Ollama antwortet nicht unter {basis}. Läuft Ollama?") from e
         except httpx.TimeoutException as e:
@@ -284,18 +312,17 @@ class Ollama(Anbieter):
         except httpx.HTTPError as e:
             raise KIFehler("Ollama hat die Verbindung mittendrin abgebrochen, vielleicht reicht der Arbeitsspeicher "
                            f"nicht. Bitte Ollama neu starten und noch einmal versuchen ({type(e).__name__}).") from e
-        if grund == "length":
-            if "num_ctx" in optionen:
-                raise KIFehler("Ollama: Die Antwort wurde abgeschnitten, weil sie zu lang für das Modell wurde. "
-                               "Bitte noch einmal versuchen oder ein anderes Modell nehmen.")
+        if not platz:
             raise KIFehler("Ollama: Die Antwort wurde abgeschnitten, weil der Arbeitsspeicher nicht für das ganze "
                            "Rezept reicht. Bitte andere Programme schließen oder ein kleineres Modell nehmen.")
-        return text
+        raise KIFehler(f"Das Modell {self.modell} hat zweimal kein Ende gefunden, meist wiederholt es sich dann. Bei einem Foto "
+                       "mit gedrucktem Text hilft oft „Ohne KI lesen (Texterkennung)“, sonst bitte ein anderes "
+                       "Modell nehmen.")
 
     @staticmethod
-    async def _strom(c: httpx.AsyncClient, url: str, body: dict) -> tuple[str, str]:
-        """POST /api/chat als Datenstrom → (Text, Grund für das Ende)."""
-        text, leer = "", 0
+    async def _strom(c: httpx.AsyncClient, url: str, body: dict) -> str:
+        """POST /api/chat als Datenstrom → Text. Festgefahren bei Endlosschleife oder vollem Platz."""
+        text, gedanken, geprueft = "", "", 0
         async with c.stream("POST", url, json=body) as r:
             if r.status_code >= 400:
                 raise KIFehler(f"Ollama: Fehler {r.status_code}: {(await r.aread())[:300].decode('utf-8', 'replace')}")
@@ -313,14 +340,18 @@ class Ollama(Anbieter):
                 if teil:
                     fortschritt.melden("KI schreibt die Antwort")
                     text += teil
-                    leer = 0 if teil.strip() else leer + len(teil)
-                    if leer > OLLAMA_LEER_MAX:
-                        raise KIFehler("Ollama hat sich verrannt und nur noch Leerzeichen geschrieben. "
-                                       "Bitte noch einmal versuchen oder ein anderes Modell nehmen.")
                 elif nachricht.get("thinking"):
                     fortschritt.melden("KI denkt nach")
+                    gedanken += nachricht["thinking"]
                 if d.get("done"):
-                    return text, d.get("done_reason") or ""
+                    if d.get("done_reason") == "length":
+                        raise Festgefahren(f"Platz voll nach {len(text)} Zeichen, Ende: {text[-200:]!r}")
+                    return text
+                if len(text) + len(gedanken) - geprueft >= 200:
+                    geprueft = len(text) + len(gedanken)
+                    aktuell = text or gedanken
+                    if wiederholt_sich(aktuell):
+                        raise Festgefahren(f"Wiederholung nach {geprueft} Zeichen, Ende: {aktuell[-200:]!r}")
         raise KIFehler("Ollama hat die Antwort mittendrin beendet. Bitte noch einmal versuchen.")
 
 

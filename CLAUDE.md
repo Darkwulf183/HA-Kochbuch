@@ -1291,3 +1291,9 @@ Verbindung ()“, obwohl Ollama lief; die leere Klammer passt zu Zeitlimit oder 
 Abbruch. `Ollama._strom` liest `/api/chat` jetzt als Datenstrom: Die 20 Minuten gelten
 nur noch für Stille, jeder Fehlerfall hat eine eigene Meldung, endlose Leerzeichen
 brechen ab. Ursache bestätigt: Bei Ralf kam die Meldung nach etwa 20 Minuten (= altes Zeitlimit).
+
+**Ollama fährt sich fest (25.12.2026, Version 2.4.3):** Bei Ralf schrieb das Modell beim
+Foto-Import, bis der Platz voll war. qwen3-vl neigt zu Endlosschleifen, bei
+`temperature 0` am meisten. `ki.wiederholt_sich` erkennt das im Datenstrom; dann (und
+bei vollem Platz) genau ein zweiter Versuch mit etwas Zufall (`OLLAMA_VERSUCHE`). Das
+Ende der abgebrochenen Antwort steht im Protokoll. **Mit echtem Modell noch nicht getestet.**
