@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.4.9 (26.12.2026)
+
+- **YouTube-Import, geschätzte Mengen:** Nennt das Video zu einer Zutat keine Menge und
+  die KI trägt trotzdem eine ein (zum Beispiel „1 EL Öl“), steht das jetzt in der
+  Vorschau unter „Bitte prüfen“.
+- **Gutscheincodes und Werbung** aus dem gesprochenen Text landen nicht mehr in den Notizen.
+- **Untertitel:** Die App fragt YouTube jetzt gleich in der Sprache des Videos und versucht
+  es bei einem Fehler über einen zweiten Weg. Gibt YouTube nur eine Übersetzung heraus,
+  sagt die Vorschau das. Welche Untertitel genommen wurden, steht im Protokoll.
+
 ## 2.4.8 (26.12.2026)
 
 - **Neue Oberfläche sofort nach dem Update:** Nach einem Update konnte die App noch

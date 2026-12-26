@@ -1353,3 +1353,10 @@ Schätzung, und der Service Worker bekam sie ebenfalls von dort. Jetzt `no-cache
 (`static/v<version>/…`, `__VERSION__` in `index.html` und `sw.js` setzt der Server ein). Darum JS-Module nur
 relativ (`./…`) laden und Dateien im JS über `import.meta.url` ansprechen, nie fest über `static/…`. Die
 Version steht oben in den Einstellungen.
+
+**YouTube: geschätzte Mengen markieren (26.12.2026, Version 2.4.9):** `_geschaetzte_mengen_markieren` nennt
+Mengen, die in Beschreibung und Transkript nicht vorkommen, unter „unsicher“ (nur Hinweis, Menge bleibt).
+`_notizen_ohne_werbung` filtert Gutschein- und Werbesätze. `_transkript_holen` fragt mit `lang` = Originalsprache.
+Messung auf Ralfs Notebook mit EUpyPU_v1-E: `de-orig` war immer da und deutsch, „de“ ohne `lang` ist dagegen
+eine Rückübersetzung (HTTP 429). Die Auswahl aus 2.4.7 nimmt mit diesen Daten Deutsch; holprige Stellen im
+Rezept kommen dann aus den automatischen Untertiteln oder vom Modell. Die gewählte Spur steht im Protokoll.

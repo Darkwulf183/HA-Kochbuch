@@ -377,7 +377,7 @@ def test_erfundene_portionen_werden_leer():
 
 
 def test_untertitel_in_originalsprache_abfragen(monkeypatch):
-    """yt-dlp fragt sonst auf Englisch und bekommt nur die englische Tonspur (Ralf, 2.4.7)."""
+    """In der Originalsprache fragen, bei falscher Sprache oder Fehler ein weiterer Zugang."""
     gefragt = []
 
     def abfragen(antworten):

@@ -289,9 +289,9 @@ def _untertitel_abfragen(vid: str, original: str, zusatz: dict) -> Optional[dict
 def _transkript_holen(vid: str, original: str = "") -> Optional[dict]:
     """Blockierend (läuft im Thread). → {"text", "sprache", "automatisch"} oder None.
 
-    yt-dlp fragt YouTube sonst immer auf Englisch ab; bei automatisch vertonten Videos bekommt man
-    dann leicht nur die Untertitel der englischen Tonspur. Darum in der Originalsprache fragen und,
-    wenn die trotzdem fehlt, noch einmal über einen weiteren Zugang."""
+    yt-dlp fragt YouTube sonst auf Englisch ab. Mit der Originalsprache steht deren Spur vorn und wird
+    nicht aus dem Englischen zurückübersetzt (gemessen mit EUpyPU_v1-E, 26.12.2026). Fehlt sie oder
+    scheitert der Abruf, folgt ein Versuch über einen weiteren Zugang."""
     haupt = original.split("-")[0].lower()
     versuche = [{"lang": [haupt]}, {"lang": [haupt], "player_client": ["default", "web"]}, {}] if haupt else [{}]
     ersatz, fehler = None, None
@@ -301,6 +301,7 @@ def _transkript_holen(vid: str, original: str = "") -> Optional[dict]:
         try:
             t = _untertitel_abfragen(vid, original, zusatz)
         except Exception as e:  # noqa: BLE001 – yt-dlp wirft viele Typen
+            log.info("Untertitel %s (%s) nicht abrufbar: %s", vid, zusatz or "ohne Zusatz", str(e)[:200])
             fehler = e
             continue
         if t and (not haupt or t["sprache"].split("-")[0].lower() == haupt):
