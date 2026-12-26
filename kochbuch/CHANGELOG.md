@@ -1,5 +1,17 @@
 # Änderungen
 
+## 2.4.5 (26.12.2026)
+
+- **Mengen stimmen jetzt genau:** Aus 0,5 g Hefe wurde in der Anzeige 1 g, aus
+  325 ml Wasser 330 ml. Bei der Personenzahl des Grundrezepts zeigt die App
+  jetzt genau die Menge, die im Rezept steht.
+- Beim Umrechnen auf andere Personenzahlen wird viel feiner gerundet: ab 10 g auf
+  ganze Gramm, darunter auf Zehntel, unter 1 g auf Hundertstel. Dasselbe gilt für ml.
+- Das Einkaufsfenster rundet Mengen unter 10 g oder ml nicht mehr auf.
+- **Bitte prüfen:** Rezepte, die du mit „Rezept auf neue Grundmenge umrechnen“
+  dauerhaft geändert hast, wurden mit den grob gerundeten Mengen gespeichert.
+  Alle anderen Rezepte sind richtig gespeichert, dort war nur die Anzeige falsch.
+
 ## 2.4.4 (25.12.2026)
 
 - **Anleitung für Ollama:** Unter Einstellungen → Lokale KI steht jetzt Schritt für

@@ -1,5 +1,5 @@
 // Stufe 4: Wochenplan und Einkauf für mehrere Rezepte (CLAUDE.md 4.2 „Mehrere Rezepte“, 7).
-import { esc, zahlDe, einkaufRunden } from "./mengen.js";
+import { esc, zahlDe, einkaufRunden, runden } from "./mengen.js";
 import { api, hinweis, einstellungen, appInfo, ohneHA, druckeEinkaufsliste, teilen, kopierenOderZeigen, lebensmittelDaten, nachAbteilung, hilfeKnopf } from "./hilfen.js";
 import { istGrundvorrat } from "./einkauf.js";
 
@@ -181,9 +181,9 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
         // 2.0: gleiche Lebensmittel-Zuordnung zählt als gleiche Zutat („Zwiebel“ + „Zwiebeln, gewürfelt“)
         const schluessel = `${x.lebensmittel || kern(x.name).toLowerCase()}|${einheit}`;
         const abteilung = (x.lebensmittel && LM?.nach[x.lebensmittel]?.abteilung) || "sonstiges";
-        const zeile = zeilen.get(schluessel) || { schluessel, name: zeilen.has(schluessel) ? "" : x.name, einheit, menge: null, rezepte: [], abteilung };
+        const zeile = zeilen.get(schluessel) || { schluessel, name: zeilen.has(schluessel) ? "" : x.name, einheit, menge: null, genau: true, rezepte: [], abteilung };
         if (!zeile.name) zeile.name = x.name;
-        if (x.menge !== null && x.menge !== undefined) zeile.menge = (zeile.menge || 0) + x.menge * mal * f;
+        if (x.menge !== null && x.menge !== undefined) { zeile.menge = (zeile.menge || 0) + x.menge * mal * f; if (Math.abs(f - 1) > 1e-9) zeile.genau = false; }
         if (!zeile.rezepte.includes(r.titel)) zeile.rezepte.push(r.titel);
         if (zeile.rezepte.length > 1) zeile.name = kern(zeile.name); // Zusatz wie „fein gerieben“ passt nicht mehr für alle
         zeilen.set(schluessel, zeile);
@@ -192,10 +192,10 @@ export async function oeffneEinkaufMehrere(planEintraege, anlass) {
     const liste = [...zeilen.values()];
     if (!z.init) { liste.forEach((x) => { if (istGrundvorrat(x.name, e.grundvorrat)) z.ab.add(x.schluessel); }); z.init = true; }
     return liste.map((x) => {
-      const pseudo = { menge: x.menge, einheit: x.einheit || undefined };
+      const pseudo = { menge: x.menge === null || x.genau ? x.menge : runden(x.menge, x.einheit), einheit: x.einheit || undefined };
       const g = z.aufrunden ? einkaufRunden(pseudo, 1, "metrisch") : (() => { const a = einkaufRunden(pseudo, 1, "metrisch"); return { ...a, menge: a.exakt ?? a.menge }; })();
-      const menge = g.menge === null || g.menge === undefined ? "" : `${zahlDe(Math.round(g.menge * 100) / 100, false)}${g.einheit ? " " + g.einheit : ""}`;
-      const exakt = z.aufrunden && g.exakt !== undefined && g.exakt !== g.menge ? `${zahlDe(Math.round(g.exakt * 100) / 100, false)}${g.einheit ? " " + g.einheit : ""} für die Rezepte` : "";
+      const menge = g.menge === null || g.menge === undefined ? "" : `${zahlDe(g.menge, false)}${g.einheit ? " " + g.einheit : ""}`;
+      const exakt = z.aufrunden && g.exakt !== undefined && g.exakt !== g.menge ? `${zahlDe(g.exakt, false)}${g.einheit ? " " + g.einheit : ""} für die Rezepte` : "";
       return { ...x, text: `${menge ? menge + " " : ""}${x.name}`, mengeText: menge, exakt, vorrat: istGrundvorrat(x.name, e.grundvorrat) };
     });
   }

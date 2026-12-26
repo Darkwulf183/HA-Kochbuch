@@ -6,13 +6,13 @@ const auf = (w, s) => Math.round(Math.round(w / s) * s * 1e6) / 1e6;
 export function runden(menge, einheit) {
   if (menge <= 0) return 0;
   if (einheit === "g" || einheit === "ml") {
-    if (menge < 10) return auf(menge, 1) || 1;
-    if (menge < 100) return auf(menge, 5);
-    return auf(menge, 10);
+    // Beim Backen zählt jedes Gramm, bei Hefe jedes Zehntel
+    if (menge < 1) return auf(menge, 0.01) || 0.01;
+    return auf(menge, menge < 10 ? 0.1 : 1);
   }
-  if (einheit === "kg" || einheit === "l") return auf(menge, 0.1) || 0.1;
+  if (einheit === "kg" || einheit === "l") return Math.round(runden(menge * 1000, "g") * 1000) / 1e6;
   if (einheit === "Prise") return Math.max(1, Math.round(menge));
-  return auf(menge, 0.25) || 0.25; // TL, EL, Tasse, Stück
+  return menge >= 0.25 ? auf(menge, 0.25) : auf(menge, 0.01) || 0.01; // TL, EL, Tasse, Stück
 }
 
 // Brüche (½, ¼, ¾) statt Dezimalkomma – Option in den Einstellungen (4.6)
@@ -26,7 +26,9 @@ export function zahlDe(wert, bruchErlaubt = true) {
     const ganz = Math.floor(wert), rest = Math.round((wert - ganz) * 100) / 100;
     if (BRUCH[rest]) return (ganz ? String(ganz) : "") + BRUCH[rest];
   }
-  return wert.toFixed(2).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
+  // Drei Stellen nur, wenn die Zahl dort endet (1,325 kg, aber 0,33 statt 0,333)
+  const stellen = wert < 0.1 ? 4 : Math.abs(wert * 1000 - Math.round(wert * 1000)) < 1e-6 ? 3 : 2;
+  return wert.toFixed(stellen).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
 }
 
 // Ausgeschriebene Einheiten für den Kochmodus („500 Gramm“, „3 Esslöffel“)
@@ -43,9 +45,9 @@ export function einheitLang(einheit, menge) {
 
 // US-Umrechnung: g → oz/lb, ml → fl oz/cup; TL/EL/Stück bleiben
 const US = {
-  g: (m) => (m >= 454 ? [m / 453.592, "lb", 0.1] : [m / 28.3495, "oz", 0.5]),
+  g: (m) => (m >= 454 ? [m / 453.592, "lb", 0.1] : [m / 28.3495, "oz", m < 57 ? 0.05 : 0.5]),
   kg: (m) => [m * 2.20462, "lb", 0.1],
-  ml: (m) => (m >= 60 ? [m / 240, "cup", 0.25] : [m / 29.5735, "fl oz", 0.5]),
+  ml: (m) => (m >= 60 ? [m / 240, "cup", 0.25] : [m / 29.5735, "fl oz", 0.05]),
   l: (m) => [m * 1000 / 240, "cup", 0.25],
 };
 
@@ -54,13 +56,18 @@ export function anzeigeMenge(zutat, faktor, system = "metrisch") {
   if (zutat.menge === null || zutat.menge === undefined) return { menge: null, einheit: zutat.einheit || null };
   let m = zutat.menge * faktor;
   let e = zutat.einheit || null;
-  if (system === "us" && US[e]) {
+  // Kleinstmengen in g/ml: 0,005 kg Hefe wären sonst nicht lesbar
+  if ((e === "kg" || e === "l") && m > 0 && m < 0.01) { m *= 1000; e = e === "kg" ? "g" : "ml"; }
+  // Unter 10 g/ml bleibt es auch bei US-Einheiten metrisch, oz wären zu grob
+  if (system === "us" && US[e] && !((e === "g" || e === "ml") && m < 10)) {
     const [wert, einheit, schritt] = US[e](m);
     return { menge: auf(wert, schritt) || schritt, einheit };
   }
   // Automatischer Einheitenwechsel ab 1000 g / 1000 ml
   if (e === "g" && m >= 1000) { m /= 1000; e = "kg"; }
   else if (e === "ml" && m >= 1000) { m /= 1000; e = "l"; }
+  // Nicht umgerechnet → genau die Menge aus dem Rezept, ohne Runden
+  if (Math.abs(faktor - 1) < 1e-9) return { menge: Math.round(m * 1e6) / 1e6, einheit: e };
   return { menge: runden(m, e), einheit: e };
 }
 
@@ -72,14 +79,14 @@ export function zutatText(zutat, faktor, system, lang = false) {
   return { menge: teile.join(" "), name: zutat.name };
 }
 
-/** Einkaufsgerechtes Aufrunden (4.2): Stück ganz, kleine Mengen auf Packungsgrößen. */
+/** Einkaufsgerechtes Aufrunden (4.2): Stück ganz, g/ml auf Packungsgrößen (unter 10 g/ml genau). */
 export function einkaufRunden(zutat, faktor, system) {
   const a = anzeigeMenge(zutat, faktor, system);
   if (a.menge === null) return a;
   const e = a.einheit;
   let m = a.menge;
   if (!e) m = Math.ceil(m - 1e-9);
-  else if (e === "g" || e === "ml") m = m < 100 ? Math.ceil(m / 10) * 10 : m < 1000 ? Math.ceil(m / 50) * 50 : Math.ceil(m / 100) * 100;
+  else if (e === "g" || e === "ml") m = m < 10 ? m : m < 100 ? Math.ceil(m / 10) * 10 : m < 1000 ? Math.ceil(m / 50) * 50 : Math.ceil(m / 100) * 100;
   else if (e === "kg" || e === "l") m = Math.ceil(m * 4 - 1e-9) / 4;
   return { menge: m, einheit: e, exakt: a.menge };
 }

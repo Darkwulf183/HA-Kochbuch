@@ -657,14 +657,18 @@ diese echten Zeiten künftig anzeigen.
 - Skalierung: `angezeigte_menge = menge × gewählte_portionen / grund_portionen`
 - Deutsche Zahlenschreibweise: Komma als Dezimaltrennzeichen
 - Rundung:
-  - g und ml: unter 10 auf 1, unter 100 auf 5, sonst auf 10 runden
-  - kg und l: auf 0,1
-  - TL, EL, Tasse und Stückzahlen: auf ¼ runden; Anzeige wie im Vorbild als
+  - **bei der Grundportionenzahl gar nicht runden**, die Menge steht genau wie im
+    Rezept da (Ralf, 26.12.2026: 0,5 g Hefe wurden zu 1 g, 325 ml Wasser zu 330)
+  - g und ml umgerechnet: unter 1 auf 0,01, unter 10 auf 0,1, sonst auf 1 runden;
+    kg und l ebenso genau (1,325 kg)
+  - Einkaufsfenster: unter 10 g/ml wird nicht aufgerundet
+  - TL, EL, Tasse und Stückzahlen: auf ¼ runden (unter ¼ auf 0,01); Anzeige wie im Vorbild als
     Dezimalzahl mit Komma („1,5“, „0,5“) – Brüche (½, ¼, ¾) als Option in den
     Einstellungen
   - Prise: ganze Zahl, mindestens 1
 - Automatischer Einheitenwechsel: ab 1000 g → kg, ab 1000 ml → l
-- US-Umrechnung: g → lb/oz, ml → cup/fl oz; TL/EL/Stück bleiben
+- US-Umrechnung: g → lb/oz, ml → cup/fl oz; TL/EL/Stück bleiben,
+  g und ml unter 10 ebenfalls
 
 ### 4.7 Sonderfälle
 - Platzhalter mit unbekannter ID → als Klartext `{0099}` stehen lassen und im
@@ -1311,3 +1315,8 @@ schreiben kleine Modelle gern ab.
 Einstellungen → Lokale KI (offen, solange Ollama nicht eingetragen ist) und mit Bildern in
 der Hilfe (`#/hilfe/ollama`, `static/hilfe/ollama-1…4.png`, eigene Screenshots). Ändern sich
 dort Knöpfe oder Ablauf, beide Texte und die Bilder nachziehen.
+
+**Genaue Mengen (26.12.2026, Version 2.4.5):** Rundung nach 4.6 verfeinert, in
+`mengen.py` und `static/mengen.js` gleich; `tests/test_mengen.py` prüft beide (JS über
+Node). Bis 2.4.4 hat „Rezept auf neue Grundmenge umrechnen“ die grob gerundeten Mengen
+auch gespeichert.
