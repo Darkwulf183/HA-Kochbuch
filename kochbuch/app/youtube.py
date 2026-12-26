@@ -127,6 +127,7 @@ async def video_laden(vid: str, transport: Optional[httpx.AsyncBaseTransport] = 
         "beschreibung": details.get("shortDescription") or "",
         "dauer": int(details.get("lengthSeconds") or 0),
         "untertitel_sprachen": [s.get("languageCode") for s in spuren if isinstance(s, dict)],
+        "originalsprache": originalsprache(pr),
         "vorschaubild": vorschaubild(details, vid),
     }
 
@@ -217,32 +218,58 @@ def _untertitel_text(roh: str, ext: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _spur_waehlen(info: dict) -> Optional[tuple[str, list, bool]]:
-    """Beste Untertitelspur: eigene Untertitel (de, en, sonstige) vor automatischen
-    (Originalsprache, de, en). → (Sprache, Formate, automatisch)"""
+def originalsprache(pr: dict) -> str:
+    """Sprache der Original-Tonspur („de“) oder "" – YouTube vertont Videos auch automatisch in
+    anderen Sprachen. Kennung der Tonspur: "de-DE.4" = Original, "en-US.10" = automatisch vertont."""
+    liste = ((pr.get("captions") or {}).get("playerCaptionsTracklistRenderer") or {}).get("audioTracks") or []
+    for spur in liste:
+        sprache, _, art = str((spur or {}).get("audioTrackId") or "").partition(".")
+        if art == "4":
+            return sprache
+    return ""
+
+
+def _spur_waehlen(info: dict, original: str = "") -> Optional[tuple[str, list, bool]]:
+    """Beste Untertitelspur: die Sprache, die im Video gesprochen wird – übersetzt wird nur einmal,
+    von der KI (Ralf, 26.12.2026). → (Sprache, Formate, automatisch)
+
+    Reihenfolge: eigene Untertitel des Kanals in der Originalsprache, automatische in der
+    Originalsprache, dann eigene (de, en, sonstige), dann automatische (de, en). Automatisch vertonte
+    Videos haben mehrere „-orig“-Spuren; ist die Originalsprache nicht bekannt, zählt dann Deutsch."""
     eigene = {k: v for k, v in (info.get("subtitles") or {}).items() if v and k != "live_chat"}
     auto = {k: v for k, v in (info.get("automatic_captions") or {}).items() if v}
-    for sprache in ("de", "de-DE", "en", "en-US", "en-GB"):
-        if sprache in eigene:
-            return sprache, eigene[sprache], False
-    if eigene:
-        k = next(iter(eigene))
-        return k, eigene[k], False
-    orig = [k for k in auto if k.endswith("-orig")]
+
+    def haupt(k: str) -> str:
+        return k.split("-")[0].lower()
+
+    orig = sorted((k for k in auto if k.endswith("-orig")), key=lambda k: haupt(k) != "de")
+    if not original:
+        original = next((f["language"] for f in info.get("formats") or []
+                         if f.get("language") and f.get("language_preference") == 10), orig[0] if orig else "")
+    if original:
+        for k in eigene:
+            if haupt(k) == haupt(original):
+                return k, eigene[k], False
+        for k in orig:
+            if haupt(k) == haupt(original):
+                return k.removesuffix("-orig"), auto[k], True
+    for k in ("de", "de-DE", "en", "en-US", "en-GB", *eigene):
+        if k in eigene:
+            return k, eigene[k], False
     for k in orig + ["de", "en"]:
         if k in auto:
             return k.removesuffix("-orig"), auto[k], True
     return None
 
 
-def _transkript_holen(vid: str) -> Optional[dict]:
+def _transkript_holen(vid: str, original: str = "") -> Optional[dict]:
     """Blockierend (läuft im Thread). → {"text", "sprache", "automatisch"} oder None."""
     yt_dlp = _ytdlp()
     optionen = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
                 "socket_timeout": 20, "http_headers": {"Accept-Language": "de-DE,de;q=0.9"}}
     with yt_dlp.YoutubeDL(optionen) as ydl:
         info = ydl.extract_info(video_url(vid), download=False, process=False)
-        wahl = _spur_waehlen(info or {})
+        wahl = _spur_waehlen(info or {}, original)
         if not wahl:
             return None
         sprache, formate, automatisch = wahl
@@ -256,14 +283,14 @@ def _transkript_holen(vid: str) -> Optional[dict]:
     return None
 
 
-async def transkript_laden(vid: str) -> tuple[Optional[dict], str]:
+async def transkript_laden(vid: str, original: str = "") -> tuple[Optional[dict], str]:
     """→ (Transkript oder None, Grund, falls keins)."""
     try:
         _ytdlp()
     except ImportError:
         return None, "Das Werkzeug yt-dlp ist nicht installiert."
     try:
-        t = await asyncio.wait_for(asyncio.to_thread(_transkript_holen, vid), timeout=90)
+        t = await asyncio.wait_for(asyncio.to_thread(_transkript_holen, vid, original), timeout=90)
     except asyncio.TimeoutError:
         return None, "YouTube hat zu lange nicht geantwortet."
     except Exception as e:  # noqa: BLE001 – yt-dlp wirft viele Typen
@@ -548,9 +575,51 @@ Sonderfall YouTube-Kochvideo: Du bekommst keine Bilder, sondern Titel, Kanal, Vi
 - Enthalten weder Beschreibung noch Transkript ein Rezept (kein Kochvideo), gib titel als leeren Text und zutaten und schritte als leere Listen zurück."""
 
 
+_LINK = re.compile(r"(?:https?://|www\.)[^\s)]+", re.I)
+_RABATT = re.compile(r"(rabatt|gutschein|discount|promo|coupon)[\w-]*\s*-?code|\bcode\b.*(%|rabatt)|%\s*(rabatt|off\b)", re.I)
+
+
+def beschreibung_ohne_werbung(text: str) -> str:
+    """Beschreibung für die KI ohne Zeilen mit Links und Rabattcodes: Kleine Modelle machen sonst aus den
+    verlinkten Produkten (Grillzange, Handschuhe …) Zutaten. Zutaten und lange Absätze bleiben, nur ohne Link."""
+    zeilen: list[str] = []
+    im_rezept = False
+    for roh in text.replace("\r", "").split("\n"):
+        z = _bereinigen(roh)
+        if not z:
+            im_rezept = False
+        elif _ist_kopf(z, _ZUTATEN_KOPF) or _ist_kopf(z, _ANLEITUNG_KOPF):
+            im_rezept = True
+        if not _LINK.search(roh) and not _RABATT.search(roh):
+            zeilen.append(roh)
+            continue
+        ohne = re.sub(r"\(\s*\)", "", _LINK.sub("", roh)).rstrip(" :*-–>→")
+        menge, einheit, _ = _zutat(_bereinigen(ohne))
+        if len(ohne) > 120 or (_LINK.search(roh) and ohne.strip() and (im_rezept or (menge is not None and einheit))):
+            zeilen.append(ohne)
+        elif zeilen and zeilen[-1].rstrip().endswith(":") and not im_rezept:
+            zeilen.pop()  # „Mein Vakuumierer:“ mit dem Link in der nächsten Zeile
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(zeilen)).strip()
+
+
+_ZAHLWORT = {1: "ein|eine|einen|einer|one", 2: "zwei|two", 3: "drei|three", 4: "vier|four", 5: "fünf|five", 6: "sechs|six",
+             7: "sieben|seven", 8: "acht|eight", 9: "neun|nine", 10: "zehn|ten", 12: "zwölf|twelve"}
+
+
+def _portionen_belegt(zahl: int, text: str) -> bool:
+    """Kommt die Portionszahl so im Text vor („für vier Leute“, „ergibt 12 Muffins“)? Kleine Modelle
+    erfinden gern „für 4 Personen“."""
+    z = rf"\b(?:{zahl}{'|' + _ZAHLWORT[zahl] if zahl in _ZAHLWORT else ''})\b"
+    danach = (r"(?:person|portion|leute|mann\b|esser|erwachsene|stück|stk|blech|gläser|glas\b|laib|brote|brötchen|"
+              r"muffins|kekse|people|serving|pieces|cookies)")
+    davor = r"\b(?:ergibt|ergeben|reicht|reichen|makes|serves|yields?)\b"
+    return bool(re.search(rf"{z}\W+(?:\w+\W+)?{danach}", text, re.I)
+                or re.search(rf"{davor}\W+(?:\w+\W+){{0,2}}{z}", text, re.I))
+
+
 def _ki_text(video: dict, transkript: Optional[dict]) -> str:
     teile = [f"Videotitel: {video['titel']}", f"Kanal: {video['kanal'] or 'unbekannt'}",
-             "", "Videobeschreibung:", video["beschreibung"].strip() or "(leer)", ""]
+             "", "Videobeschreibung:", beschreibung_ohne_werbung(video["beschreibung"]) or "(leer)", ""]
     if transkript:
         text = transkript["text"]
         if len(text) > TRANSKRIPT_MAX:
@@ -575,6 +644,11 @@ async def entwurf_mit_ki(video: dict, transkript: Optional[dict], e: Einstellung
     if not str(roh.get("titel") or "").strip() and not roh.get("zutaten"):
         raise KeinRezept("Die KI hat in diesem Video kein Rezept gefunden.")
     entwurf, _ = ki.pruefen(roh)
+    zahl = entwurf["grund_portionen"]
+    quelle = " ".join([video["titel"], video["beschreibung"], (transkript or {}).get("text", "")])
+    if zahl and not _portionen_belegt(zahl, quelle):
+        entwurf["grund_portionen"] = None  # Grundportionen nie raten (4.0) – die Vorschau fragt danach
+        entwurf["portionen_quelle"] = f"die KI vermutet {zahl}, im Video steht dazu nichts Eindeutiges"
     basis = _grundgeruest(video)
     for k in ("notizen",):
         entwurf[k] = (entwurf[k] + "\n\n" + basis[k]).strip() if entwurf[k] else basis[k]
@@ -611,9 +685,9 @@ async def entwurf_aus_video(url: str, e: Einstellungen, ki_nutzen: Optional[bool
                                              "Bitte Zutaten und Mengen kurz prüfen.")
         return entwurf
 
-    holen = transkript_holen or transkript_laden
     fortschritt.melden("Untertitel (Gesprochenes) werden geholt")
-    transkript, grund = await holen(vid)
+    transkript, grund = await (transkript_holen(vid) if transkript_holen
+                               else transkript_laden(vid, video["originalsprache"]))
     try:
         entwurf = await entwurf_mit_ki(video, transkript, e, ki_transport)
     except ki.KIFehler as f:

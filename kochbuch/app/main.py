@@ -103,7 +103,7 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.4.6", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.4.7", lifespan=lebenszyklus)
 
 LOKALE_NAMEN = {"127.0.0.1", "localhost", "::1"}
 
@@ -565,6 +565,12 @@ def _ollama_ziel(a: ModellLaden, request: Request) -> tuple[str, str]:
     if not url.startswith(("http://", "https://")):
         raise HTTPException(422, "Bitte eine Server-Adresse wie http://localhost:11434 angeben.")
     return a.modell.strip() or lk.standard_modell(url), url
+
+
+@app.post("/api/lokale-ki/hinweis")
+async def lokale_ki_hinweis(a: ModellLaden, request: Request):
+    """Vor dem Laden: Ist das Modell für diesen PC sehr groß? Leerer Text = passt oder unbekannt (2.4.7)."""
+    return {"hinweis": request.app.state.lokale_ki.groessen_hinweis(*_ollama_ziel(a, request))}
 
 
 @app.post("/api/lokale-ki/laden")

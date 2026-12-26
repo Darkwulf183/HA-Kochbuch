@@ -57,7 +57,7 @@ const THEMEN = [
     <p>Mit diesem Häkchen macht die App die Schritte 2 und 3 beim ersten Start von selbst. Dann geht es für dich bei Schritt 4 weiter, sobald „Lokale KI bereit“ in den Einstellungen steht.</p>
     <p><b>Home Assistant:</b> Ollama läuft auf einem anderen Rechner oder Server in deinem Heimnetz. Dort muss der Zugriff aus dem Netzwerk erlaubt sein.</p>
     <h3>2. Ollama als Dienst auswählen</h3>
-    <p>In der App die <a href="#/einstellungen">Einstellungen</a> öffnen und bis „KI-Import“ gehen. Unter <b>Dienst</b> „Ollama (lokal)“ auswählen. Das Feld <b>Modell</b> kannst du leer lassen. Die <b>Server-Adresse</b> brauchst du nur, wenn Ollama auf einem anderen Rechner läuft, zum Beispiel <code>http://192.168.178.20:11434</code>.</p>
+    <p>In der App die <a href="#/einstellungen">Einstellungen</a> öffnen und bis „KI-Import“ gehen. Unter <b>Dienst</b> „Ollama (lokal)“ auswählen. Bei <b>Modell</b> wählst du die Größe: klein (ab 8 GB Arbeitsspeicher), mittel (ab 12 GB) oder groß (ab 16 GB, am besten mit guter Grafikkarte). Ist ein Modell für deinen PC sehr groß, sagt dir die App das vor dem Laden. Du kannst es trotzdem laden. Die <b>Server-Adresse</b> brauchst du nur, wenn Ollama auf einem anderen Rechner läuft, zum Beispiel <code>http://192.168.178.20:11434</code>.</p>
     ${bild("ollama-1.png", "Einstellungen: bei „Dienst“ Ollama (lokal) auswählen")}
     <h3>3. Modell laden</h3>
     <p>Etwas weiter unten bei „Lokale KI (Ollama)“ auf <b>„Modell in Ollama laden“</b> klicken und warten, bis „Lokale KI bereit“ erscheint. Das sind einige GB und dauert je nach Internet 10 bis 60 Minuten. Du kannst die App solange normal benutzen.</p>

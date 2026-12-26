@@ -1338,3 +1338,11 @@ bei eingeschaltetem Schalter als `ausgabe`.
 
 **Papierkorb (26.12.2026, Version 2.4.7):** nach 4.19. Modul `papierkorb.py`, Routen
 `/api/papierkorb…` in `main.py`, `static/papierkorb.js`, Tests in `tests/test_papierkorb.py`.
+
+**Import mit Ollama verbessert (26.12.2026, Version 2.4.7, Ralf):** Untertitel immer in der im Video
+gesprochenen Sprache (`youtube.originalsprache`, Tonspur-Kennung `.4`), übersetzt wird nur einmal durch die
+KI. `beschreibung_ohne_werbung` nimmt Link- und Rabattzeilen aus dem KI-Text. Portionszahl der KI, die im
+Video nicht belegt ist, wird verworfen (4.0: nie raten); darum steht in `ki.ANWEISUNG` auch kein Beispiel
+wie „für 4 Personen“, kleine Modelle schreiben es ab. Bei Ollama Modellauswahl klein/mittel/groß/eigenes
+für KI-Dienst und Ersatz-Dienst; `groessen_hinweis` warnt vor dem Laden nur, sperrt nicht. Die Stufen in
+`speicher_bedarf`, `OLLAMA_MODELLE` (`einstellungen.js`) und im Windows-Setup gleich halten.

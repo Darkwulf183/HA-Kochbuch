@@ -1,5 +1,22 @@
 # Änderungen
 
+## 2.4.7 (26.12.2026)
+
+- **Papierkorb:** Gelöschte Rezepte liegen jetzt 30 Tage im Papierkorb (Startseite →
+  Papierkorb). Beim Zurückholen sind auch Fotos, Kochzeiten, Kochbücher und
+  Wochenplan-Einträge wieder da. Nach 30 Tagen löscht die App sie endgültig, von Hand
+  geht das auch sofort. In der Sicherungsdatei sind sie nicht enthalten.
+- **Ollama, Modell auswählen:** Das Modell wählst du jetzt aus einer Liste (klein, mittel,
+  groß oder ein eigenes), beim KI-Import und beim Ersatz-Dienst.
+- **Hinweis vor dem Laden,** wenn das Modell für deinen PC sehr groß ist. Laden kannst
+  du es trotzdem.
+- **YouTube:** Die App nimmt die Untertitel in der Sprache, die im Video gesprochen wird.
+  Bisher kam bei manchen deutschen Videos der englische Text.
+- **YouTube:** Werbelinks und Rabattcodes in der Beschreibung bekommt die KI nicht mehr
+  zu sehen. Daraus wurden vorher teils Zutaten.
+- **Keine erfundenen Portionen:** Steht im Video keine Personenzahl, fragt die App danach.
+- „Etwas Öl“ wird nicht mehr zu „0 l Öl“.
+
 ## 2.4.6 (26.12.2026)
 
 - **Lokale KI (Ollama) schreibt nicht mehr endlos:** Kleine Modelle konnten sich in

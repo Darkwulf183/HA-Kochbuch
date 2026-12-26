@@ -4,6 +4,12 @@ import { themaSetzen } from "./thema.js";
 
 const app = document.getElementById("app");
 const GEHEIM = "••••••••";
+// Auswahl im Feld „Modell“, wenn Ollama gewählt ist. Speicherangaben wie in lokale_ki.speicher_bedarf.
+const OLLAMA_MODELLE = [
+  ["qwen3-vl:2b-instruct", "Klein: schnell, macht mehr Fehler (2b, ab 8 GB Arbeitsspeicher)"],
+  ["qwen3-vl:4b-instruct", "Mittel: genauer, braucht länger (4b, ab 12 GB)"],
+  ["qwen3-vl:8b-instruct", "Groß: am besten mit guter Grafikkarte (8b, ab 16 GB)"],
+];
 
 export async function zeigeEinstellungen() {
   app.onclick = null;
@@ -31,7 +37,13 @@ export async function zeigeEinstellungen() {
         <h2>${titel}</h2>
         <label>Dienst <select name="${praefix}anbieter" data-a="ki-wechsel"><option value="">– keiner –</option>
           ${Object.entries(anbieter).map(([k, v]) => `<option value="${k}" ${k === a ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
-        <label>Modell <input name="${praefix}modell" value="${esc(e[`${praefix}modell`])}" placeholder="${esc(anbieter[a]?.modell || "")}"></label>
+        <div data-ollama-modell="${praefix}" hidden>
+          <label>Modell <select data-a="modell-wahl" data-p="${praefix}">
+            ${OLLAMA_MODELLE.map(([m, t]) => `<option value="${m}">${t}</option>`).join("")}
+            <option value="eigenes">Eigenes Modell eintragen …</option></select></label>
+          <p class="feldhinweis">Ein neu gewähltes Modell muss einmal geladen werden: weiter unten bei „Lokale KI (Ollama)“.</p>
+        </div>
+        <label data-modell-text="${praefix}"><span>Modell</span> <input name="${praefix}modell" value="${esc(e[`${praefix}modell`])}" placeholder="${esc(anbieter[a]?.modell || "")}"></label>
         <label>API-Key <input name="${praefix}api_key" type="password" autocomplete="off" value="${esc(e[`${praefix}api_key`])}" placeholder="${anbieter[a]?.key === false ? "bei lokalen Modellen meist leer" : ""}"></label>
         <label>Server-Adresse (nur Ollama/eigener Server) <input name="${praefix}basis_url" value="${esc(e[`${praefix}basis_url`])}" placeholder="${esc(anbieter[a]?.url || "Standard des Dienstes")}"></label>
       </div>`;
@@ -138,7 +150,7 @@ export async function zeigeEinstellungen() {
             <li>${info.modus === "windows"
               ? "<b>Ollama installieren:</b> am einfachsten mit dem Häkchen „Lokale KI“ im Setup von Granny's Kitchen Box. Danach läuft Ollama im Hintergrund. Öffnet sich dabei ein Ollama-Fenster, kannst du es schließen. Anmelden musst du dich dort nicht."
               : "<b>Ollama installieren</b> und starten, auf einem Rechner oder Server in deinem Heimnetz. Dort muss der Zugriff aus dem Netzwerk erlaubt sein."}</li>
-            <li>Oben bei „KI-Import“ unter <b>Dienst</b> „Ollama (lokal)“ auswählen. Das Feld <b>Modell</b> kannst du leer lassen.${info.modus === "windows" ? "" : " Bei <b>Server-Adresse</b> die Adresse des Rechners eintragen, zum Beispiel http://192.168.178.20:11434."}</li>
+            <li>Oben bei „KI-Import“ unter <b>Dienst</b> „Ollama (lokal)“ auswählen. Bei <b>Modell</b> die Größe wählen, die zum Arbeitsspeicher passt.${info.modus === "windows" ? "" : " Bei <b>Server-Adresse</b> die Adresse des Rechners eintragen, zum Beispiel http://192.168.178.20:11434."}</li>
             <li>Hier <b>„Modell in Ollama laden“</b> anklicken und warten, bis „Lokale KI bereit“ erscheint. Das sind einige GB und dauert je nach Internet 10 bis 60 Minuten.</li>
             <li><b>„Ollama testen“</b> anklicken. Kommt „Verbindung klappt“, ist alles fertig.</li>
             <li>Ganz unten <b>„Speichern“</b> anklicken.</li>
@@ -146,10 +158,11 @@ export async function zeigeEinstellungen() {
           <p class="feldhinweis">${info.modus === "windows" ? "Mit dem Häkchen „Lokale KI“ im Setup macht die App die Schritte 2 und 3 beim ersten Start von selbst. " : ""}Dieselbe Anleitung mit Bildern: <a href="#/hilfe/ollama">Hilfe → Lokale KI (Ollama)</a></p>
         </details>
         <div class="knopfzeile"><button type="button" data-a="ollama-laden">Modell in Ollama laden</button>
+          <button type="button" data-a="ollama-laden" data-p="ki_ersatz_" id="ersatz-laden" hidden>Ersatz-Modell laden</button>
           <button type="button" data-a="ollama-test">Ollama testen</button></div>
         <div id="ollama-status"></div>
         <p class="feldhinweis">„Ollama testen“ prüft nur Ollama, auch wenn oben ein anderer Dienst eingestellt ist: ob es läuft, ob das Modell da ist und ob es ein Beispielbild lesen kann.</p>
-        <p class="feldhinweis">„Modell in Ollama laden“ lädt das oben bei Ollama eingetragene Modell (sonst ${lokaleKi.setup_modell ? `das vom Setup für diesen PC gewählte: ${esc(lokaleKi.setup_modell)}` : esc(anbieter.ollama?.modell || "")}) herunter und trägt Ollama als KI-Dienst ein – bzw. als Ersatz-Dienst, wenn schon ein anderer Dienst eingerichtet ist.</p>
+        <p class="feldhinweis">„Modell in Ollama laden“ lädt das oben bei Ollama gewählte Modell herunter${lokaleKi.setup_modell ? ` (vom Setup für diesen PC vorgeschlagen: ${esc(lokaleKi.setup_modell)})` : ""} und trägt Ollama als KI-Dienst ein – bzw. als Ersatz-Dienst, wenn schon ein anderer Dienst eingerichtet ist.</p>
         <div id="lokale-ki-einst"></div>
         ${schalter("ki_mitlesen", e.ki_mitlesen, "KI-Ausgabe mitlesen (Fehlersuche)")}
         <p class="feldhinweis">Zeigt beim Import unter den Schritten live, was Ollama gerade schreibt, mit einem Knopf zum Kopieren. Danach unten „Speichern“ anklicken.</p>
@@ -219,9 +232,24 @@ export async function zeigeEinstellungen() {
   }
 
   /** Modell und Adresse der Ollama-Felder; leeres Modell = Server wählt das passende. */
-  function ollamaFelder() {
-    const p = ["ki_", "ki_ersatz_"].find((x) => f[`${x}anbieter`].value === "ollama");
+  function ollamaFelder(nur = "") {
+    const p = nur || ["ki_", "ki_ersatz_"].find((x) => f[`${x}anbieter`].value === "ollama");
     return p ? { modell: f[`${p}modell`].value.trim(), url: f[`${p}basis_url`].value.trim() } : { modell: "", url: "" };
+  }
+
+  /** Bei Ollama Auswahl statt Textfeld zeigen; das Textfeld bleibt der gespeicherte Wert. */
+  function modellAnzeigen(p, eigenes = false) {
+    const ollama = f[`${p}anbieter`].value === "ollama", feld = f[`${p}modell`];
+    if (ollama && !feld.value && !eigenes) feld.value = anbieter.ollama.modell;
+    const bekannt = OLLAMA_MODELLE.some(([m]) => m === feld.value);
+    f.querySelector(`[data-ollama-modell="${p}"]`).hidden = !ollama;
+    f.querySelector(`[data-ollama-modell="${p}"] select`).value = bekannt ? feld.value : "eigenes";
+    const text = f.querySelector(`[data-modell-text="${p}"]`);
+    text.hidden = ollama && bekannt;
+    text.querySelector("span").textContent = ollama ? "Name des eigenen Modells" : "Modell";
+    const [a, b] = ["ki_", "ki_ersatz_"].map((x) => ollamaFelder(x));
+    document.getElementById("ersatz-laden").hidden = !(f.ki_anbieter.value === "ollama" && f.ki_ersatz_anbieter.value === "ollama"
+      && (a.modell !== b.modell || a.url !== b.url));
   }
 
   /** Nach dem Laden hat der Server Ollama eingetragen – Felder nachziehen, sonst löscht „Speichern“ das wieder. */
@@ -230,6 +258,7 @@ export async function zeigeEinstellungen() {
     for (const p of ["ki_", "ki_ersatz_"]) {
       if (neu?.[`${p}anbieter`] !== "ollama" || !["", "ollama"].includes(f[`${p}anbieter`].value)) continue;
       for (const n of ["anbieter", "modell", "basis_url"]) f[`${p}${n}`].value = neu[`${p}${n}`];
+      modellAnzeigen(p);
     }
   }
   const ollamaStand = (gestartet = false) => lokaleKiAnzeigen(document.getElementById("lokale-ki-einst"), true, ollamaNachziehen, gestartet);
@@ -289,8 +318,22 @@ export async function zeigeEinstellungen() {
         textFenster("Letzte KI-Ausgabe", letzteKiAusgabe());
       } else if (b.dataset.a === "ollama-laden") {
         await speichern(true);
-        await api("lokale-ki/laden", { method: "POST", body: ollamaFelder() });
+        const s = document.getElementById("ollama-status");
+        s.className = ""; s.textContent = "";
+        if (!b.dataset.trotzdem) {
+          const { hinweis: zuGross } = await api("lokale-ki/hinweis", { method: "POST", body: ollamaFelder(b.dataset.p) });
+          if (zuGross) {
+            s.innerHTML = `<p>${esc(zuGross)}</p><div class="knopfzeile">
+              <button type="button" data-a="ollama-laden" data-p="${b.dataset.p || ""}" data-trotzdem="1">Trotzdem laden</button>
+              <button type="button" data-a="ollama-doch-nicht">Abbrechen</button></div>`;
+            b.disabled = false;
+            return;
+          }
+        }
+        await api("lokale-ki/laden", { method: "POST", body: ollamaFelder(b.dataset.p) });
         ollamaStand(true);
+      } else if (b.dataset.a === "ollama-doch-nicht") {
+        document.getElementById("ollama-status").textContent = "";
       } else if (b.dataset.a === "ollama-test") {
         // Ohne Speichern: getestet wird, was gerade in den Feldern steht
         const ziel = ollamaFelder();
@@ -323,10 +366,23 @@ export async function zeigeEinstellungen() {
     }
     if (ev.target.dataset.a === "ki-wechsel") {
       const p = ev.target.name.replace("anbieter", "");
+      // Modellnamen gehören zum Dienst: nicht vom vorigen übernehmen
+      f[`${p}modell`].value = ev.target.value === e[`${p}anbieter`] ? e[`${p}modell`]
+        : ev.target.value === "ollama" ? lokaleKi.setup_modell || "" : "";
       f[`${p}modell`].placeholder = anbieter[ev.target.value]?.modell || "";
       f[`${p}basis_url`].placeholder = anbieter[ev.target.value]?.url || "Standard des Dienstes";
       if (ev.target.value === "ollama") document.getElementById("ollama-block").hidden = false;
+      modellAnzeigen(p);
     }
+    if (ev.target.dataset.a === "modell-wahl") {
+      const p = ev.target.dataset.p, eigenes = ev.target.value === "eigenes";
+      f[`${p}modell`].value = eigenes ? "" : ev.target.value;
+      modellAnzeigen(p, eigenes);
+      if (eigenes) f[`${p}modell`].focus();
+    }
+    if (/^ki_(ersatz_)?(modell|basis_url)$/.test(ev.target.name)) modellAnzeigen(ev.target.name.replace(/modell|basis_url/, ""), true);
   };
+  modellAnzeigen("ki_");
+  modellAnzeigen("ki_ersatz_");
   ollamaStand();
 }

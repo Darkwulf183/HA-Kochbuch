@@ -602,3 +602,6 @@ ul.schlicht { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4
 .papierkorb .angaben { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .papierkorb p { margin: 2px 0 0; }
 .papierkorb button { background: var(--flaeche-hell); }
+
+/* label/button setzen display – ohne das bliebe „hidden“ in den Einstellungen wirkungslos */
+.block [hidden] { display: none !important; }
