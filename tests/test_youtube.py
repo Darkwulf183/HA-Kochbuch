@@ -374,3 +374,58 @@ def test_erfundene_portionen_werden_leer():
         web_transport=yt_transport(seite(beschreibung=NUR_INTRO)), transkript_holen=transkript,
         ki_transport=ki_transport([{**KI_ANTWORT, "grund_portionen": 4}], [])))
     assert e["grund_portionen"] is None and "vermutet 4" in e["portionen_quelle"]
+
+
+def test_untertitel_in_originalsprache_abfragen(monkeypatch):
+    """yt-dlp fragt sonst auf Englisch und bekommt nur die englische Tonspur (Ralf, 2.4.7)."""
+    gefragt = []
+
+    def abfragen(antworten):
+        def f(vid, original, zusatz):
+            gefragt.append(zusatz)
+            a = antworten[len(gefragt) - 1]
+            if isinstance(a, Exception):
+                raise a
+            return a and {"text": "x", "sprache": a, "automatisch": True}
+        gefragt.clear()
+        monkeypatch.setattr(youtube, "_untertitel_abfragen", f)
+
+    abfragen(["de"])
+    assert youtube._transkript_holen("x", "de-DE")["sprache"] == "de" and gefragt == [{"lang": ["de"]}]
+    abfragen(["en", "de"])
+    assert youtube._transkript_holen("x", "de-DE")["sprache"] == "de" and "web" in gefragt[1]["player_client"]
+    abfragen(["en", RuntimeError("weg")])
+    assert youtube._transkript_holen("x", "de-DE")["sprache"] == "en" and len(gefragt) == 2
+    abfragen([RuntimeError("Unsupported language code"), RuntimeError("x"), "xx"])
+    assert youtube._transkript_holen("x", "xx")["sprache"] == "xx" and gefragt[2] == {}
+    abfragen(["en"])
+    assert youtube._transkript_holen("x")["sprache"] == "en" and gefragt == [{}]
+    abfragen([RuntimeError("weg")] * 3)
+    with pytest.raises(RuntimeError):
+        youtube._transkript_holen("x", "de")
+
+
+@pytest.mark.parametrize("menge,einheit,name,text,belegt", [
+    (1, "kg", "Zwiebeln", "man braucht im Prinzip 1 kg Zwiebeln und ungefähr 1 bis 1,5 kg Bratwurst", True),
+    (1.5, "kg", "Bratwurst", "man braucht im Prinzip 1 kg Zwiebeln und ungefähr 1 bis 1,5 kg Bratwurst", True),
+    (500, "g", "Mehl", "ein halbes Kilo Mehl", True), (500, "g", "Mehl", "Mehl: 500g", True),
+    (3, None, "Eier", "dann drei frische Eier dazu", True), (2, "EL", "Öl", "zwei gute Esslöffel Öl", True),
+    (1, "EL", "Öl", "ein bisschen Öl in die Pfanne, 1 kg Zwiebeln", False),
+    (1, "Prise", "Salz", "da ist schon Salz drin", False), (5, "g", "Hefe", "15 g Hefe", False),
+    (5, "g", "Hefe", "1,5 g Hefe", False),
+])
+def test_menge_belegt(menge, einheit, name, text, belegt):
+    assert youtube._menge_belegt(menge, einheit, name, text) is belegt
+
+
+def test_geschaetzte_mengen_und_werbung_in_notizen():
+    async def transkript(vid):
+        return {"text": "you need 250 g red lentils and a bit of oil", "sprache": "en", "automatisch": True}, ""
+
+    antwort = {**KI_ANTWORT, "unsicher": [], "notizen": "Schmeckt mit Brot. Mit dem Gutscheincode zehn gibt es 10 % Rabatt. Hält 3 Tage."}
+    e = asyncio.run(youtube.entwurf_aus_video(
+        "https://youtu.be/44GSyPL-FvY", Einstellungen(ki_anbieter="openai", ki_api_key="sk"),
+        web_transport=yt_transport(seite(beschreibung=NUR_INTRO)), transkript_holen=transkript,
+        ki_transport=ki_transport([antwort], [])))
+    assert [u["stelle"] for u in e["unsicher"]] == ["Olivenöl"]
+    assert e["notizen"].startswith("Schmeckt mit Brot. Hält 3 Tage.") and "Gutschein" not in e["notizen"]
