@@ -1320,3 +1320,12 @@ dort Knöpfe oder Ablauf, beide Texte und die Bilder nachziehen.
 `mengen.py` und `static/mengen.js` gleich; `tests/test_mengen.py` prüft beide (JS über
 Node). Bis 2.4.4 hat „Rezept auf neue Grundmenge umrechnen“ die grob gerundeten Mengen
 auch gespeichert.
+
+**Ollama mit Obergrenzen, Ausgabe mitlesen (26.12.2026, Version 2.4.6):** Beim YouTube-Import
+schrieb `qwen3-vl:2b-instruct` bei Ralf fast eine halbe Stunde. Nachgestellt: Im zweiten Versuch
+wandelt es Sätze leicht ab, `wiederholt_sich` greift nicht, und Ollama hört von selbst nie auf
+(schiebt bei vollem Platz Text hinaus). Darum `num_predict`, `shift: false` und Höchstlängen im
+Schema (`ki.begrenzt`, nur Ollama). Vergleich mit selbst geschriebenem Transkript: 2b nennt viele
+falsche Mengen, 4b fast alles richtig → 4b empfehlen. Schalter `ki_mitlesen` (Ralf, 26.12.2026):
+`fortschritt.mitschreiben` sammelt den Rohtext, `/api/import/fortschritt/<id>` liefert ihn nur
+bei eingeschaltetem Schalter als `ausgabe`.

@@ -279,6 +279,47 @@ def test_ollama_denkendes_modell_verstaendlich():
     assert len(anfragen) == 1
 
 
+def test_ollama_schreibt_nie_endlos():
+    """Bei Ralf schrieb das 2b-Modell fast eine halbe Stunde leicht abgewandelte Sätze (2.4.6)."""
+    gesehen = {}
+
+    def handler(req):
+        gesehen.update(json.loads(req.content))
+        return _strom({"content": json.dumps(GUT)})
+
+    _ollama_frage(handler)
+    assert gesehen["options"]["num_predict"] == ki.OLLAMA_ANTWORT_TOKEN and gesehen["shift"] is False
+    p = gesehen["format"]["properties"]
+    assert p["unsicher"]["maxItems"] == 15 and p["zutaten"]["maxItems"] == 50
+    assert p["schritte"]["items"]["properties"]["text"]["maxLength"] == 1000
+    assert "maxItems" not in json.dumps(ki.SCHEMA)  # andere Dienste bekommen das Schema unverändert
+
+
+def test_ollama_2b_empfiehlt_4b():
+    with pytest.raises(ki.KIFehler, match="qwen3-vl:4b-instruct eintragen"):
+        asyncio.run(ki.json_anfrage(_einst(ki_anbieter="ollama", ki_modell="qwen3-vl:2b-instruct"), "s", "p", ki.SCHEMA,
+                                    transport=httpx.MockTransport(lambda r: httpx.Response(
+                                        200, json={"message": {"content": "{"}, "done": True, "done_reason": "length"}))))
+
+
+def test_ki_ausgabe_mitlesen(client):
+    """Rohtext nur, wenn der Schalter an ist; Schrittwechsel stehen dazwischen."""
+    from app import fortschritt
+
+    async def lauf():
+        fortschritt.beginnen("mitlesen-1")
+        antworten = [_strom(*[{"content": "Salz "}] * 200), _strom({"content": json.dumps(GUT)})]
+        await ki.json_anfrage(_einst(ki_anbieter="ollama"), "s", "p", ki.SCHEMA,
+                              transport=httpx.MockTransport(lambda r: antworten.pop(0)))
+
+    asyncio.run(lauf())
+    adresse = "/api/import/fortschritt/mitlesen-1"
+    assert "ausgabe" not in client.get(adresse).json()
+    client.put("/api/einstellungen", json={"ki_mitlesen": True})
+    text = client.get(adresse).json()["ausgabe"]
+    assert text.startswith("Salz Salz") and "--- KI hat sich verrannt" in text and text.endswith(json.dumps(GUT))
+
+
 def test_ollama_altes_standardmodell_geht_weiter():
     """Leeres Modellfeld und nur das bis 2.4.3 vorgegebene „qwen3-vl“ geladen."""
     modelle = []

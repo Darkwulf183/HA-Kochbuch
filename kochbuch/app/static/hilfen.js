@@ -353,12 +353,40 @@ const uhr = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
  *  vorgang an die Import-Anfrage hängen, stopp() nach Ende aufrufen.
  *  Zeigt die Schritte (erledigt ✓, aktueller mit laufender Uhr) – ohne Prozent,
  *  weil niemand vorher weiß, wie lange die KI braucht. */
+let letzteAusgabe = "";
+/** Was Ollama beim letzten Import geschrieben hat (nur mit „KI-Ausgabe mitlesen“). */
+export const letzteKiAusgabe = () => letzteAusgabe;
+
+/** Kasten unter der Fortschrittsanzeige: der Rohtext der KI, live, mit Knopf zum Kopieren (2.4.6). */
+function ausgabeKasten(el) {
+  let kasten = null;
+  return (text) => {
+    if (text === undefined || !el.isConnected) return;
+    if (!kasten) {
+      kasten = document.createElement("div");
+      kasten.className = "ki-ausgabe";
+      kasten.innerHTML = '<div class="kopf"><b>KI-Ausgabe</b><button type="button" class="klein">Kopieren</button></div><pre></pre>';
+      kasten.querySelector("button").onclick = async () => {
+        if (await kopieren(letzteAusgabe)) hinweis("Kopiert"); else textFenster("KI-Ausgabe", letzteAusgabe);
+      };
+      el.after(kasten);
+    }
+    const pre = kasten.querySelector("pre");
+    const unten = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40; // mitlaufen, außer jemand hat hochgescrollt
+    if (text) letzteAusgabe = text;
+    pre.textContent = text || "Die KI hat noch nichts geschrieben …";
+    if (unten) pre.scrollTop = pre.scrollHeight;
+  };
+}
+
 export function fortschrittStarten(el, erster = "Wird hochgeladen") {
   const vorgang = (crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`).replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
   const start = Date.now();
   let schritte = [{ text: erster, seit: 0 }];
   let aus = false;
   el.className = "laedt fortschritt";
+  if (el.nextElementSibling?.classList.contains("ki-ausgabe")) el.nextElementSibling.remove();
+  const ausgabe = ausgabeKasten(el);
   const malen = () => {
     const jetzt = (Date.now() - start) / 1000;
     el.innerHTML = `<ol>${schritte.map((s, i) => {
@@ -371,6 +399,7 @@ export function fortschrittStarten(el, erster = "Wird hochgeladen") {
     if (aus) return;
     try {
       const f = await api(`import/fortschritt/${vorgang}`);
+      ausgabe(f.ausgabe);
       if (f.bekannt && f.schritte.length) {
         // Hochladen ist fertig, sobald der Server meldet
         schritte = [{ text: erster, seit: 0 }, ...f.schritte.map((s) => ({ text: s.text, seit: Math.max(0.1, s.seit) }))];
@@ -380,7 +409,10 @@ export function fortschrittStarten(el, erster = "Wird hochgeladen") {
   malen();
   const t1 = setInterval(malen, 1000);
   const t2 = setInterval(holen, 1000);
-  return { vorgang, stopp() { aus = true; clearInterval(t1); clearInterval(t2); } };
+  return { vorgang, stopp() {
+    aus = true; clearInterval(t1); clearInterval(t2);
+    api(`import/fortschritt/${vorgang}`).then((f) => { if (f.ausgabe) letzteAusgabe = f.ausgabe; ausgabe(f.ausgabe); }).catch(() => {});
+  } };
 }
 
 /** Lokale KI (Windows-Setup mit Häkchen bzw. Modell-Download): Stand anzeigen, solange er läuft (2.2).

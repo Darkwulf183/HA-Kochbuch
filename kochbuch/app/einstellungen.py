@@ -111,6 +111,7 @@ class Einstellungen(BaseModel):
     ki_ersatz_modell: str = ""
     ki_ersatz_api_key: str = ""
     ki_ersatz_basis_url: str = ""
+    ki_mitlesen: bool = False                 # Rohtext von Ollama beim Import anzeigen (Fehlersuche)
 
     def oeffentlich(self) -> dict:
         d = self.model_dump()

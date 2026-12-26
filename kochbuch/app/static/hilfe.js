@@ -71,8 +71,10 @@ const THEMEN = [
     <h3>Wenn es hakt</h3>
     <ul>
       <li><b>„Ollama antwortet nicht“:</b> Ollama über das Windows-Startmenü starten und noch einmal testen.</li>
-      <li><b>Es dauert sehr lange:</b> Im Feld „Modell“ ein kleineres eintragen und laden: <code>qwen3-vl:4b-instruct</code> oder <code>qwen3-vl:2b-instruct</code>. Kleine Modelle lesen etwas ungenauer.</li>
+      <li><b>Es dauert sehr lange:</b> Im Feld „Modell“ ein kleineres eintragen und laden: <code>qwen3-vl:4b-instruct</code> oder <code>qwen3-vl:2b-instruct</code>. Kleine Modelle sind ungenauer, vor allem bei 2b stimmen Mengen öfter nicht.</li>
       <li><b>Das Modell „denkt erst lange nach“:</b> Es fehlt der Zusatz <code>-instruct</code>. Nimm eines der Modelle mit diesem Zusatz.</li>
+      <li><b>Mengen sind falsch oder die KI verrennt sich:</b> Wenn du <code>qwen3-vl:2b-instruct</code> benutzt, nimm <code>qwen3-vl:4b-instruct</code>. Das ist genauer, braucht aber mehr Zeit und Arbeitsspeicher.</li>
+      <li><b>Sehen, was die KI schreibt:</b> In den Einstellungen bei „Lokale KI (Ollama)“ den Haken <b>„KI-Ausgabe mitlesen (Fehlersuche)“</b> setzen und unten speichern. Beim nächsten Import mit Ollama erscheint der Text live unter den Schritten. „Kopieren“ nimmt alles mit, zum Beispiel für eine Fehlermeldung.</li>
       <li><b>Gedruckter Text:</b> Hier ist „Ohne KI lesen (Texterkennung)“ meist viel schneller.</li>
     </ul>`],
 

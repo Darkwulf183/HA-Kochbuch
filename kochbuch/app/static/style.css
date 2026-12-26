@@ -579,6 +579,9 @@ ul.schlicht { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4
 }
 
 /* ---------- Fortschritt langer Importe (2.2) ---------- */
+.ki-ausgabe { margin-top: 12px; padding: 12px 14px; background: var(--code-bg); border-radius: var(--r-kasten); }
+.ki-ausgabe .kopf { margin: 0 0 8px; }
+.ki-ausgabe pre { margin: 0; max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.45; }
 .fortschritt ol { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 4px; }
 .fortschritt li { display: flex; align-items: center; gap: 8px; }
 .fortschritt li.fertig { opacity: .7; }

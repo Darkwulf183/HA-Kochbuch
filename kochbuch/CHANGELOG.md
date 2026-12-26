@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.4.6 (26.12.2026)
+
+- **Lokale KI (Ollama) schreibt nicht mehr endlos:** Kleine Modelle konnten sich in
+  immer neuen, leicht abgewandelten Sätzen verlieren, zum Beispiel beim
+  YouTube-Import. Jetzt gibt es feste Obergrenzen für Länge und Anzahl, der Import
+  wird dadurch immer fertig.
+- **Neuer Schalter „KI-Ausgabe mitlesen (Fehlersuche)“** unter Einstellungen → Lokale
+  KI: Beim Import siehst du live, was Ollama schreibt, und kannst es kopieren.
+- Ist das kleinste Modell (2b) überfordert, empfiehlt die Meldung das genauere 4b.
+
 ## 2.4.5 (26.12.2026)
 
 - **Mengen stimmen jetzt genau:** Aus 0,5 g Hefe wurde in der Anzeige 1 g, aus

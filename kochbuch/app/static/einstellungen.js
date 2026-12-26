@@ -1,5 +1,5 @@
 // Einstellungen: Home Assistant, Timer, Ansage, Push, Licht, Einkauf, Anzeige, KI.
-import { api, hinweis, esc, einstellungen, appInfo, ohneHA, hilfeKnopf, lokaleKiAnzeigen, fortschrittStarten } from "./hilfen.js";
+import { api, hinweis, esc, einstellungen, appInfo, ohneHA, hilfeKnopf, lokaleKiAnzeigen, fortschrittStarten, letzteKiAusgabe, textFenster } from "./hilfen.js";
 import { themaSetzen } from "./thema.js";
 
 const app = document.getElementById("app");
@@ -151,6 +151,9 @@ export async function zeigeEinstellungen() {
         <p class="feldhinweis">„Ollama testen“ prüft nur Ollama, auch wenn oben ein anderer Dienst eingestellt ist: ob es läuft, ob das Modell da ist und ob es ein Beispielbild lesen kann.</p>
         <p class="feldhinweis">„Modell in Ollama laden“ lädt das oben bei Ollama eingetragene Modell (sonst ${lokaleKi.setup_modell ? `das vom Setup für diesen PC gewählte: ${esc(lokaleKi.setup_modell)}` : esc(anbieter.ollama?.modell || "")}) herunter und trägt Ollama als KI-Dienst ein – bzw. als Ersatz-Dienst, wenn schon ein anderer Dienst eingerichtet ist.</p>
         <div id="lokale-ki-einst"></div>
+        ${schalter("ki_mitlesen", e.ki_mitlesen, "KI-Ausgabe mitlesen (Fehlersuche)")}
+        <p class="feldhinweis">Zeigt beim Import unter den Schritten live, was Ollama gerade schreibt, mit einem Knopf zum Kopieren. Danach unten „Speichern“ anklicken.</p>
+        ${letzteKiAusgabe() ? '<div class="knopfzeile"><button type="button" data-a="ki-ausgabe">Letzte KI-Ausgabe zeigen</button></div>' : ""}
       </div>
       <p class="feldhinweis">Der API-Key wird nur auf deinem Server gespeichert. Fotos werden zum Auslesen an den gewählten Dienst geschickt – bei Ollama bleibt alles im Heimnetz.</p>
 
@@ -202,7 +205,7 @@ export async function zeigeEinstellungen() {
       if (f[n]) d[n] = text(n);
     }
     for (const n of ["tts_aktiv", "push_aktiv", "licht_aktiv", "status_sensor", "einkauf_aufrunden", "brueche",
-      "kochstart_erinnerung", "kochstart_letzter_aufruf", "kochstart_ansage", "tagesbilanz_sensor", "einkauf_nach_abteilung"]) d[n] = f[n].checked;
+      "kochstart_erinnerung", "kochstart_letzter_aufruf", "kochstart_ansage", "tagesbilanz_sensor", "einkauf_nach_abteilung", "ki_mitlesen"]) d[n] = f[n].checked;
     d.kochstart_vorlauf_min = Math.max(0, parseInt(f.kochstart_vorlauf_min.value, 10) || 0);
     d.essenszeiten = { ...e.essenszeiten };
     for (const m of ["Frühstück", "Mittagessen", "Abendessen"]) if (f[`essen_${m}`].value) d.essenszeiten[m] = f[`essen_${m}`].value;
@@ -282,6 +285,8 @@ export async function zeigeEinstellungen() {
         s.textContent = "Teste … (kann bis zu einer Minute dauern)";
         try { s.textContent = (await api("ki/test", { method: "POST" })).meldung; s.className = "ok"; }
         catch (err) { s.textContent = err.message; s.className = "fehler"; }
+      } else if (b.dataset.a === "ki-ausgabe") {
+        textFenster("Letzte KI-Ausgabe", letzteKiAusgabe());
       } else if (b.dataset.a === "ollama-laden") {
         await speichern(true);
         await api("lokale-ki/laden", { method: "POST", body: ollamaFelder() });

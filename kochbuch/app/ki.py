@@ -230,6 +230,12 @@ class Gemini(Anbieter):
 OLLAMA_ANTWORT_TOKEN = 8192
 OLLAMA_TOKEN_JE_BILD = 4096  # Fotos haben höchstens 2000 px Kantenlänge
 OLLAMA_KONTEXT_MAX = 32768
+# Ohne Grenzen schreibt ein kleines Modell mitunter endlos: Ollama hört von sich aus nie auf und schiebt bei
+# vollem Platz alten Text hinaus (bei Ralf fast eine halbe Stunde, 2.4.6). Die Grenzen je Feld erzwingt Ollama
+# beim Schreiben, die Antwort bleibt dadurch gültig. Echte Rezepte liegen deutlich darunter.
+OLLAMA_MAX_ZEICHEN = {"titel": 100, "beschreibung": 300, "portionen_einheit": 20, "portionen_hinweis": 250,
+                      "einheit": 20, "name": 100, "text": 1000, "notizen": 800, "stelle": 80, "hinweis": 200}
+OLLAMA_MAX_EINTRAEGE = {"zutaten": 50, "schritte": 25, "unsicher": 15}
 # „qwen3-vl“ ohne „-instruct“ denkt minutenlang nach (auch mit think=false) und füllt damit den Platz
 OLLAMA_OHNE_DENKEN = ANBIETER["ollama"]["modell"]
 # Kleine Modelle (qwen3-vl) wiederholen manchmal endlos dasselbe, vor allem bei temperature 0. Ein neuer
@@ -257,6 +263,24 @@ def wiederholt_sich(text: str) -> bool:
         if len(ende) >= laenge * mal and ende.endswith(ende[-laenge:] * mal):
             return True
     return False
+
+
+def begrenzt(schema: dict) -> dict:
+    """Kopie des Schemas mit Höchstlängen für die bekannten Felder (Rezept-Schema und Verwandte)."""
+    def feld(name: str, wert: dict) -> dict:
+        neu = begrenzt(wert)
+        if wert.get("type") == "string" and name in OLLAMA_MAX_ZEICHEN:
+            neu.setdefault("maxLength", OLLAMA_MAX_ZEICHEN[name])
+        elif wert.get("type") == "array" and name in OLLAMA_MAX_EINTRAEGE:
+            neu.setdefault("maxItems", OLLAMA_MAX_EINTRAEGE[name])
+        return neu
+
+    neu = dict(schema)
+    if "properties" in neu:
+        neu["properties"] = {k: feld(k, v) for k, v in neu["properties"].items()}
+    if isinstance(neu.get("items"), dict):
+        neu["items"] = begrenzt(neu["items"])
+    return neu
 
 
 def ollama_kontext(nachrichten: list[dict]) -> int:
@@ -291,13 +315,14 @@ class Ollama(Anbieter):
         for i, n in enumerate(nachrichten[1:]):
             messages.append({"role": "assistant" if i % 2 == 0 else "user", "content": n})
         platz = {"num_ctx": ollama_kontext(messages)}
+        grenze = {"num_predict": OLLAMA_ANTWORT_TOKEN}
         try:
             async with self._http() as c:
                 for nr, stil in enumerate(OLLAMA_VERSUCHE):
                     if nr:
                         fortschritt.melden("KI hat sich verrannt – neuer Versuch mit anderen Einstellungen")
-                    body = {"model": self.modell, "messages": messages, "format": schema, "stream": True,
-                            "options": {**stil, **platz}}
+                    body = {"model": self.modell, "messages": messages, "format": begrenzt(schema), "stream": True,
+                            "shift": False, "options": {**stil, **grenze, **platz}}
                     try:
                         try:
                             return await self._strom(c, f"{basis}/api/chat", body)
@@ -310,7 +335,7 @@ class Ollama(Anbieter):
                                 raise
                             # Zu wenig Arbeitsspeicher für so viel Platz: mit Ollamas eigener Einstellung versuchen
                             log.warning("Speicher reicht nicht für num_ctx=%d: %s", platz.pop("num_ctx"), e)
-                            body["options"] = dict(stil)
+                            body["options"] = {**stil, **grenze}
                             return await self._strom(c, f"{basis}/api/chat", body)
                     except NurGedacht as e:
                         # Noch ein Versuch würde wieder genauso lange nachdenken
@@ -333,6 +358,10 @@ class Ollama(Anbieter):
         if not platz:
             raise KIFehler("Ollama: Die Antwort wurde abgeschnitten, weil der Arbeitsspeicher nicht für das ganze "
                            "Rezept reicht. Bitte andere Programme schließen oder ein kleineres Modell nehmen.")
+        if ":2b" in self.modell:
+            raise KIFehler(f"Das Modell {self.modell} ist mit diesem Rezept überfordert und hat zweimal kein Ende gefunden. "
+                           f"Bitte in den Einstellungen {self.modell.replace(':2b', ':4b')} eintragen und laden, das ist "
+                           "genauer, braucht aber mehr Zeit und Arbeitsspeicher.")
         raise KIFehler(f"Das Modell {self.modell} hat zweimal kein Ende gefunden, meist wiederholt es sich dann. Bei einem Foto "
                        "mit gedrucktem Text hilft oft „Ohne KI lesen (Texterkennung)“, sonst bitte ein anderes "
                        "Modell nehmen.")
@@ -360,9 +389,11 @@ class Ollama(Anbieter):
                 if teil:
                     fortschritt.melden("KI schreibt die Antwort")
                     text += teil
+                    fortschritt.mitschreiben(teil)
                 elif nachricht.get("thinking"):
                     fortschritt.melden("KI denkt nach")
                     gedanken += nachricht["thinking"]
+                    fortschritt.mitschreiben(nachricht["thinking"])
                 if d.get("done"):
                     if d.get("done_reason") == "length":
                         if gedanken and not text.strip():
