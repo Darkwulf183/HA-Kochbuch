@@ -467,7 +467,7 @@ def pruefen(roh: dict) -> tuple[dict, list[str]]:
                 menge = float(menge.replace(",", "."))
             except ValueError:
                 menge = None
-        if menge is not None and menge < 0:
+        if menge is not None and menge <= 0:  # „etwas Öl“ kommt von kleinen Modellen als 0
             menge = None
         einheit = (z.get("einheit") or "").strip()
         name = str(z.get("name") or "").strip()
@@ -480,7 +480,8 @@ def pruefen(roh: dict) -> tuple[dict, list[str]]:
                 einheit = ""
         if not name:
             fehler.append(f"Zutat {neu} hat keinen Namen.")
-        zutaten.append({"id": neu, "menge": menge, "einheit": einheit or None, "name": name})
+        zutaten.append({"id": neu, "menge": menge, "einheit": (einheit or None) if menge is not None else None,
+                        "name": name})
 
     ids = {z["id"] for z in zutaten}
     schritte = []

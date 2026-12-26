@@ -441,3 +441,10 @@ def test_webbild_wird_lokal_gespeichert(client):
     neu["bild"], neu["bild_quelle"] = "https://beispiel.de/fehlt.jpg", None
     kaputt = client.put("/api/rezepte/1", json=neu).json()
     assert kaputt["bild"] == "https://beispiel.de/fehlt.jpg" and kaputt["bild_quelle"] is None
+
+
+def test_menge_null_wird_leer():
+    """Kleine Modelle schreiben für „etwas Öl“ die Menge 0 – angezeigt würde sonst „0 l Öl“."""
+    e, _ = ki.pruefen({"titel": "Pfanne", "zutaten": [{"id": "0001", "menge": 0.0, "einheit": "l", "name": "Öl"}],
+                       "schritte": [{"id": "s1", "titel": "Braten", "text": "{0001} erhitzen."}]})
+    assert e["zutaten"][0]["menge"] is None and e["zutaten"][0]["einheit"] is None
