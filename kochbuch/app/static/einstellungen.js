@@ -166,7 +166,7 @@ export async function zeigeEinstellungen() {
         <a class="knopf" href="api/sicherung" download>Sicherung herunterladen</a>
         <label class="knopf datei-wahl">Sicherung einspielen<input type="file" accept=".zip,application/zip" id="sicherung-datei" hidden></label>
       </div>
-      <p class="feldhinweis">Beim Einspielen wird nur ergänzt: Vorhandenes bleibt, doppelte Rezepte werden übersprungen.</p>
+      <p class="feldhinweis">Beim Einspielen wird nur ergänzt: Vorhandenes bleibt, doppelte Rezepte werden übersprungen. Rezepte im Papierkorb sind nicht in der Datei.</p>
       <p id="sicherung-status"></p>
       <details id="auto-sicherungen"><summary>Automatische Sicherungen (vor Updates)</summary><div><p class="laedt">…</p></div></details>
     </div>`;

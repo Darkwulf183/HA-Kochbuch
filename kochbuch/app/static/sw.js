@@ -1,8 +1,8 @@
 // Service Worker: App-Hülle offline verfügbar halten. API-Aufrufe gehen
 // immer ans Netz (Rezepte sollen aktuell sein); fällt das Netz aus, wird die
 // zuletzt geladene Antwort gezeigt.
-const CACHE = "kochbuch-v25";
-const HUELLE = ["./", "static/app.js", "static/mengen.js", "static/hilfen.js", "static/kochmodus.js", "static/einkauf.js", "static/einstellungen.js", "static/wochenplan.js", "static/thema.js", "static/naehrwerte.js", "static/anpassen.js", "static/profil.js", "static/gewuerze.js", "static/heute.js", "static/lebensmittel.js", "static/hilfe.js", "static/fremdimport.js", "static/style.css", "manifest.webmanifest", "static/icons/icon.svg"];
+const CACHE = "kochbuch-v26";
+const HUELLE = ["./", "static/app.js", "static/mengen.js", "static/hilfen.js", "static/kochmodus.js", "static/einkauf.js", "static/einstellungen.js", "static/wochenplan.js", "static/thema.js", "static/naehrwerte.js", "static/anpassen.js", "static/profil.js", "static/gewuerze.js", "static/heute.js", "static/lebensmittel.js", "static/hilfe.js", "static/papierkorb.js", "static/fremdimport.js", "static/style.css", "manifest.webmanifest", "static/icons/icon.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(HUELLE)).then(() => self.skipWaiting()));

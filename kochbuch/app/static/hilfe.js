@@ -146,6 +146,15 @@ const THEMEN = [
     </ul>
     <p>Im Rezept-Editor steht unter jeder Zutat das zugeordnete Lebensmittel. Ist es gelb markiert, war die Zuordnung unsicher – kurz prüfen und mit ✓ bestätigen.</p>`],
 
+  ["papierkorb", "Papierkorb", `
+    <p>Ein gelöschtes Rezept ist nicht sofort weg: Es liegt <b>30 Tage</b> im Papierkorb. Du findest ihn auf der Startseite in der Zeile unter der Überschrift.</p>
+    <ul>
+      <li><b>Zurückholen:</b> Das Rezept ist wieder da wie vorher, mit Fotos, Kochzeiten, Kochbüchern und seinen Einträgen im Wochenplan.</li>
+      <li><b>Endgültig löschen:</b> Das Rezept wird sofort gelöscht, mit Fotos und Kochzeiten. Das lässt sich nicht rückgängig machen. Nach 30 Tagen macht die App das von selbst.</li>
+      <li>Solange ein Rezept im Papierkorb liegt, taucht es nirgends sonst auf. Im Wochenplan steht dann „(gelöschtes Rezept)“.</li>
+      <li>In der <b>Sicherung</b> sind Rezepte aus dem Papierkorb nicht enthalten.</li>
+    </ul>`],
+
   ["gewuerze", "Gewürzschrank & Rubs", `
     <ul>
       <li><b>Gewürzschrank:</b> Hake an, was du zu Hause hast. Das nutzen die Vorschläge und der Gewürzersatz.</li>

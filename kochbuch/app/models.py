@@ -103,6 +103,7 @@ class Rezept(RezeptBasis):
     id: int
     erstellt: str
     geaendert: str
+    geloescht: Optional[str] = None  # Zeitpunkt, wenn im Papierkorb (2.4.7)
     warnungen: list[str] = []
     analyse: Optional[dict] = None   # Nährwerte, Ampel … (berechnet, nicht gespeichert)
 

@@ -73,7 +73,7 @@ class Organisation:
     def kochbuecher(self) -> list[dict]:
         buecher = [dict(r) for r in self.con.execute("SELECT * FROM kochbuecher ORDER BY name COLLATE NOCASE")]
         anzahl: dict[int, int] = {}
-        for (ids,) in self.con.execute("SELECT kochbuch_ids FROM rezepte"):
+        for (ids,) in self.con.execute("SELECT kochbuch_ids FROM rezepte WHERE geloescht IS NULL"):
             for i in _json_ids(ids):
                 anzahl[i] = anzahl.get(i, 0) + 1
         for b in buecher:
@@ -104,7 +104,7 @@ class Organisation:
     def plan(self, von: date, bis: date) -> list[dict]:
         rows = self.con.execute(
             """SELECT p.*, r.titel AS rezept_titel, r.grund_portionen, r.portionen_einheit, r.bild
-               FROM plan p LEFT JOIN rezepte r ON r.id = p.rezept_id
+               FROM plan p LEFT JOIN rezepte r ON r.id = p.rezept_id AND r.geloescht IS NULL
                WHERE p.datum BETWEEN ? AND ? ORDER BY p.datum, p.id""",
             (von.isoformat(), bis.isoformat()))
         return [self._eintrag(r) for r in rows]
@@ -118,7 +118,7 @@ class Organisation:
     def plan_holen(self, pid: int) -> Optional[dict]:
         r = self.con.execute(
             """SELECT p.*, r.titel AS rezept_titel, r.grund_portionen, r.portionen_einheit, r.bild
-               FROM plan p LEFT JOIN rezepte r ON r.id = p.rezept_id WHERE p.id=?""", (pid,)).fetchone()
+               FROM plan p LEFT JOIN rezepte r ON r.id = p.rezept_id AND r.geloescht IS NULL WHERE p.id=?""", (pid,)).fetchone()
         return self._eintrag(r) if r else None
 
     def plan_anlegen(self, e: PlanEintrag) -> dict:

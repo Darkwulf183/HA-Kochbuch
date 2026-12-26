@@ -43,6 +43,7 @@ def test_wiederherstellen_in_leere_app(client, tmp_path, monkeypatch):
     # „neue“ App: Rezept und alles löschen
     for r in client.get("/api/rezepte").json():
         client.delete(f"/api/rezepte/{r['id']}")
+    client.delete("/api/papierkorb")
     for k in client.get("/api/kochbuecher").json():
         client.delete(f"/api/kochbuecher/{k['id']}")
     erg = client.post("/api/sicherung", files={"datei": ("s.zip", inhalt, "application/zip")}).json()

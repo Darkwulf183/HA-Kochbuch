@@ -63,6 +63,8 @@ class Datenbank:
             self.con.execute("ALTER TABLE rezepte ADD COLUMN art TEXT NOT NULL DEFAULT 'gericht'")
         if "variante_von" not in spalten:
             self.con.execute("ALTER TABLE rezepte ADD COLUMN variante_von INTEGER")
+        if "geloescht" not in spalten:  # Papierkorb (2.4.7): Zeitpunkt des Löschens, sonst NULL
+            self.con.execute("ALTER TABLE rezepte ADD COLUMN geloescht TEXT")
         self.con.execute(META)
         self.con.commit()
 
@@ -96,12 +98,20 @@ class Datenbank:
         return r
 
     def alle(self) -> list[Rezept]:
-        rows = self.con.execute("SELECT * FROM rezepte ORDER BY titel COLLATE NOCASE")
+        """Alle Rezepte außer denen im Papierkorb."""
+        rows = self.con.execute("SELECT * FROM rezepte WHERE geloescht IS NULL ORDER BY titel COLLATE NOCASE")
         return [self._zu_rezept(r) for r in rows]
 
-    def holen(self, rid: int) -> Optional[Rezept]:
+    def geloeschte(self) -> list[Rezept]:
+        """Rezepte im Papierkorb, zuletzt gelöschte zuerst."""
+        rows = self.con.execute("SELECT * FROM rezepte WHERE geloescht IS NOT NULL ORDER BY geloescht DESC, id DESC")
+        return [self._zu_rezept(r) for r in rows]
+
+    def holen(self, rid: int, auch_geloeschte: bool = False) -> Optional[Rezept]:
         row = self.con.execute("SELECT * FROM rezepte WHERE id = ?", (rid,)).fetchone()
-        return self._zu_rezept(row) if row else None
+        if not row or (row["geloescht"] and not auch_geloeschte):
+            return None
+        return self._zu_rezept(row)
 
     def _werte(self, r: RezeptBasis) -> dict:
         d = r.model_dump(include=set(RezeptBasis.model_fields))
@@ -124,11 +134,25 @@ class Datenbank:
         d["geaendert"] = _jetzt()
         setz = ", ".join(f"{k} = :{k}" for k in d)
         d["id"] = rid
-        cur = self.con.execute(f"UPDATE rezepte SET {setz} WHERE id = :id", d)
+        cur = self.con.execute(f"UPDATE rezepte SET {setz} WHERE id = :id AND geloescht IS NULL", d)
         self.con.commit()
         return self.holen(rid) if cur.rowcount else None
 
     def loeschen(self, rid: int) -> bool:
-        cur = self.con.execute("DELETE FROM rezepte WHERE id = ?", (rid,))
+        """In den Papierkorb legen (papierkorb.py)."""
+        cur = self.con.execute("UPDATE rezepte SET geloescht = ? WHERE id = ? AND geloescht IS NULL", (_jetzt(), rid))
         self.con.commit()
         return cur.rowcount > 0
+
+    def wiederherstellen(self, rid: int) -> Optional[Rezept]:
+        cur = self.con.execute("UPDATE rezepte SET geloescht = NULL WHERE id = ? AND geloescht IS NOT NULL", (rid,))
+        self.con.commit()
+        return self.holen(rid) if cur.rowcount else None
+
+    def endgueltig_loeschen(self, rid: int) -> None:
+        """Rezept aus dem Papierkorb samt Kochzeiten löschen. Noch laufende Timer bleiben."""
+        if not self.con.execute("DELETE FROM rezepte WHERE id = ? AND geloescht IS NOT NULL", (rid,)).rowcount:
+            return
+        self.con.execute("DELETE FROM sitzungen WHERE rezept_id = ?", (rid,))
+        self.con.execute("DELETE FROM timer WHERE rezept_id = ? AND status NOT IN ('laeuft', 'pausiert')", (rid,))
+        self.con.commit()

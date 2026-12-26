@@ -29,6 +29,7 @@ from .hintergrund import Hintergrund
 from .lebensmittel import LebensmittelSpeicher, zutaten_zuordnen
 from .migration import auf_2_0, offene_nachzuordnen
 from .naehrwerte import rezept_analysieren
+from .papierkorb import Papierkorb
 from . import routen2
 from .mengen import skalieren, zahl_de
 from .models import ImportAnfrage, Rezept, RezeptBasis, RezeptEingabe, Umrechnen
@@ -51,6 +52,7 @@ async def lebenszyklus(app: FastAPI):
     app.state.db = db
     app.state.lebensmittel = LebensmittelSpeicher(db.con)
     app.state.dateien = Dateiablage(ordner / "dateien")
+    app.state.papierkorb = Papierkorb(db, app.state.dateien)
     app.state.einst = EinstellungsSpeicher(db.con)
     app.state.org = Organisation(db.con, lambda: app.state.einst.laden().essenszeiten)
     app.state.vorgemerkt = {}
@@ -69,7 +71,8 @@ async def lebenszyklus(app: FastAPI):
         db.testrezept_anlegen(lambda zutaten: zutaten_zuordnen(zutaten, app.state.lebensmittel))
     app.state.hintergrund = Hintergrund(
         db.con, app.state.org, lambda rid: (lambda r: r.model_dump() if r else None)(db.holen(rid)),
-        lambda r: _analyse(app, r), app.state.kochen.statistik, app.state.einst.laden, lambda e: _ha_aus(app, e))
+        lambda r: _analyse(app, r), app.state.kochen.statistik, app.state.einst.laden, lambda e: _ha_aus(app, e),
+        app.state.papierkorb.aufraeumen)
     app.state.lokale_ki = LokaleKI(ordner, app.state.einst.laden, app.state.einst.speichern,
                                    transport=getattr(app.state, "ollama_transport", None))
     if os.environ.get("KOCHBUCH_TIMER_SCHLEIFE", "1") == "1":
@@ -244,8 +247,40 @@ async def speichern(rid: int, daten: RezeptEingabe, request: Request):
 
 @app.delete("/api/rezepte/{rid}", status_code=204)
 async def loeschen(rid: int, request: Request):
+    """Legt das Rezept für 30 Tage in den Papierkorb (2.4.7)."""
     if not _db(request).loeschen(rid):
         raise HTTPException(404, "Rezept nicht gefunden")
+
+
+# ---------------------------------------------------------------- Papierkorb (2.4.7)
+
+def _papierkorb(request: Request) -> Papierkorb:
+    return request.app.state.papierkorb
+
+
+@app.get("/api/papierkorb")
+async def papierkorb(request: Request):
+    return _papierkorb(request).liste()
+
+
+@app.post("/api/papierkorb/{rid}/wiederherstellen", response_model=Rezept)
+async def papierkorb_wiederherstellen(rid: int, request: Request):
+    if not _papierkorb(request).wiederherstellen(rid):
+        raise HTTPException(404, "Das Rezept liegt nicht mehr im Papierkorb.")
+    # Lebensmittel, die inzwischen dazugekommen sind, gleich mit zuordnen
+    offene_nachzuordnen(_db(request), request.app.state.lebensmittel)
+    return _mit_analyse(request, _rezept(request, rid))
+
+
+@app.delete("/api/papierkorb/{rid}", status_code=204)
+async def papierkorb_loeschen(rid: int, request: Request):
+    if not _papierkorb(request).endgueltig_loeschen(rid):
+        raise HTTPException(404, "Das Rezept liegt nicht mehr im Papierkorb.")
+
+
+@app.delete("/api/papierkorb")
+async def papierkorb_leeren(request: Request):
+    return {"geloescht": _papierkorb(request).leeren()}
 
 
 # ====================================================================== Stufe 5: Sicherung und Export

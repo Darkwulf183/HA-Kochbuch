@@ -39,6 +39,9 @@ der HA-Token sind bewusst **nicht** enthalten. Beim Einspielen wird nur
 ergänzt; vorhandene Rezepte bleiben unverändert. Zusätzlich sichert das
 normale Home-Assistant-Backup den Add-on-Ordner `/data` mit.
 
+Gelöschte Rezepte liegen 30 Tage im **Papierkorb** (Startseite → Papierkorb)
+und lassen sich dort zurückholen. In der ZIP-Datei sind sie nicht enthalten.
+
 ## Für Automationen
 
 - Ereignis `kochbuch_timer_abgelaufen` (Daten: `name`, `rezept`, `schritt_id`)

@@ -3,6 +3,8 @@
 Die Sicherung enthält keine Zugangsdaten (HA-Token, KI-Keys). Beim
 Wiederherstellen wird **hinzugefügt**, nie überschrieben: vorhandene Rezepte
 bleiben, doppelte (gleicher Titel und gleiche Zutaten) werden übersprungen.
+Der Papierkorb ist nicht enthalten. Liegt ein Rezept aus der Sicherung gerade
+im Papierkorb, wird es von dort zurückgeholt statt doppelt angelegt.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ class SicherungsFehler(ValueError):
     pass
 
 
-def _dateinamen(rezept: dict) -> set[str]:
+def dateinamen(rezept: dict) -> set[str]:
     namen = set(rezept.get("originale") or [])
     bild = rezept.get("bild") or ""
     if bild.startswith("api/dateien/"):
@@ -42,6 +44,7 @@ def erstellen(db: Datenbank, dateiordner: Path, version: str) -> bytes:
     for r in rezepte:
         r.pop("warnungen", None)
         r.pop("analyse", None)
+        r.pop("geloescht", None)
     try:  # Release 2.0: eigene und geänderte Lebensmittel
         lebensmittel = [dict(x) for x in con.execute("SELECT * FROM lebensmittel WHERE eigen=1")]
     except Exception:  # noqa: BLE001 – ältere Datenbank ohne Tabelle
@@ -63,7 +66,7 @@ def erstellen(db: Datenbank, dateiordner: Path, version: str) -> bytes:
     with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("sicherung.json", json.dumps(daten, ensure_ascii=False, indent=1))
         for r in rezepte:
-            for name in sorted(_dateinamen(r)):
+            for name in sorted(dateinamen(r)):
                 pfad = dateiordner / name
                 if pfad.exists():
                     z.write(pfad, f"dateien/{name}")
@@ -114,6 +117,7 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
         return json.dumps([titel.strip().lower(), [(z["name"], z.get("menge"), z.get("einheit")) for z in zutaten]], ensure_ascii=False)
 
     bekannt = {fingerabdruck(r.titel, [z.model_dump() for z in r.zutaten]): r.id for r in db.alle()}
+    im_papierkorb = {fingerabdruck(r.titel, [z.model_dump() for z in r.zutaten]): r.id for r in db.geloeschte()}
     r_map: dict[int, int] = {}
     namen_im_zip = set(z.namelist())
     for r in daten.get("rezepte", []):
@@ -125,7 +129,14 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
             r_map[alt_id] = bekannt[fa]
             zaehler["uebersprungen"] += 1
             continue
-        for name in _dateinamen(r):
+        if fa in im_papierkorb:
+            zurueck = db.wiederherstellen(im_papierkorb[fa])
+            zurueck.kochbuch_ids = sorted({*zurueck.kochbuch_ids, *(kb_map[i] for i in r.get("kochbuch_ids", []) if i in kb_map)})
+            db.speichern(zurueck.id, RezeptBasis(**zurueck.model_dump(include=set(RezeptBasis.model_fields))))
+            r_map[alt_id] = bekannt[fa] = zurueck.id
+            zaehler["rezepte"] += 1
+            continue
+        for name in dateinamen(r):
             ziel = dateiordner / name
             if f"dateien/{name}" in namen_im_zip and not ziel.exists():
                 ziel.write_bytes(z.read(f"dateien/{name}"))

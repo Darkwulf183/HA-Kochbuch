@@ -927,15 +927,20 @@ Drei Stufen, Einstellungen → Mein Profil:
   Ersatz-Dienst. Auch per Knopf „Modell in Ollama laden“ (Einstellungen,
   `POST /api/lokale-ki/laden`). Ollama-Zeitlimit 20 min.
 
-### 4.19 Geplant: Papierkorb (Version 2.5) – noch nicht umgesetzt
-> Planung vom 25.12.2026. **Erst bauen, wenn Ralf es ausdrücklich sagt**; bis
-> dahin kommen eventuell noch weitere Punkte für 2.5 dazu.
-- Gelöschte Rezepte landen im **Papierkorb** und bleiben dort **30 Tage**
-  (Ralf), auch unabhängig von der Kopplung (4.20).
-- *(Vorschlag)* Im Papierkorb wiederherstellen oder sofort endgültig löschen;
-  nach 30 Tagen automatisch endgültig weg.
+### 4.19 Papierkorb (Nutzerwunsch 25.12.2026, Version 2.4.7)
+- Gelöschte Rezepte liegen **30 Tage** im Papierkorb (Ralf), danach löscht die
+  App sie endgültig. Zurückholen und sofortiges endgültiges Löschen von Hand
+  (Startseite → Papierkorb, `#/papierkorb`).
+- Löschen setzt nur `rezepte.geloescht` (Zeitpunkt, UTC). Fotos, Kochzeiten,
+  Kochbücher und Wochenplan-Einträge bleiben, beim Zurückholen ist alles wieder da.
+  `db.alle()`/`db.holen()` liefern den Papierkorb **nicht**; eigene SQL-Abfragen
+  auf `rezepte` brauchen `geloescht IS NULL`.
+- Endgültig löschen (`papierkorb.py`) entfernt auch Kochzeiten und Fotos, außer
+  ein anderes Rezept nutzt das Foto noch. Aufräumen läuft in `hintergrund.py`.
+- Die Sicherungs-ZIP enthält den Papierkorb nicht. Liegt ein Rezept aus der
+  Sicherung im Papierkorb, holt das Einspielen es von dort zurück.
 
-### 4.20 Geplant: Kopplung Add-on ↔ Windows-Version (Version 2.6) – noch nicht umgesetzt
+### 4.20 Geplant: Kopplung Add-on ↔ Windows-Version (Version 2.5) – noch nicht umgesetzt
 > Planung vom 25.12.2026. **Erst bauen, wenn Ralf es ausdrücklich sagt.**
 
 **Von Ralf festgelegt**
@@ -944,7 +949,7 @@ Drei Stufen, Einstellungen → Mein Profil:
 - Weg: **Abgleich** zwischen Add-on und Windows-Version (nicht nur ein Fenster
   auf das Kochbuch in HA).
 - Löschen gilt **auf beiden Seiten**, auf der anderen Seite über den
-  Papierkorb (4.19) – der muss also vorher fertig sein.
+  Papierkorb (4.19, seit 2.4.7 vorhanden).
 - **Nur im Heimnetz**, über die Heimnetz-IP von Home Assistant; kein Zugriff
   aus dem Internet.
 - Verbinden über einen **Link mit Schlüssel**, den man in HA bekommt (Ralfs
@@ -978,6 +983,7 @@ Rezept
   bild (optional), bild_quelle (Herkunft eines Web-Bilds, optional),
   quelle_url (optional), originale[] (Fotos/PDFs aus dem KI-Import),
   tags[], kochbuch_ids[],
+  geloescht (Zeitpunkt, wenn im Papierkorb, 2.4.7)
   zuletzt_gewaehlte_portionen (aus dem Einkaufsfenster, für den Kochmodus)
   art ("gericht" | "mischung", 2.0), variante_von (Rezept-ID, 2.0)
   zutaten[] zusätzlich (2.0): lebensmittel (Schlüssel | "" = ohne | fehlt = automatisch),
@@ -1072,8 +1078,8 @@ und Foto muss **genau dieses Format** erzeugen, inklusive Platzhalter im Text.
    Nährwerte/Nutri-Score, Profil mit Ampel und Ersatz, Training & Fitness,
    Gewürze/Rubs, „Was koche ich heute?“, Kochstart-Benachrichtigung,
    REST für HA, Import aus anderen Apps, Hilfe
-8. **Version 2.5** (4.19, geplant) – Papierkorb für gelöschte Rezepte
-9. **Version 2.6** (4.20, geplant) – Kopplung Add-on ↔ Windows-Version
+8. **Version 2.4.7** (4.19) – Papierkorb für gelöschte Rezepte
+9. **Version 2.5** (4.20, geplant) – Kopplung Add-on ↔ Windows-Version
 
 Nach Stufe 2 soll die App bereits im Alltag nutzbar sein.
 **Abnahme Stufe 2:** Das Köfte-Rezept lässt sich für 2, 4 und 8 Portionen
@@ -1329,3 +1335,6 @@ Schema (`ki.begrenzt`, nur Ollama). Vergleich mit selbst geschriebenem Transkrip
 falsche Mengen, 4b fast alles richtig → 4b empfehlen. Schalter `ki_mitlesen` (Ralf, 26.12.2026):
 `fortschritt.mitschreiben` sammelt den Rohtext, `/api/import/fortschritt/<id>` liefert ihn nur
 bei eingeschaltetem Schalter als `ausgabe`.
+
+**Papierkorb (26.12.2026, Version 2.4.7):** nach 4.19. Modul `papierkorb.py`, Routen
+`/api/papierkorb…` in `main.py`, `static/papierkorb.js`, Tests in `tests/test_papierkorb.py`.

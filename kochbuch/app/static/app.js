@@ -7,6 +7,7 @@ import { zeigeProfil } from "./profil.js";
 import { zeigeGewuerze } from "./gewuerze.js";
 import { zeigeHeute } from "./heute.js";
 import { zeigeLebensmittel, lebensmittelAnlegen } from "./lebensmittel.js";
+import { zeigePapierkorb } from "./papierkorb.js";
 import { zeigeHilfe } from "./hilfe.js";
 import { zeigeFremdVorschau } from "./fremdimport.js";
 import { zeigeKochmodus } from "./kochmodus.js";
@@ -49,6 +50,7 @@ async function route() {
     if (teile[0] === "gewuerze") return await zeigeGewuerze();
     if (teile[0] === "heute") return await zeigeHeute();
     if (teile[0] === "lebensmittel") return await zeigeLebensmittel(teile[1] ? decodeURIComponent(teile[1]) : "");
+    if (teile[0] === "papierkorb") return await zeigePapierkorb();
     if (teile[0] === "hilfe") return zeigeHilfe(teile[1] || "");
     if (teile[0] === "fremd") return await zeigeFremdVorschau(KOCHBUECHER);
     if (teile[0] === "neu" && teile[1] === "mischung") return zeigeEditor({ titel: "", beschreibung: "", notizen: "", grund_portionen: 1, portionen_einheit: "Glas", art: "mischung", tags: [], kochbuch_ids: [], zutaten: [], schritte: [], originale: [], bild: null, quelle_url: null });
@@ -86,7 +88,7 @@ leiste.addEventListener("click", (ev) => {
 // ---------- Liste (mit Suche, Kochbüchern und Tags – Stufe 4/5) ----------
 async function zeigeListe() {
   app.innerHTML = '<p class="laedt">Lade Rezepte …</p>';
-  const [rezepte, migration, e] = await Promise.all([api("rezepte"), api("migration").catch(() => ({})), einstellungen()]);
+  const [rezepte, migration, e, papierkorb] = await Promise.all([api("rezepte"), api("migration").catch(() => ({})), einstellungen(), api("papierkorb").catch(() => [])]);
   const filter = JSON.parse(sessionStorage.getItem("listenfilter") || "{}");
   const z = { q: filter.q || "", kochbuch: filter.kochbuch ?? null, tag: filter.tag ?? null, sort: filter.sort || "name", verwalten: false, extra: filter.extra ?? null };
   const profilAktiv = rezepte.some((r) => r.analyse?.profil?.ampel);
@@ -176,7 +178,7 @@ async function zeigeListe() {
           <a class="knopf haupt" href="#/neu">+ Neues Rezept</a>
         </div>
       </div>
-      <nav class="unternav"><a href="#/profil">Mein Profil${e.profil && (e.profil.allergien.length || e.profil.gluten || e.profil.laktose || e.profil.histamin || e.profil.mag_nicht.length || e.profil.ziel_kcal) ? " ✓" : ""}</a><a href="#/gewuerze">Gewürzschrank & Rubs</a><a href="#/lebensmittel">Lebensmittel</a></nav>
+      <nav class="unternav"><a href="#/profil">Mein Profil${e.profil && (e.profil.allergien.length || e.profil.gluten || e.profil.laktose || e.profil.histamin || e.profil.mag_nicht.length || e.profil.ziel_kcal) ? " ✓" : ""}</a><a href="#/gewuerze">Gewürzschrank & Rubs</a><a href="#/lebensmittel">Lebensmittel</a><a href="#/papierkorb">Papierkorb${papierkorb.length ? ` (${papierkorb.length})` : ""}</a></nav>
       ${migrationsHinweis()}
       ${rezepte.length ? filterLeiste() : '<p class="leer">Noch keine Rezepte. Leg eins an oder importiere es aus einem Link oder Foto.</p>'}
       <div class="liste" id="liste">${rezepte.length ? kacheln() : ""}</div>`;
@@ -975,13 +977,14 @@ async function zeigeEditor(vorlage, ausImport = false) {
 
   function loeschDialog() {
     const dlg = document.getElementById("dlg");
-    dlg.innerHTML = `<h2>Rezept löschen?</h2><p>„${esc(r.titel)}“ wird mit allen Kochzeiten gelöscht.</p>
+    dlg.innerHTML = `<h2>Rezept löschen?</h2><p>„${esc(r.titel)}“ kommt in den Papierkorb. Dort kannst du es 30 Tage lang zurückholen, danach wird es endgültig gelöscht.</p>
       <div class="knoepfe"><button type="button" id="abbr">Abbrechen</button><button type="button" class="haupt gefahr-hell" id="ok">Löschen</button></div>`;
     dlg.querySelector("#abbr").onclick = () => dlg.close();
     dlg.querySelector("#ok").onclick = async () => {
-      await api(`rezepte/${r.id}`, { method: "DELETE" });
+      try { await api(`rezepte/${r.id}`, { method: "DELETE" }); }
+      catch (err) { dlg.close(); return hinweis(err.message); }
       dlg.close();
-      hinweis("Rezept gelöscht");
+      hinweis("Rezept liegt jetzt im Papierkorb");
       location.hash = "#/";
     };
     dlg.showModal();

@@ -84,6 +84,13 @@ class Dateiablage:
             raise DateiFehler("Datei nicht gefunden")
         return p
 
+    def loeschen(self, namen: set[str]) -> None:
+        for name in namen:
+            try:
+                self.pfad(name).unlink()
+            except (DateiFehler, OSError):
+                pass  # schon weg oder (Windows) gerade geöffnet
+
 
 # ---------------------------------------------------------------- Web-Bilder (4.1a)
 

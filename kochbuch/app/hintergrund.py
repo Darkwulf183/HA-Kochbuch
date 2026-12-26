@@ -38,7 +38,8 @@ def dauer_text(sek: int) -> str:
 class Hintergrund:
     def __init__(self, con, org, rezept_holen: Callable[[int], Optional[dict]], analyse: Callable[[dict], dict],
                  statistik: Callable[[int], dict], einstellungen: Callable[[], Einstellungen],
-                 ha_fabrik: Callable[[Einstellungen], HomeAssistant]):
+                 ha_fabrik: Callable[[Einstellungen], HomeAssistant], aufraeumen: Callable[[], int]):
+        self.aufraeumen = aufraeumen  # Papierkorb: nach 30 Tagen endgültig löschen
         self.con = con
         self.org = org
         self.rezept_holen = rezept_holen
@@ -197,6 +198,10 @@ class Hintergrund:
     # ------------------------------------------------------------ Schleife
     async def _schleife(self):
         while True:
+            try:
+                self.aufraeumen()
+            except Exception:  # noqa: BLE001
+                log.exception("Fehler beim Aufräumen des Papierkorbs")
             try:
                 await self.kochstart_pruefen()
                 await self.tagesbilanz_senden()
