@@ -4,7 +4,7 @@ import { esc } from "./mengen.js";
 
 const app = document.getElementById("app");
 
-const bild = (datei, text) => `<figure class="hilfe-bild"><img src="static/hilfe/${datei}" alt="${esc(text)}" loading="lazy" onerror="this.parentElement.remove()"><figcaption>${esc(text)}</figcaption></figure>`;
+const bild = (datei, text) => `<figure class="hilfe-bild"><img src="${new URL(`hilfe/${datei}`, import.meta.url)}" alt="${esc(text)}" loading="lazy" onerror="this.parentElement.remove()"><figcaption>${esc(text)}</figcaption></figure>`;
 
 // Reihenfolge = Inhaltsverzeichnis
 const THEMEN = [

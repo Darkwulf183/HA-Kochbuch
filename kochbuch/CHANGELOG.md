@@ -1,5 +1,13 @@
 # Änderungen
 
+## 2.4.8 (26.12.2026)
+
+- **Neue Oberfläche sofort nach dem Update:** Nach einem Update konnte die App noch
+  einige Zeit alte Seiten aus dem Zwischenspeicher zeigen, auch nach einem Neustart
+  des PCs. Dadurch fehlten neue Schalter und Knöpfe. Das ist behoben und wirkt
+  schon beim Update auf diese Version.
+- **Versionsnummer** steht jetzt oben in den Einstellungen.
+
 ## 2.4.7 (26.12.2026)
 
 - **Papierkorb:** Gelöschte Rezepte liegen jetzt 30 Tage im Papierkorb (Startseite →

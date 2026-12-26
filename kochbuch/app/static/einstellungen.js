@@ -52,6 +52,7 @@ export async function zeigeEinstellungen() {
   app.innerHTML = `
     <a class="zurueck" href="#/">‹ Alle Rezepte</a>
     <div class="kopf"><h1>Einstellungen</h1><div class="aktionen">${hilfeKnopf("einstellungen")}</div></div>
+    ${info.version ? `<p class="feldhinweis" id="app-version">Granny's Kitchen Box, Version ${esc(info.version)}</p>` : ""}
     <nav class="unternav">
       <a class="knopf klein" href="#/profil">Mein Profil (Allergien, Ziele)</a>
       <a class="knopf klein" href="#/gewuerze">Gewürzschrank &amp; Rubs</a>

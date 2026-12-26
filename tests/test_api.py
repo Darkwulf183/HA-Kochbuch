@@ -1,7 +1,9 @@
 import json
+import re
 from pathlib import Path
 
 SEED = json.loads((Path(__file__).parents[1] / "kochbuch/app/seed/izmir_koefte.json").read_text(encoding="utf-8"))
+STATIC = Path(__file__).parents[1] / "kochbuch/app/static"
 
 
 def neues_rezept(**extra):
@@ -96,6 +98,28 @@ def test_frontend_wird_ausgeliefert(client):
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/sw.js").status_code == 200
     assert client.get("/manifest.webmanifest").json()["lang"] == "de"
+
+
+def test_nach_update_keine_alte_oberflaeche(client):
+    """Alle Dateien der Oberfläche haben je Version eine eigene Adresse und werden nachgeprüft (2.4.8)."""
+    version = client.get("/api/info").json()["version"]
+    seite, sw = client.get("/"), client.get("/sw.js")
+    for antwort in (seite, sw):
+        assert "__VERSION__" not in antwort.text
+        assert antwort.headers["cache-control"] == "no-cache"
+    assert f'const CACHE = "kochbuch-{version}"' in sw.text
+    adressen = re.findall(r'"(static/[^"]+)"', seite.text + sw.text)
+    assert f"static/v{version}/einstellungen.js" in adressen
+    for adresse in adressen:
+        assert adresse.startswith(f"static/v{version}/")
+        antwort = client.get("/" + adresse)
+        assert antwort.status_code == 200 and antwort.headers["cache-control"] == "no-cache"
+    # unverändert: nur kurze Rückfrage, kein erneutes Laden
+    pruefung = client.get("/" + adressen[0], headers={"If-None-Match": client.get("/" + adressen[0]).headers["etag"]})
+    assert pruefung.status_code == 304 and pruefung.headers["cache-control"] == "no-cache"
+    # alle JS-Dateien stehen in der Offline-Liste des Service Workers
+    for datei in STATIC.glob("*.js"):
+        assert datei.name == "sw.js" or f"static/v{version}/{datei.name}" in adressen
 
 
 def test_info_modus(client, monkeypatch):

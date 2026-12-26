@@ -92,9 +92,9 @@ docker compose up -d --build             # Docker-Variante, Daten in ./daten
      bleibt, im CHANGELOG nennen.
 - Neue Version = `version` in `kochbuch/config.yaml` **und** `version=` in
   `FastAPI(...)` in `main.py` erhöhen, Abschnitt `## <version> (Datum)` oben
-  in `kochbuch/CHANGELOG.md` (wird zum Release-Text). Bei Änderungen an
-  `static/` `CACHE` in `static/sw.js` hochzählen; neue JS-Dateien in die
-  `HUELLE`-Liste dort eintragen.
+  in `kochbuch/CHANGELOG.md` (wird zum Release-Text). Neue JS-Dateien in
+  die `HUELLE`-Liste in `static/sw.js` eintragen. Den Cache-Namen dort setzt der
+  Server aus der Version (seit 2.4.8, nicht mehr von Hand hochzählen).
 - `.github/workflows/release.yml` legt bei Änderung von `config.yaml` auf
   `main` automatisch Tag `v<version>` + Release an. Die Windows-Version holt
   sich diesen Tag über ihr `app_version` (Abschnitt 4.8).
@@ -1346,3 +1346,10 @@ Video nicht belegt ist, wird verworfen (4.0: nie raten); darum steht in `ki.ANWE
 wie „für 4 Personen“, kleine Modelle schreiben es ab. Bei Ollama Modellauswahl klein/mittel/groß/eigenes
 für KI-Dienst und Ersatz-Dienst; `groessen_hinweis` warnt vor dem Laden nur, sperrt nicht. Die Stufen in
 `speicher_bedarf`, `OLLAMA_MODELLE` (`einstellungen.js`) und im Windows-Setup gleich halten.
+
+**Keine alte Oberfläche nach Updates (26.12.2026, Version 2.4.8):** Bei Ralf zeigte Windows 2.4.7 die alte
+Oberfläche, auch nach Neustart: `/static` kam ohne `Cache-Control`, WebView2 behielt die Dateien nach eigener
+Schätzung, und der Service Worker bekam sie ebenfalls von dort. Jetzt `no-cache` und Adressen je Version
+(`static/v<version>/…`, `__VERSION__` in `index.html` und `sw.js` setzt der Server ein). Darum JS-Module nur
+relativ (`./…`) laden und Dateien im JS über `import.meta.url` ansprechen, nie fest über `static/…`. Die
+Version steht oben in den Einstellungen.

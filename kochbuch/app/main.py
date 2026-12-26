@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -103,7 +103,7 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.4.7", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.4.8", lifespan=lebenszyklus)
 
 LOKALE_NAMEN = {"127.0.0.1", "localhost", "::1"}
 
@@ -884,20 +884,40 @@ app.include_router(routen2.router)
 
 # ====================================================================== Frontend (PWA)
 
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+# Nach einem Update darf kein Browser alte Oberflächendateien behalten (2.4.8):
+# - „no-cache“: gespeicherte Dateien vor jeder Verwendung beim Server nachprüfen.
+# - Die Startseite lädt alles unter static/v<version>/. Die Adressen sind nach jedem
+#   Update neu, darum hilft das auch gegen Dateien, die ein Browser noch von
+#   Versionen ohne „no-cache“ hat. JS-Module müssen sich deshalb relativ ("./…") laden.
+NICHT_BEHALTEN = {"Cache-Control": "no-cache"}
+
+
+class OberflaechenDateien(StaticFiles):
+    def file_response(self, *args, **kwargs):
+        antwort = super().file_response(*args, **kwargs)
+        antwort.headers.update(NICHT_BEHALTEN)
+        return antwort
+
+
+def _mit_version(datei: str) -> str:
+    return (STATIC / datei).read_text(encoding="utf-8").replace("__VERSION__", app.version)
+
+
+app.mount(f"/static/v{app.version}", OberflaechenDateien(directory=STATIC), name="static_version")
+app.mount("/static", OberflaechenDateien(directory=STATIC), name="static")
 
 
 @app.get("/sw.js", include_in_schema=False)
 async def service_worker():
     # Service Worker muss vom Wurzelpfad kommen, damit er die ganze App abdeckt
-    return FileResponse(STATIC / "sw.js", media_type="application/javascript")
+    return Response(_mit_version("sw.js"), media_type="application/javascript", headers=NICHT_BEHALTEN)
 
 
 @app.get("/manifest.webmanifest", include_in_schema=False)
 async def manifest():
-    return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
+    return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json", headers=NICHT_BEHALTEN)
 
 
 @app.get("/", include_in_schema=False)
 async def startseite():
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(_mit_version("index.html"), headers=NICHT_BEHALTEN)
