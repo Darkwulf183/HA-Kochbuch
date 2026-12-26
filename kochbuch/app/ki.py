@@ -85,7 +85,7 @@ Regeln:
 - Brüche als Dezimalzahl: ½ → 0.5, 1½ → 1.5.
 - „Etwas“, „nach Geschmack“: menge null, Name behalten, und in „unsicher“ vermerken.
 - Schritte: kurze Titel (2–3 Wörter). timer_sekunden nur, wenn im Schritt gewartet, gegart, gebacken oder geruht wird (bei Spannen „15–20 Minuten“ den höheren Wert); sonst null.
-- grund_portionen: Suche nach „für 4 Personen“, „4 Portionen“, „ergibt 12 Stück“, „1 Blech“. Nichts gefunden → null. Nicht raten.
+- grund_portionen: Nur übernehmen, wenn in der Vorlage ausdrücklich steht, für wie viele Personen, Portionen, Stück oder Bleche das Rezept ist. Steht es nirgends → null. Nicht raten und nicht aus den Mengen schätzen.
 - Enthält die Vorlage Mengen für mehrere Personenzahlen nebeneinander (z. B. HelloFresh: 2 und 4 Personen), übernimm genau eine Spalte (bevorzugt die kleinere, wenn nichts anderes gewünscht ist), setze grund_portionen auf diese Zahl und erkläre es in portionen_hinweis.
 - Handschrift: Lies sorgfältig. Wo ein Wort oder eine Zahl nicht sicher lesbar ist, nimm die wahrscheinlichste Lesart und trage die Stelle in „unsicher“ ein (z. B. stelle „Zutat 0003 Menge“, hinweis „250 oder 350 g?“). Lieber markieren als raten.
 - Notizen: Tipps, Beilagen, Herkunft (nur, wenn sie in der Vorlage steht), alles was nicht Zutat oder Schritt ist.

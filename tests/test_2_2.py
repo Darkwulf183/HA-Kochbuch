@@ -410,3 +410,38 @@ def test_ollama_testen_waehrend_download(tmp_path):
         await lk.stoppen()
 
     asyncio.run(ablauf())
+
+
+def test_hinweis_modell_zu_gross(client, monkeypatch):
+    """Nur ein Hinweis vor dem Laden, und nur, wenn Ollama auf diesem PC läuft (2.4.7)."""
+    from app import lokale_ki
+
+    def hinweis(modell, url=""):
+        r = client.post("/api/lokale-ki/hinweis", json={"modell": modell, "url": url})
+        assert r.status_code == 200
+        return r.json()["hinweis"]
+
+    assert lokale_ki.arbeitsspeicher_gb() > 0
+    monkeypatch.setattr(lokale_ki, "arbeitsspeicher_gb", lambda: 8)
+    assert hinweis("qwen3-vl:2b-instruct") == ""
+    assert "12 GB" in hinweis("qwen3-vl:4b-instruct") and "2b-instruct" in hinweis("qwen3-vl:4b-instruct")
+    assert "16 GB" in hinweis("qwen3-vl:8b-instruct")
+    assert "38 GB" in hinweis("qwen3-vl:30b")
+    assert hinweis("eigenes-modell") == ""  # Größe unbekannt
+    assert hinweis("qwen3-vl:8b-instruct", "http://192.168.178.20:11434") == ""  # anderer Rechner
+    # passende Grafikkarte laut Setup
+    client.app.state.lokale_ki.datei.write_text('{"modell": "qwen3-vl:4b-instruct", "vram_gb": 6}', encoding="utf-8")
+    assert hinweis("qwen3-vl:4b-instruct") == ""
+    monkeypatch.setattr(lokale_ki, "arbeitsspeicher_gb", lambda: 0)  # nicht ermittelbar
+    assert hinweis("qwen3-vl:8b-instruct") == ""
+
+
+def test_ersatz_modell_laden_laesst_hauptdienst(tmp_path):
+    """Beide Dienste Ollama mit verschiedenen Modellen: Laden ändert nur den passenden Eintrag."""
+    from app.einstellungen import Einstellungen
+
+    lk, speicher = _lokale_ki(tmp_path, FakeOllama(), Einstellungen(
+        ki_anbieter="ollama", ki_modell="qwen3-vl:4b-instruct",
+        ki_ersatz_anbieter="ollama", ki_ersatz_modell="qwen3-vl:2b-instruct"))
+    assert "Ersatz" in lk._eintragen("qwen3-vl:2b", "http://localhost:11434", "qwen3-vl:2b-instruct")
+    assert speicher["e"].ki_modell == "qwen3-vl:4b-instruct" and speicher["e"].ki_ersatz_modell == "qwen3-vl:2b"

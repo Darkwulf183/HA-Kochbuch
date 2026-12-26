@@ -12,9 +12,12 @@ ein Modell per Knopf laden lassen (gleiche Funktion, ohne Datei).
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import json
 import logging
+import os
 import re
+import sys
 import time
 from pathlib import Path
 from typing import Callable, Optional
@@ -70,6 +73,38 @@ def _fehler(meldung: str) -> RuntimeError:
     return Netzfehler(text, re.sub(r"\?[^\s\"]+", "", meldung)[:400])
 
 
+def arbeitsspeicher_gb() -> int:
+    """Eingebauter Arbeitsspeicher in GB (gerundet), 0 = nicht ermittelbar."""
+    try:
+        if sys.platform == "win32":
+            class Stand(ctypes.Structure):  # MEMORYSTATUSEX
+                _fields_ = [("laenge", ctypes.c_ulong), ("auslastung", ctypes.c_ulong),
+                            ("gesamt", ctypes.c_ulonglong), ("rest", ctypes.c_ulonglong * 6)]
+
+            stand = Stand()
+            stand.laenge = ctypes.sizeof(Stand)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stand)):
+                return 0
+            return round(stand.gesamt / 1024 ** 3)
+        return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024 ** 3)
+    except (AttributeError, OSError, ValueError):
+        return 0
+
+
+def speicher_bedarf(modell: str, vram_gb: int = 0) -> int:
+    """Empfohlener Arbeitsspeicher in GB, 0 = unbekannt. Gleiche Stufen wie die Hardware-Prüfung im
+    Windows-Setup; mit passender Grafikkarte reicht weniger."""
+    m = re.search(r":(\d{1,3})b\b", modell.lower())
+    if not m and modell.lower() not in ("qwen3-vl", "qwen3-vl:latest"):
+        return 0
+    groesse = int(m.group(1)) if m else 8
+    if groesse <= 2:
+        return 8
+    if groesse <= 4:
+        return 8 if vram_gb >= 4 else 12
+    return max(16, groesse + 8) if vram_gb < groesse else 16
+
+
 def _dauer(sekunden: float) -> str:
     s = max(1, round(sekunden))
     return f"{s} s" if s < 60 else f"{s // 60} min {s % 60} s"
@@ -98,6 +133,28 @@ class LokaleKI:
         """Modell, wenn keins genannt ist: auf dem eigenen PC das vom Setup zur Hardware gewählte."""
         w = self.wunsch()
         return w["modell"] if w and url.rstrip("/") in EIGENER_PC else STANDARD_MODELL
+
+    def groessen_hinweis(self, modell: str, url: str) -> str:
+        """Hinweis vor dem Laden, wenn das Modell für diesen PC sehr groß ist (2.4.7), sonst "".
+        Nur ein Hinweis, keine Sperre. Läuft Ollama woanders, sagt dieser PC nichts darüber aus."""
+        if url.rstrip("/") not in EIGENER_PC:
+            return ""
+        try:
+            vram = int((self.wunsch() or {}).get("vram_gb") or 0)  # hat das Windows-Setup ermittelt
+        except (TypeError, ValueError):
+            vram = 0
+        ram, bedarf = arbeitsspeicher_gb(), speicher_bedarf(modell, vram)
+        if not ram or ram >= bedarf:
+            return ""
+        text = (f"Das Modell {modell} ist für diesen PC sehr groß: Empfohlen sind etwa {bedarf} GB Arbeitsspeicher, "
+                f"eingebaut sind {ram} GB. Es kann trotzdem laufen, braucht dann aber deutlich länger und bremst den "
+                "PC. Schließe beim Auslesen am besten andere Programme.")
+        if modell.startswith("qwen3-vl") and not modell.startswith("qwen3-vl:2b"):
+            kleiner = "4b" if ram >= speicher_bedarf("qwen3-vl:4b", vram) else "2b"
+            if not modell.startswith(f"qwen3-vl:{kleiner}"):
+                text += f" Kleiner und schneller ist qwen3-vl:{kleiner}-instruct"
+                text += ", es macht aber mehr Fehler." if kleiner == "2b" else "."
+        return text
 
     def _wunsch_merken(self, **neu) -> None:
         d = self.wunsch() or {}
@@ -301,7 +358,7 @@ class LokaleKI:
                     if i + 1 < len(kandidaten) and "not found" in str(e).lower():
                         continue  # z. B. kein „-instruct“-Tag → Standard-Tag versuchen
                     raise
-            eingetragen = self._eintragen(modell, url)
+            eingetragen = self._eintragen(modell, url, kandidaten[0])
             # Auch nach „Modell in Ollama laden“: sonst käme beim nächsten Start noch das Setup-Modell dazu
             if automatisch or (self.wunsch() and url in EIGENER_PC):
                 self._wunsch_merken(fertig=True, modell=modell)
@@ -313,9 +370,16 @@ class LokaleKI:
             log.warning("Lokale KI einrichten fehlgeschlagen: %s", e)
             self.zustand.update(status="fehler", text=str(e), detail=getattr(e, "detail", ""))
 
-    def _eintragen(self, modell: str, url: str) -> str:
+    def _eintragen(self, modell: str, url: str, gewaehlt: str = "") -> str:
+        """gewaehlt: Name, wie er in den Einstellungen steht (geladen wurde evtl. einer ohne „-instruct“)."""
         e = self.einst_laden()
         url_feld = "" if url == STANDARD_URL else url
+        # Schon ausgewählt? Dann genau dort lassen – sonst überschriebe das Ersatz-Modell den Haupt-Dienst.
+        for p, art in (("ki_", "KI-Dienst"), ("ki_ersatz_", "Ersatz-Dienst")):
+            if (getattr(e, f"{p}anbieter") == "ollama" and getattr(e, f"{p}modell") in (modell, gewaehlt or modell)
+                    and (getattr(e, f"{p}basis_url").rstrip("/") or STANDARD_URL) == url):
+                self.einst_speichern({f"{p}modell": modell})
+                return f"Als {art} eingetragen."
         if not e.ki_anbieter or (e.ki_anbieter == "ollama"):
             self.einst_speichern({"ki_anbieter": "ollama", "ki_modell": modell, "ki_basis_url": url_feld})
             return "Als KI-Dienst eingetragen."

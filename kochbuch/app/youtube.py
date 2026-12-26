@@ -575,9 +575,51 @@ Sonderfall YouTube-Kochvideo: Du bekommst keine Bilder, sondern Titel, Kanal, Vi
 - Enthalten weder Beschreibung noch Transkript ein Rezept (kein Kochvideo), gib titel als leeren Text und zutaten und schritte als leere Listen zurück."""
 
 
+_LINK = re.compile(r"(?:https?://|www\.)[^\s)]+", re.I)
+_RABATT = re.compile(r"(rabatt|gutschein|discount|promo|coupon)[\w-]*\s*-?code|\bcode\b.*(%|rabatt)|%\s*(rabatt|off\b)", re.I)
+
+
+def beschreibung_ohne_werbung(text: str) -> str:
+    """Beschreibung für die KI ohne Zeilen mit Links und Rabattcodes: Kleine Modelle machen sonst aus den
+    verlinkten Produkten (Grillzange, Handschuhe …) Zutaten. Zutaten und lange Absätze bleiben, nur ohne Link."""
+    zeilen: list[str] = []
+    im_rezept = False
+    for roh in text.replace("\r", "").split("\n"):
+        z = _bereinigen(roh)
+        if not z:
+            im_rezept = False
+        elif _ist_kopf(z, _ZUTATEN_KOPF) or _ist_kopf(z, _ANLEITUNG_KOPF):
+            im_rezept = True
+        if not _LINK.search(roh) and not _RABATT.search(roh):
+            zeilen.append(roh)
+            continue
+        ohne = re.sub(r"\(\s*\)", "", _LINK.sub("", roh)).rstrip(" :*-–>→")
+        menge, einheit, _ = _zutat(_bereinigen(ohne))
+        if len(ohne) > 120 or (_LINK.search(roh) and ohne.strip() and (im_rezept or (menge is not None and einheit))):
+            zeilen.append(ohne)
+        elif zeilen and zeilen[-1].rstrip().endswith(":") and not im_rezept:
+            zeilen.pop()  # „Mein Vakuumierer:“ mit dem Link in der nächsten Zeile
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(zeilen)).strip()
+
+
+_ZAHLWORT = {1: "ein|eine|einen|einer|one", 2: "zwei|two", 3: "drei|three", 4: "vier|four", 5: "fünf|five", 6: "sechs|six",
+             7: "sieben|seven", 8: "acht|eight", 9: "neun|nine", 10: "zehn|ten", 12: "zwölf|twelve"}
+
+
+def _portionen_belegt(zahl: int, text: str) -> bool:
+    """Kommt die Portionszahl so im Text vor („für vier Leute“, „ergibt 12 Muffins“)? Kleine Modelle
+    erfinden gern „für 4 Personen“."""
+    z = rf"\b(?:{zahl}{'|' + _ZAHLWORT[zahl] if zahl in _ZAHLWORT else ''})\b"
+    danach = (r"(?:person|portion|leute|mann\b|esser|erwachsene|stück|stk|blech|gläser|glas\b|laib|brote|brötchen|"
+              r"muffins|kekse|people|serving|pieces|cookies)")
+    davor = r"\b(?:ergibt|ergeben|reicht|reichen|makes|serves|yields?)\b"
+    return bool(re.search(rf"{z}\W+(?:\w+\W+)?{danach}", text, re.I)
+                or re.search(rf"{davor}\W+(?:\w+\W+){{0,2}}{z}", text, re.I))
+
+
 def _ki_text(video: dict, transkript: Optional[dict]) -> str:
     teile = [f"Videotitel: {video['titel']}", f"Kanal: {video['kanal'] or 'unbekannt'}",
-             "", "Videobeschreibung:", video["beschreibung"].strip() or "(leer)", ""]
+             "", "Videobeschreibung:", beschreibung_ohne_werbung(video["beschreibung"]) or "(leer)", ""]
     if transkript:
         text = transkript["text"]
         if len(text) > TRANSKRIPT_MAX:
@@ -602,6 +644,11 @@ async def entwurf_mit_ki(video: dict, transkript: Optional[dict], e: Einstellung
     if not str(roh.get("titel") or "").strip() and not roh.get("zutaten"):
         raise KeinRezept("Die KI hat in diesem Video kein Rezept gefunden.")
     entwurf, _ = ki.pruefen(roh)
+    zahl = entwurf["grund_portionen"]
+    quelle = " ".join([video["titel"], video["beschreibung"], (transkript or {}).get("text", "")])
+    if zahl and not _portionen_belegt(zahl, quelle):
+        entwurf["grund_portionen"] = None  # Grundportionen nie raten (4.0) – die Vorschau fragt danach
+        entwurf["portionen_quelle"] = f"die KI vermutet {zahl}, im Video steht dazu nichts Eindeutiges"
     basis = _grundgeruest(video)
     for k in ("notizen",):
         entwurf[k] = (entwurf[k] + "\n\n" + basis[k]).strip() if entwurf[k] else basis[k]

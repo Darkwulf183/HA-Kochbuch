@@ -307,3 +307,55 @@ def _jpg() -> bytes:
     b = io.BytesIO()
     Image.new("RGB", (40, 30), "red").save(b, "JPEG")
     return b.getvalue()
+
+
+def test_beschreibung_ohne_werbung():
+    text = """Zwiebel Wurst Pfanne grillen – so einfach!
+Mit dem Code "Klaus5" bekommt ihr 5% Rabatt
+Grillzange*: https://amzn.to/abc
+2er Set Handschuhe https://amzn.to/def
+Mein Vakuumierer:
+https://amzn.to/ghi
+
+Zutaten:
+1 kg Zwiebeln
+1 kg Bratwurst (https://metzger.example/wurst)
+Salz www.salz.example
+
+Zubereitung:
+Alles anbraten."""
+    ohne = youtube.beschreibung_ohne_werbung(text)
+    assert ohne == """Zwiebel Wurst Pfanne grillen – so einfach!
+
+Zutaten:
+1 kg Zwiebeln
+1 kg Bratwurst
+Salz
+
+Zubereitung:
+Alles anbraten."""
+    # alles in einem Absatz: nur der Link fällt weg
+    absatz = "Für den Teig 500 g Mehl mit 300 ml Wasser verkneten und gehen lassen. " * 3 + "Mehr: https://x.example/y"
+    assert "500 g Mehl" in youtube.beschreibung_ohne_werbung(absatz)
+    assert "https" not in youtube.beschreibung_ohne_werbung(absatz)
+    assert youtube.beschreibung_ohne_werbung(BESCHREIBUNG).startswith(BESCHREIBUNG.split("▶")[0].strip())
+
+
+@pytest.mark.parametrize("zahl,text,belegt", [
+    (4, "Zutaten für 4 Personen", True), (4, "das reicht locker für vier hungrige Leute", True),
+    (12, "ergibt etwa zwölf Muffins", True), (4, "this serves four", True), (1, "für eine Person", True),
+    (4, "ein Kilo Zwiebeln, 4 Minuten braten", False), (4, "14 Personen", False), (4, "", False),
+])
+def test_portionen_belegt(zahl, text, belegt):
+    assert youtube._portionen_belegt(zahl, text) is belegt
+
+
+def test_erfundene_portionen_werden_leer():
+    async def transkript(vid):
+        return {"text": "ein kilo zwiebeln und ein kilo wurst", "sprache": "de", "automatisch": True}, ""
+
+    e = asyncio.run(youtube.entwurf_aus_video(
+        "https://youtu.be/44GSyPL-FvY", Einstellungen(ki_anbieter="openai", ki_api_key="sk"),
+        web_transport=yt_transport(seite(beschreibung=NUR_INTRO)), transkript_holen=transkript,
+        ki_transport=ki_transport([{**KI_ANTWORT, "grund_portionen": 4}], [])))
+    assert e["grund_portionen"] is None and "vermutet 4" in e["portionen_quelle"]

@@ -1329,3 +1329,11 @@ Schema (`ki.begrenzt`, nur Ollama). Vergleich mit selbst geschriebenem Transkrip
 falsche Mengen, 4b fast alles richtig → 4b empfehlen. Schalter `ki_mitlesen` (Ralf, 26.12.2026):
 `fortschritt.mitschreiben` sammelt den Rohtext, `/api/import/fortschritt/<id>` liefert ihn nur
 bei eingeschaltetem Schalter als `ausgabe`.
+
+**Import mit Ollama verbessert (26.12.2026, Version 2.4.7, Ralf):** Untertitel immer in der im Video
+gesprochenen Sprache (`youtube.originalsprache`, Tonspur-Kennung `.4`), übersetzt wird nur einmal durch die
+KI. `beschreibung_ohne_werbung` nimmt Link- und Rabattzeilen aus dem KI-Text. Portionszahl der KI, die im
+Video nicht belegt ist, wird verworfen (4.0: nie raten); darum steht in `ki.ANWEISUNG` auch kein Beispiel
+wie „für 4 Personen“, kleine Modelle schreiben es ab. Bei Ollama Modellauswahl klein/mittel/groß/eigenes
+für KI-Dienst und Ersatz-Dienst; `groessen_hinweis` warnt vor dem Laden nur, sperrt nicht. Die Stufen in
+`speicher_bedarf`, `OLLAMA_MODELLE` (`einstellungen.js`) und im Windows-Setup gleich halten.

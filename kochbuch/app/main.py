@@ -532,6 +532,12 @@ def _ollama_ziel(a: ModellLaden, request: Request) -> tuple[str, str]:
     return a.modell.strip() or lk.standard_modell(url), url
 
 
+@app.post("/api/lokale-ki/hinweis")
+async def lokale_ki_hinweis(a: ModellLaden, request: Request):
+    """Vor dem Laden: Ist das Modell für diesen PC sehr groß? Leerer Text = passt oder unbekannt (2.4.7)."""
+    return {"hinweis": request.app.state.lokale_ki.groessen_hinweis(*_ollama_ziel(a, request))}
+
+
 @app.post("/api/lokale-ki/laden")
 async def lokale_ki_laden(a: ModellLaden, request: Request):
     """Modell in Ollama laden (Fortschritt über GET /api/lokale-ki) und eintragen."""
