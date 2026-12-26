@@ -230,29 +230,32 @@ def originalsprache(pr: dict) -> str:
 
 
 def _spur_waehlen(info: dict, original: str = "") -> Optional[tuple[str, list, bool]]:
-    """Beste Untertitelspur: eigene Untertitel (de, en, sonstige) vor automatischen
-    (Originalsprache, de, en). → (Sprache, Formate, automatisch)
+    """Beste Untertitelspur: die Sprache, die im Video gesprochen wird – übersetzt wird nur einmal,
+    von der KI (Ralf, 26.12.2026). → (Sprache, Formate, automatisch)
 
-    Automatisch vertonte Videos haben mehrere „-orig“-Spuren; dann zählt die Sprache des
-    Original-Tons, und wenn die nicht bekannt ist, Deutsch."""
+    Reihenfolge: eigene Untertitel des Kanals in der Originalsprache, automatische in der
+    Originalsprache, dann eigene (de, en, sonstige), dann automatische (de, en). Automatisch vertonte
+    Videos haben mehrere „-orig“-Spuren; ist die Originalsprache nicht bekannt, zählt dann Deutsch."""
     eigene = {k: v for k, v in (info.get("subtitles") or {}).items() if v and k != "live_chat"}
     auto = {k: v for k, v in (info.get("automatic_captions") or {}).items() if v}
-    for sprache in ("de", "de-DE", "en", "en-US", "en-GB"):
-        if sprache in eigene:
-            return sprache, eigene[sprache], False
-    if eigene:
-        k = next(iter(eigene))
-        return k, eigene[k], False
+
+    def haupt(k: str) -> str:
+        return k.split("-")[0].lower()
+
+    orig = sorted((k for k in auto if k.endswith("-orig")), key=lambda k: haupt(k) != "de")
     if not original:
         original = next((f["language"] for f in info.get("formats") or []
-                         if f.get("language") and f.get("language_preference") == 10), "")
-    haupt = original.split("-")[0].lower()
-
-    def rang(k: str) -> int:
-        sprache = k.split("-")[0].lower()
-        return 0 if sprache == haupt else 1 if sprache == "de" else 2
-
-    orig = sorted((k for k in auto if k.endswith("-orig")), key=rang)
+                         if f.get("language") and f.get("language_preference") == 10), orig[0] if orig else "")
+    if original:
+        for k in eigene:
+            if haupt(k) == haupt(original):
+                return k, eigene[k], False
+        for k in orig:
+            if haupt(k) == haupt(original):
+                return k.removesuffix("-orig"), auto[k], True
+    for k in ("de", "de-DE", "en", "en-US", "en-GB", *eigene):
+        if k in eigene:
+            return k, eigene[k], False
     for k in orig + ["de", "en"]:
         if k in auto:
             return k.removesuffix("-orig"), auto[k], True

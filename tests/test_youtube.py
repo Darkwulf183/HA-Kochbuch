@@ -207,7 +207,12 @@ def test_spur_waehlen():
                                                      "en": [{"ext": "vtt"}]}}
     assert youtube._spur_waehlen(info)[0] == "en" and youtube._spur_waehlen(info)[2] is True
     info["subtitles"] = {"de": [{"ext": "vtt"}], "live_chat": [{"ext": "json"}]}
-    assert youtube._spur_waehlen(info)[:1] == ("de",) and youtube._spur_waehlen(info)[2] is False
+    # englisches Video mit deutscher Übersetzung: das Original zählt, übersetzen soll die KI
+    assert youtube._spur_waehlen(info)[::2] == ("en", True)
+    info["subtitles"]["en-GB"] = [{"ext": "vtt"}]
+    assert youtube._spur_waehlen(info)[::2] == ("en-GB", False)
+    # Originalsprache unbekannt: eigene Untertitel des Kanals, Deutsch zuerst
+    assert youtube._spur_waehlen({"subtitles": info["subtitles"]})[::2] == ("de", False)
     assert youtube._spur_waehlen({}) is None
 
 
