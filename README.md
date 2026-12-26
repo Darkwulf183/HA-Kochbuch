@@ -187,6 +187,14 @@ und nie wieder angezeigt.
 | Gemini | `gemini-3.8-flash` | aistudio.google.com |
 | Ollama (lokal) | `qwen3-vl:8b-instruct` | kein Key, Server-Adresse z. B. `http://unraid:11434` |
 
+Für Ollama gibt es in den Einstellungen drei Größen zur Auswahl:
+
+| Größe | Modell | Empfohlener Arbeitsspeicher |
+|---|---|---|
+| klein | `qwen3-vl:2b-instruct` | ab 8 GB, macht mehr Fehler |
+| mittel | `qwen3-vl:4b-instruct` | ab 12 GB (8 GB reichen mit Grafikkarte ab 4 GB) |
+| groß | `qwen3-vl:8b-instruct` | ab 16 GB, am besten mit Grafikkarte ab 8 GB |
+
 ## Bilder
 
 | Einkaufen nach Abteilungen | Wochenplan mit Kalorien und Kochstart | Mein Profil |
