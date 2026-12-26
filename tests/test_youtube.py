@@ -211,6 +211,33 @@ def test_spur_waehlen():
     assert youtube._spur_waehlen({}) is None
 
 
+def test_automatisch_vertontes_video_nimmt_originalsprache(monkeypatch):
+    """YouTube vertont Videos automatisch: dann gibt es mehrere „-orig“-Spuren (Ralf, 26.12.2026)."""
+    spur = [{"ext": "json3", "url": "x"}]
+    auto = {"en-orig": spur, "en": spur, "de-orig": spur, "de": spur}
+    assert youtube._spur_waehlen({"automatic_captions": auto}, "de-DE")[0] == "de"
+    assert youtube._spur_waehlen({"automatic_captions": auto}, "en-US")[0] == "en"
+    assert youtube._spur_waehlen({"automatic_captions": auto})[0] == "de"  # unbekannt: Deutsch
+    formate = [{"language": "de-DE", "language_preference": -1}, {"language": "en-US", "language_preference": 10}]
+    assert youtube._spur_waehlen({"automatic_captions": auto, "formats": formate})[0] == "en"
+
+    pr = {"playabilityStatus": {"status": "OK"}, "videoDetails": {"title": "Zwiebel Wurst Pfanne"},
+          "captions": {"playerCaptionsTracklistRenderer": {
+              "audioTracks": [{"audioTrackId": "en-US.10"}, {"audioTrackId": "de-DE.4"}]}}}
+    html = f"<script>var ytInitialPlayerResponse = {json.dumps(pr)};</script>"
+    gefragt = []
+
+    def holen(vid, original=""):
+        gefragt.append(original)
+        return {"text": "ein Kilo Zwiebeln", "sprache": "de", "automatisch": True}
+
+    monkeypatch.setattr(youtube, "_transkript_holen", holen)
+    e = Einstellungen(ki_anbieter="openai", ki_api_key="sk")
+    asyncio.run(youtube.entwurf_aus_video("https://youtu.be/EUpyPU_v1-E", e, web_transport=yt_transport(html),
+                                          ki_transport=ki_transport([KI_ANTWORT], [])))
+    assert gefragt == ["de-DE"]
+
+
 def test_endpunkt_youtube(client):
     import app.main as main
 

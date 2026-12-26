@@ -127,6 +127,7 @@ async def video_laden(vid: str, transport: Optional[httpx.AsyncBaseTransport] = 
         "beschreibung": details.get("shortDescription") or "",
         "dauer": int(details.get("lengthSeconds") or 0),
         "untertitel_sprachen": [s.get("languageCode") for s in spuren if isinstance(s, dict)],
+        "originalsprache": originalsprache(pr),
         "vorschaubild": vorschaubild(details, vid),
     }
 
@@ -217,9 +218,23 @@ def _untertitel_text(roh: str, ext: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _spur_waehlen(info: dict) -> Optional[tuple[str, list, bool]]:
+def originalsprache(pr: dict) -> str:
+    """Sprache der Original-Tonspur („de“) oder "" – YouTube vertont Videos auch automatisch in
+    anderen Sprachen. Kennung der Tonspur: "de-DE.4" = Original, "en-US.10" = automatisch vertont."""
+    liste = ((pr.get("captions") or {}).get("playerCaptionsTracklistRenderer") or {}).get("audioTracks") or []
+    for spur in liste:
+        sprache, _, art = str((spur or {}).get("audioTrackId") or "").partition(".")
+        if art == "4":
+            return sprache
+    return ""
+
+
+def _spur_waehlen(info: dict, original: str = "") -> Optional[tuple[str, list, bool]]:
     """Beste Untertitelspur: eigene Untertitel (de, en, sonstige) vor automatischen
-    (Originalsprache, de, en). → (Sprache, Formate, automatisch)"""
+    (Originalsprache, de, en). → (Sprache, Formate, automatisch)
+
+    Automatisch vertonte Videos haben mehrere „-orig“-Spuren; dann zählt die Sprache des
+    Original-Tons, und wenn die nicht bekannt ist, Deutsch."""
     eigene = {k: v for k, v in (info.get("subtitles") or {}).items() if v and k != "live_chat"}
     auto = {k: v for k, v in (info.get("automatic_captions") or {}).items() if v}
     for sprache in ("de", "de-DE", "en", "en-US", "en-GB"):
@@ -228,21 +243,30 @@ def _spur_waehlen(info: dict) -> Optional[tuple[str, list, bool]]:
     if eigene:
         k = next(iter(eigene))
         return k, eigene[k], False
-    orig = [k for k in auto if k.endswith("-orig")]
+    if not original:
+        original = next((f["language"] for f in info.get("formats") or []
+                         if f.get("language") and f.get("language_preference") == 10), "")
+    haupt = original.split("-")[0].lower()
+
+    def rang(k: str) -> int:
+        sprache = k.split("-")[0].lower()
+        return 0 if sprache == haupt else 1 if sprache == "de" else 2
+
+    orig = sorted((k for k in auto if k.endswith("-orig")), key=rang)
     for k in orig + ["de", "en"]:
         if k in auto:
             return k.removesuffix("-orig"), auto[k], True
     return None
 
 
-def _transkript_holen(vid: str) -> Optional[dict]:
+def _transkript_holen(vid: str, original: str = "") -> Optional[dict]:
     """Blockierend (läuft im Thread). → {"text", "sprache", "automatisch"} oder None."""
     yt_dlp = _ytdlp()
     optionen = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
                 "socket_timeout": 20, "http_headers": {"Accept-Language": "de-DE,de;q=0.9"}}
     with yt_dlp.YoutubeDL(optionen) as ydl:
         info = ydl.extract_info(video_url(vid), download=False, process=False)
-        wahl = _spur_waehlen(info or {})
+        wahl = _spur_waehlen(info or {}, original)
         if not wahl:
             return None
         sprache, formate, automatisch = wahl
@@ -256,14 +280,14 @@ def _transkript_holen(vid: str) -> Optional[dict]:
     return None
 
 
-async def transkript_laden(vid: str) -> tuple[Optional[dict], str]:
+async def transkript_laden(vid: str, original: str = "") -> tuple[Optional[dict], str]:
     """→ (Transkript oder None, Grund, falls keins)."""
     try:
         _ytdlp()
     except ImportError:
         return None, "Das Werkzeug yt-dlp ist nicht installiert."
     try:
-        t = await asyncio.wait_for(asyncio.to_thread(_transkript_holen, vid), timeout=90)
+        t = await asyncio.wait_for(asyncio.to_thread(_transkript_holen, vid, original), timeout=90)
     except asyncio.TimeoutError:
         return None, "YouTube hat zu lange nicht geantwortet."
     except Exception as e:  # noqa: BLE001 – yt-dlp wirft viele Typen
@@ -611,9 +635,9 @@ async def entwurf_aus_video(url: str, e: Einstellungen, ki_nutzen: Optional[bool
                                              "Bitte Zutaten und Mengen kurz prüfen.")
         return entwurf
 
-    holen = transkript_holen or transkript_laden
     fortschritt.melden("Untertitel (Gesprochenes) werden geholt")
-    transkript, grund = await holen(vid)
+    transkript, grund = await (transkript_holen(vid) if transkript_holen
+                               else transkript_laden(vid, video["originalsprache"]))
     try:
         entwurf = await entwurf_mit_ki(video, transkript, e, ki_transport)
     except ki.KIFehler as f:
