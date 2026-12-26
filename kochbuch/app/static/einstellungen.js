@@ -252,9 +252,15 @@ export async function zeigeEinstellungen() {
       && (a.modell !== b.modell || a.url !== b.url));
   }
 
+  /** Gespeicherten Dienst und Modell merken: Beim Hin- und Herwechseln des Dienstes kommt dieses Modell wieder. */
+  function kiMerken(neu) {
+    for (const p of ["ki_", "ki_ersatz_"]) for (const n of ["anbieter", "modell"]) e[`${p}${n}`] = neu[`${p}${n}`];
+  }
+
   /** Nach dem Laden hat der Server Ollama eingetragen – Felder nachziehen, sonst löscht „Speichern“ das wieder. */
   async function ollamaNachziehen() {
     const neu = await api("einstellungen").catch(() => null);
+    if (neu) kiMerken(neu);
     for (const p of ["ki_", "ki_ersatz_"]) {
       if (neu?.[`${p}anbieter`] !== "ollama" || !["", "ollama"].includes(f[`${p}anbieter`].value)) continue;
       for (const n of ["anbieter", "modell", "basis_url"]) f[`${p}${n}`].value = neu[`${p}${n}`];
@@ -265,6 +271,7 @@ export async function zeigeEinstellungen() {
 
   async function speichern(still = false) {
     const neu = await api("einstellungen", { method: "PUT", body: sammeln() });
+    kiMerken(neu);
     await einstellungen(true);
     if (!still) hinweis("Einstellungen gespeichert");
     return neu;
@@ -320,8 +327,14 @@ export async function zeigeEinstellungen() {
         await speichern(true);
         const s = document.getElementById("ollama-status");
         s.className = ""; s.textContent = "";
+        const ziel = ollamaFelder(b.dataset.p);
+        if (b.dataset.p) {
+          // Leere Felder ersetzt der Server sonst durch die des Haupt-Dienstes (falscher Rechner)
+          ziel.modell ||= anbieter.ollama.modell;
+          ziel.url ||= anbieter.ollama.url;
+        }
         if (!b.dataset.trotzdem) {
-          const { hinweis: zuGross } = await api("lokale-ki/hinweis", { method: "POST", body: ollamaFelder(b.dataset.p) });
+          const { hinweis: zuGross } = await api("lokale-ki/hinweis", { method: "POST", body: ziel });
           if (zuGross) {
             s.innerHTML = `<p>${esc(zuGross)}</p><div class="knopfzeile">
               <button type="button" data-a="ollama-laden" data-p="${b.dataset.p || ""}" data-trotzdem="1">Trotzdem laden</button>
@@ -330,7 +343,7 @@ export async function zeigeEinstellungen() {
             return;
           }
         }
-        await api("lokale-ki/laden", { method: "POST", body: ollamaFelder(b.dataset.p) });
+        await api("lokale-ki/laden", { method: "POST", body: ziel });
         ollamaStand(true);
       } else if (b.dataset.a === "ollama-doch-nicht") {
         document.getElementById("ollama-status").textContent = "";

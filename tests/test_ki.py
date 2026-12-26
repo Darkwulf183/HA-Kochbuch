@@ -448,3 +448,7 @@ def test_menge_null_wird_leer():
     e, _ = ki.pruefen({"titel": "Pfanne", "zutaten": [{"id": "0001", "menge": 0.0, "einheit": "l", "name": "Öl"}],
                        "schritte": [{"id": "s1", "titel": "Braten", "text": "{0001} erhitzen."}]})
     assert e["zutaten"][0]["menge"] is None and e["zutaten"][0]["einheit"] is None
+    # „Prise Salz“ ohne Zahl bleibt eine Prise
+    e, _ = ki.pruefen({"titel": "Pfanne", "zutaten": [{"id": "0001", "menge": None, "einheit": "Prise", "name": "Salz"}],
+                       "schritte": [{"id": "s1", "titel": "Würzen", "text": "{0001} dazu."}]})
+    assert e["zutaten"][0]["menge"] is None and e["zutaten"][0]["einheit"] == "Prise"

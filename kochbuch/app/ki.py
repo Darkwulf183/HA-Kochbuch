@@ -480,8 +480,9 @@ def pruefen(roh: dict) -> tuple[dict, list[str]]:
                 einheit = ""
         if not name:
             fehler.append(f"Zutat {neu} hat keinen Namen.")
-        zutaten.append({"id": neu, "menge": menge, "einheit": (einheit or None) if menge is not None else None,
-                        "name": name})
+        if menge is None and einheit != "Prise":  # „Prise Salz“ sagt auch ohne Zahl etwas aus, „l Öl“ nicht
+            einheit = ""
+        zutaten.append({"id": neu, "menge": menge, "einheit": einheit or None, "name": name})
 
     ids = {z["id"] for z in zutaten}
     schritte = []

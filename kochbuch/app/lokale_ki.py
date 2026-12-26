@@ -77,6 +77,11 @@ def arbeitsspeicher_gb() -> int:
     """Eingebauter Arbeitsspeicher in GB (gerundet), 0 = nicht ermittelbar."""
     try:
         if sys.platform == "win32":
+            # Eingebaut, in KB. „gesamt“ unten ist ohne den Anteil der eingebauten Grafik: 8 GB zählten als 6 oder 7.
+            kb = ctypes.c_ulonglong()
+            if ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kb)) and kb.value:
+                return round(kb.value / 1024 ** 2)
+
             class Stand(ctypes.Structure):  # MEMORYSTATUSEX
                 _fields_ = [("laenge", ctypes.c_ulong), ("auslastung", ctypes.c_ulong),
                             ("gesamt", ctypes.c_ulonglong), ("rest", ctypes.c_ulonglong * 6)]
@@ -185,6 +190,9 @@ class LokaleKI:
     def starten(self, modell: str, url: str = STANDARD_URL, automatisch: bool = False) -> dict:
         if self.task and not self.task.done():
             if self.zustand.get("status") != "pausiert":
+                if not self._wird_geladen(modell, url.rstrip("/")):  # z. B. Haupt- und Ersatz-Modell kurz nacheinander
+                    raise ki.KIFehler(f"Es wird gerade das Modell {self.zustand['modell']} geladen. "
+                                      "Bitte warten, bis es fertig ist, und dann noch einmal anklicken.")
                 return self.status()
             self.task.cancel()  # wartet nur auf den nächsten Versuch → sofort neu starten
         self.zustand = {"status": "startet", "modell": modell, "url": url, "automatisch": automatisch,
@@ -376,7 +384,8 @@ class LokaleKI:
         url_feld = "" if url == STANDARD_URL else url
         # Schon ausgewählt? Dann genau dort lassen – sonst überschriebe das Ersatz-Modell den Haupt-Dienst.
         for p, art in (("ki_", "KI-Dienst"), ("ki_ersatz_", "Ersatz-Dienst")):
-            if (getattr(e, f"{p}anbieter") == "ollama" and getattr(e, f"{p}modell") in (modell, gewaehlt or modell)
+            if (getattr(e, f"{p}anbieter") == "ollama"
+                    and (getattr(e, f"{p}modell") or STANDARD_MODELL) in (modell, gewaehlt or modell)
                     and (getattr(e, f"{p}basis_url").rstrip("/") or STANDARD_URL) == url):
                 self.einst_speichern({f"{p}modell": modell})
                 return f"Als {art} eingetragen."

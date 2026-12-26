@@ -576,7 +576,10 @@ async def lokale_ki_hinweis(a: ModellLaden, request: Request):
 @app.post("/api/lokale-ki/laden")
 async def lokale_ki_laden(a: ModellLaden, request: Request):
     """Modell in Ollama laden (Fortschritt über GET /api/lokale-ki) und eintragen."""
-    return request.app.state.lokale_ki.starten(*_ollama_ziel(a, request))
+    try:
+        return request.app.state.lokale_ki.starten(*_ollama_ziel(a, request))
+    except ki.KIFehler as e:  # ein anderes Modell lädt noch
+        raise HTTPException(409, str(e)) from e
 
 
 class OllamaTest(ModellLaden):

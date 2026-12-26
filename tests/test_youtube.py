@@ -341,10 +341,25 @@ Alles anbraten."""
     assert youtube.beschreibung_ohne_werbung(BESCHREIBUNG).startswith(BESCHREIBUNG.split("▶")[0].strip())
 
 
+def test_beschreibung_ohne_werbung_behaelt_zutaten_nach_leerzeile():
+    text = """Zutaten:
+
+2 Zwiebeln https://a.example/b
+
+Für die Soße:
+3 Tomaten (https://a.example/c)
+
+Mein Messer:
+https://a.example/d
+2er Set Handschuhe https://a.example/e"""
+    assert youtube.beschreibung_ohne_werbung(text) == "Zutaten:\n\n2 Zwiebeln\n\nFür die Soße:\n3 Tomaten"
+
+
 @pytest.mark.parametrize("zahl,text,belegt", [
     (4, "Zutaten für 4 Personen", True), (4, "das reicht locker für vier hungrige Leute", True),
     (12, "ergibt etwa zwölf Muffins", True), (4, "this serves four", True), (1, "für eine Person", True),
-    (4, "ein Kilo Zwiebeln, 4 Minuten braten", False), (4, "14 Personen", False), (4, "", False),
+    (4, "Portionen: 4", True), (2, "Personen (ca.): 2", True), (4, "Servings: 4", True), (4, "Zutaten für 4 Pers.:", True),
+    (4, "Portionen: 40", False), (4, "ein Kilo Zwiebeln, 4 Minuten braten", False), (4, "14 Personen", False), (4, "", False),
 ])
 def test_portionen_belegt(zahl, text, belegt):
     assert youtube._portionen_belegt(zahl, text) is belegt

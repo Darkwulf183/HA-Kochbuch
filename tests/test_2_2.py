@@ -445,3 +445,45 @@ def test_ersatz_modell_laden_laesst_hauptdienst(tmp_path):
         ki_ersatz_anbieter="ollama", ki_ersatz_modell="qwen3-vl:2b-instruct"))
     assert "Ersatz" in lk._eintragen("qwen3-vl:2b", "http://localhost:11434", "qwen3-vl:2b-instruct")
     assert speicher["e"].ki_modell == "qwen3-vl:4b-instruct" and speicher["e"].ki_ersatz_modell == "qwen3-vl:2b"
+
+
+def test_ersatz_ohne_modellnamen_laesst_hauptdienst(tmp_path):
+    """Leeres Modell heißt Standardmodell – auch beim Zuordnen nach dem Laden."""
+    from app.einstellungen import Einstellungen
+
+    lk, speicher = _lokale_ki(tmp_path, FakeOllama(), Einstellungen(
+        ki_anbieter="ollama", ki_modell="qwen3-vl:4b-instruct", ki_ersatz_anbieter="ollama", ki_ersatz_modell=""))
+    assert "Ersatz" in lk._eintragen("qwen3-vl:8b-instruct", "http://localhost:11434")
+    assert speicher["e"].ki_modell == "qwen3-vl:4b-instruct"
+
+
+def test_arbeitsspeicher_windows_zaehlt_eingebauten(monkeypatch):
+    """Eingebaute Grafik zweigt Speicher ab: Ein PC mit 8 GB soll trotzdem als 8 GB zählen."""
+    from types import SimpleNamespace
+
+    from app import lokale_ki
+
+    def eingebaut(zeiger):
+        zeiger._obj.value = 8 * 1024 ** 2  # KB
+        return 1
+
+    monkeypatch.setattr(lokale_ki.sys, "platform", "win32")
+    monkeypatch.setattr(lokale_ki.ctypes, "windll", SimpleNamespace(
+        kernel32=SimpleNamespace(GetPhysicallyInstalledSystemMemory=eingebaut)), raising=False)
+    assert lokale_ki.arbeitsspeicher_gb() == 8
+
+
+def test_zweites_modell_waehrend_download_wird_gemeldet(tmp_path):
+    """Haupt- und Ersatz-Modell kurz nacheinander: Das zweite darf nicht stillschweigend ausfallen."""
+    from app import ki
+
+    lk, _ = _lokale_ki(tmp_path, FakeOllama())
+
+    async def ablauf():
+        lk.starten("qwen3-vl:4b-instruct")
+        with pytest.raises(ki.KIFehler, match="4b-instruct"):
+            lk.starten("qwen3-vl:2b-instruct")
+        lk.starten("qwen3-vl:4b-instruct", "http://localhost:11434/")  # dasselbe noch einmal: nur der Stand
+        await lk.stoppen()
+
+    asyncio.run(ablauf())

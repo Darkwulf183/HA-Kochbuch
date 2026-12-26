@@ -579,17 +579,25 @@ _LINK = re.compile(r"(?:https?://|www\.)[^\s)]+", re.I)
 _RABATT = re.compile(r"(rabatt|gutschein|discount|promo|coupon)[\w-]*\s*-?code|\bcode\b.*(%|rabatt)|%\s*(rabatt|off\b)", re.I)
 
 
+_GRUPPE = re.compile(r"^(für|for)\b[^:]*:$", re.I)
+
+
 def beschreibung_ohne_werbung(text: str) -> str:
     """Beschreibung für die KI ohne Zeilen mit Links und Rabattcodes: Kleine Modelle machen sonst aus den
     verlinkten Produkten (Grillzange, Handschuhe …) Zutaten. Zutaten und lange Absätze bleiben, nur ohne Link."""
     zeilen: list[str] = []
-    im_rezept = False
-    for roh in text.replace("\r", "").split("\n"):
+    im_rezept = nach_kopf = False
+    alle = text.replace("\r", "").split("\n")
+    for i, roh in enumerate(alle):
         z = _bereinigen(roh)
         if not z:
-            im_rezept = False
+            # Leerzeile beendet das Rezept, außer direkt nach der Überschrift oder vor „Für die Soße:“
+            naechste = next((_bereinigen(x) for x in alle[i + 1:] if _bereinigen(x)), "")
+            im_rezept = im_rezept and (nach_kopf or bool(_GRUPPE.match(naechste)))
         elif _ist_kopf(z, _ZUTATEN_KOPF) or _ist_kopf(z, _ANLEITUNG_KOPF):
-            im_rezept = True
+            im_rezept = nach_kopf = True
+        else:
+            nach_kopf = False
         if not _LINK.search(roh) and not _RABATT.search(roh):
             zeilen.append(roh)
             continue
@@ -610,10 +618,12 @@ def _portionen_belegt(zahl: int, text: str) -> bool:
     """Kommt die Portionszahl so im Text vor („für vier Leute“, „ergibt 12 Muffins“)? Kleine Modelle
     erfinden gern „für 4 Personen“."""
     z = rf"\b(?:{zahl}{'|' + _ZAHLWORT[zahl] if zahl in _ZAHLWORT else ''})\b"
-    danach = (r"(?:person|portion|leute|mann\b|esser|erwachsene|stück|stk|blech|gläser|glas\b|laib|brote|brötchen|"
+    danach = (r"(?:person|portion|pers\b|port\b|p\.|leute|mann\b|esser|erwachsene|stück|stk|blech|gläser|glas\b|laib|brote|brötchen|"
               r"muffins|kekse|people|serving|pieces|cookies)")
     davor = r"\b(?:ergibt|ergeben|reicht|reichen|makes|serves|yields?)\b"
-    return bool(re.search(rf"{z}\W+(?:\w+\W+)?{danach}", text, re.I)
+    feld = r"\b(?:portionen|personen|portions?|servings?)\b(?:\s*\([^)\n]*\))?"
+    return bool(re.search(rf"{feld}\s*[:=–-]\s*(?:(?:ca\.?|etwa|für)\s*)?{z}", text, re.I)
+                or re.search(rf"{z}\W+(?:\w+\W+)?{danach}", text, re.I)
                 or re.search(rf"{davor}\W+(?:\w+\W+){{0,2}}{z}", text, re.I))
 
 

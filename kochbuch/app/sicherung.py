@@ -118,12 +118,15 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
 
     bekannt = {fingerabdruck(r.titel, [z.model_dump() for z in r.zutaten]): r.id for r in db.alle()}
     im_papierkorb = {fingerabdruck(r.titel, [z.model_dump() for z in r.zutaten]): r.id for r in db.geloeschte()}
+    schon_da = {r[0] for r in con.execute("SELECT id FROM rezepte")}  # auch im Papierkorb
     r_map: dict[int, int] = {}
+    quelle: dict[int, dict] = {}  # Rezept aus der Sicherung zu jeder alten ID
     namen_im_zip = set(z.namelist())
     for r in daten.get("rezepte", []):
         alt_id = r.pop("id")
         for k in ("erstellt", "geaendert", "warnungen", "analyse"):
             r.pop(k, None)
+        quelle[alt_id] = r
         fa = fingerabdruck(r["titel"], r.get("zutaten", []))
         if fa in bekannt:
             r_map[alt_id] = bekannt[fa]
@@ -146,18 +149,20 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
         r_map[alt_id] = bekannt[fa] = neu.id
         zaehler["rezepte"] += 1
 
-    # Verlinkte Mischungen (Rubs) und Varianten auf die neuen IDs umbiegen
+    # Verlinkte Mischungen (Rubs) und Varianten auf die neuen IDs umbiegen. Rezepte, die es hier schon gab
+    # (auch aus dem Papierkorb geholte), haben hiesige IDs: nur ersetzen, wenn das Ziel nicht mehr da ist.
     for alt_id, neu_id in r_map.items():
         neu = db.holen(neu_id)
         if not neu:
             continue
         geaendert = False
-        for zt in neu.zutaten:
-            if zt.rezept_id is not None:
-                zt.rezept_id = r_map.get(zt.rezept_id)
+        behalten = schon_da if neu_id in schon_da else set()
+        for zt, alt in zip(neu.zutaten, quelle[alt_id].get("zutaten", [])):
+            if zt.rezept_id is not None and zt.rezept_id not in behalten:
+                zt.rezept_id = r_map.get(alt.get("rezept_id"))
                 geaendert = True
-        if neu.variante_von is not None:
-            neu.variante_von = r_map.get(neu.variante_von)
+        if neu.variante_von is not None and neu.variante_von not in behalten:
+            neu.variante_von = r_map.get(quelle[alt_id].get("variante_von"))
             geaendert = True
         if geaendert:
             db.speichern(neu_id, RezeptBasis(**neu.model_dump(include=set(RezeptBasis.model_fields))))

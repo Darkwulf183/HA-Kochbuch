@@ -115,6 +115,31 @@ def test_sicherung_ohne_papierkorb_holt_von_dort_zurueck(client):
     assert client.get("/api/kochbuecher").json()[0]["anzahl"] == 1
 
 
+def test_sicherung_laesst_hiesige_verknuepfung(client):
+    """Aus dem Papierkorb geholt: Der Verweis auf eine Mischung von hier bleibt, ein toter wird ersetzt."""
+    def verweis(rid):
+        return client.get(f"/api/rezepte/{rid}").json()["zutaten"][0]["rezept_id"]
+
+    def einspielen():
+        client.post("/api/sicherung", files={"datei": ("s.zip", zip_datei, "application/zip")})
+
+    alt = _anlegen(client, titel="Rub", art="mischung")["id"]
+    zutat = {"id": "0001", "menge": 1, "einheit": "TL", "name": "Rub", "rezept_id": alt}
+    r = _anlegen(client, titel="Steak", zutaten=[zutat])
+    zip_datei = client.get("/api/sicherung").content
+
+    neu = _anlegen(client, titel="Neuer Rub", art="mischung")["id"]
+    client.put(f"/api/rezepte/{r['id']}", json={**r, "zutaten": [{**zutat, "rezept_id": neu}]})
+    client.delete(f"/api/rezepte/{r['id']}")
+    einspielen()
+    assert verweis(r["id"]) == neu
+
+    client.delete(f"/api/rezepte/{neu}")
+    client.delete(f"/api/papierkorb/{neu}")
+    einspielen()
+    assert verweis(r["id"]) == alt
+
+
 def test_alte_datenbank_bekommt_die_spalte(tmp_path):
     from app.db import SCHEMA, Datenbank
     pfad = tmp_path / "alt.db"
