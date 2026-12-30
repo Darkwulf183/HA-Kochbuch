@@ -73,6 +73,25 @@ def test_sicherung_mit_umbenanntem_standard(client):
     assert list(_buecher(client)) == ["Zuhause"]
 
 
+def test_sicherung_standard_umbenannt_und_alter_name_neu_vergeben(client):
+    """„Meine Rezepte“ heißt jetzt „Familie“, dazu ein neues Kochbuch „Meine Rezepte“: bleibt getrennt."""
+    k = _buecher(client)["Meine Rezepte"]["id"]
+    client.put(f"/api/kochbuecher/{k}", json={"name": "Familie"})
+    neu = client.post("/api/kochbuecher", json={"name": "Meine Rezepte"}).json()["id"]
+    r = client.get("/api/rezepte/1").json()
+    client.put("/api/rezepte/1", json={**r, "kochbuch_ids": [neu]})
+    zip_ = client.get("/api/sicherung").content
+    # wie frisch installiert
+    client.delete("/api/rezepte/1")
+    client.delete("/api/papierkorb")
+    client.delete(f"/api/kochbuecher/{neu}")
+    client.put(f"/api/kochbuecher/{k}", json={"name": "Meine Rezepte"})
+    client.post("/api/sicherung", files={"datei": ("s.zip", zip_, "application/zip")})
+    b = _buecher(client)
+    assert b["Familie"]["standard"] and b["Familie"]["anzahl"] == 0
+    assert not b["Meine Rezepte"]["standard"] and b["Meine Rezepte"]["anzahl"] == 1
+
+
 def test_neue_einstellungen(client):
     e = client.get("/api/einstellungen").json()
     assert e["startseite_kochbuecher"] is True and e["kosten_hinweis_gesehen"] is False

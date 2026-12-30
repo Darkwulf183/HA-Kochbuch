@@ -657,7 +657,8 @@ def _portionen_belegt(zahl: int, text: str) -> bool:
 
 
 _ZAHL_BRUCH = {0.25: r"0[,.]25|¼|1/4|viertel\w*|quarter", 0.5: r"0[,.]5|½|1/2|halb\w*|half", 0.75: r"0[,.]75|¾|3/4|dreiviertel\w*",
-               1.5: r"1[,.]5|1\s?½|1 1/2|anderthalb\w*|eineinhalb\w*|one and a half", 2.5: r"2[,.]5|2\s?½|2 1/2|zweieinhalb"}
+               1.5: r"1[,.]5|1\s?½|1 1/2|anderthalb\w*|eineinhalb\w*|one and a half", 2.5: r"2[,.]5|2\s?½|2 1/2|zweieinhalb",
+               0.125: r"⅛|1/8|achtel\w*", 1 / 3: r"⅓|1/3|drittel\w*", 2 / 3: r"⅔|2/3"}
 _EINHEIT_WORT = {"g": r"g\b|gramm|gram", "kg": r"kg\b|kilo", "ml": r"ml\b|milliliter", "l": r"l\b|liter|litre",
                  "TL": r"tl\b|teelöffel|tsp|teaspoon", "EL": r"el\b|esslöffel|tbsp|tablespoon", "Tasse": r"tasse|cup",
                  "Prise": r"prise|pinch", "oz": r"oz\b|ounce", "fl oz": r"fl|fluid", "lb": r"lb|pound"}
@@ -670,13 +671,24 @@ def _menge_belegt(menge: float, einheit: Optional[str], name: str, text: str) ->
         formen.append((menge / 1000, "kg" if einheit == "g" else "l"))
     elif einheit in ("kg", "l"):
         formen.append((menge * 1000, "g" if einheit == "kg" else "ml"))
-    # Ohne Einheit („2 Zwiebeln“) zählt der Anfang des Namens
-    stamm = re.match(r"\w{3,5}", name.lower())
+    # Ohne Einheit („2 Zwiebeln“) zählt der Anfang des Namens. Kurze Namen („Ei“) nur als ganzes Wort, sonst passt „einlegen“
+    stamm = re.match(r"\w{2,5}", name.lower())
+    stamm = stamm.group(0) if stamm else ""
+    if len(stamm) == 2:
+        stamm += r"(?:er)?\b"
     for zahl, e in formen:
         z = f"{zahl:g}".replace(".", "[,.]")
-        z = _ZAHL_BRUCH.get(zahl) or (z + ("|" + _ZAHLWORT[int(zahl)] if zahl in _ZAHLWORT else ""))
-        danach = _EINHEIT_WORT.get(e or "") or (stamm.group(0) if stamm else "")
-        if danach and re.search(rf"(?<![\w,.])(?:{z})(?!\d)\W*(?:(?:\w|[,.](?=\d))+\W+){{0,2}}(?:{danach})", text, re.I):
+        if zahl >= 1000 and zahl == int(zahl):  # auch „1.000 g“
+            z = f"{int(zahl):,}".replace(",", "[. ]?")
+        if zahl in _ZAHLWORT:
+            z += rf"|(?:{_ZAHLWORT[int(zahl)]})\b"
+        # Drittel und Achtel kommen von der KI gerundet (0,33 oder 0,13)
+        z += "".join(f"|{form}" for wert, form in _ZAHL_BRUCH.items() if abs(wert - zahl) < 0.007)
+        danach = _EINHEIT_WORT.get(e or "") or stamm
+        # Nach der Zahl darf kein Bruch weitergehen: „1,5 kg“ und „1 1/2 TL“ belegen keine 1.
+        # „(?>…)“ probiert Wörter nicht mehrfach: sonst steht die App bei langen Zahlenreihen still.
+        if danach and re.search(rf"(?<![\w,.])(?:{z})(?!\d|[,./]\d|\s*[¼½¾⅓⅔⅛]|\s+\d/\d)\W*"
+                                rf"(?:(?>(?:\w|[,.](?=\d))+)\W+){{0,2}}(?:{danach})", text, re.I):
             return True
     return False
 

@@ -413,6 +413,13 @@ def test_untertitel_in_originalsprache_abfragen(monkeypatch):
     (1, "EL", "Öl", "ein bisschen Öl in die Pfanne, 1 kg Zwiebeln", False),
     (1, "Prise", "Salz", "da ist schon Salz drin", False), (5, "g", "Hefe", "15 g Hefe", False),
     (5, "g", "Hefe", "1,5 g Hefe", False),
+    (1, None, "Ei", "Zutaten: 1 Ei, 200 g Mehl", True), (1, None, "Ei (Größe M)", "dann ein Ei dazu", True),
+    (1, None, "Ei", "1 Zwiebel einlegen", False), (1, None, "Zwiebel", "einfach Zwiebeln dazu", False),
+    (1, "kg", "Mehl", "1,5 kg Mehl", False), (1, "TL", "Salz", "1/2 TL Salz", False), (1, "TL", "Salz", "1 1/2 TL Salz", False),
+    (0.125, "l", "Milch", "1/8 l Milch", True), (125, "ml", "Milch", "1/8 Liter Milch", True),
+    (0.33, "TL", "Salz", "1/3 TL Salz", True), (0.33, "l", "Bier", "0,33 l Bier", True), (0.67, "Tasse", "Reis", "⅔ Tasse Reis", True),
+    (1000, "g", "Mehl", "1.000 g Mehl", True), (1, "kg", "Mehl", "1.000 g Mehl", True), (1000, "g", "Mehl", "11.000 g Mehl", False),
+    (1.5, "TL", "Salz", "1 1/2 TL Salz", True), (1, "g", "Salz", "1" + ",1" * 20000, False),  # muss auch schnell fertig sein
 ])
 def test_menge_belegt(menge, einheit, name, text, belegt):
     assert youtube._menge_belegt(menge, einheit, name, text) is belegt

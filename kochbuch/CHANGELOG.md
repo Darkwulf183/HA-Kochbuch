@@ -18,6 +18,8 @@
 - **Papierkorb** auf der Startseite jetzt mit Symbol und Anzahl.
 - **Dienst wechseln:** Wählst du in den Einstellungen einen anderen KI-Dienst, leert die App
   Schlüssel und Adresse des vorigen. So geht kein Schlüssel an den falschen Anbieter.
+- **YouTube-Import:** Der Hinweis „Diese Menge kommt im Video so nicht vor“ ist genauer. Er
+  kennt jetzt auch „1 Ei“, Achtel, Drittel und „1.000 g“ und übersieht keine Brüche mehr.
 
 ## 2.4.9 (26.12.2026)
 

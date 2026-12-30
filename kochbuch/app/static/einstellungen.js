@@ -265,9 +265,10 @@ export async function zeigeEinstellungen() {
       : '<p>Wähle oben einen Dienst aus, dann steht hier Schritt für Schritt, wie du an den API-Key kommst. Was ein API-Key ist und welcher Dienst zu dir passt, liest du in der <a href="#/hilfe/ki">Hilfe zur KI</a>.</p>';
   }
 
-  /** Gespeicherten Dienst und Modell merken: Beim Hin- und Herwechseln des Dienstes kommt dieses Modell wieder. */
+  /** Gespeicherten Dienst mit Modell, Schlüssel (maskiert) und Adresse merken: Beim Hin- und Herwechseln
+   *  des Dienstes kommen genau diese wieder, sonst löscht das nächste „Speichern“ den Schlüssel. */
   function kiMerken(neu) {
-    for (const p of ["ki_", "ki_ersatz_"]) for (const n of ["anbieter", "modell"]) e[`${p}${n}`] = neu[`${p}${n}`];
+    for (const p of ["ki_", "ki_ersatz_"]) for (const n of ["anbieter", "modell", "api_key", "basis_url"]) e[`${p}${n}`] = neu[`${p}${n}`];
   }
 
   /** Nach dem Laden hat der Server Ollama eingetragen – Felder nachziehen, sonst löscht „Speichern“ das wieder. */

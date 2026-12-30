@@ -106,12 +106,15 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
     kb_map: dict[int, int] = {}
     vorhanden_kb = {r["name"].lower(): r["id"] for r in con.execute("SELECT id, name FROM kochbuecher")}
     standard = con.execute("SELECT id, name FROM kochbuecher WHERE standard=1").fetchone()
-    for k in daten.get("kochbuecher", []):
+    # Standard-Kochbuch zuerst: Es kann hier den Namen wechseln, danach ist der alte Name wieder frei
+    for k in sorted(daten.get("kochbuecher", []), key=lambda k: not k.get("standard")):
         if k.get("standard") and standard:  # Standard-Kochbuch auf das hiesige legen (2.5)
             kb_map[k["id"]] = standard["id"]
             # Hier noch nicht umbenannt: den Namen aus der Sicherung übernehmen
             if standard["name"] == STANDARD_NAME and k["name"].lower() not in vorhanden_kb:
                 con.execute("UPDATE kochbuecher SET name=? WHERE id=?", (k["name"], standard["id"]))
+                if vorhanden_kb.get(STANDARD_NAME.lower()) == standard["id"]:
+                    del vorhanden_kb[STANDARD_NAME.lower()]
                 vorhanden_kb[k["name"].lower()] = standard["id"]
             continue
         if k["name"].lower() in vorhanden_kb:

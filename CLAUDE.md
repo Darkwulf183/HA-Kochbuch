@@ -21,7 +21,7 @@ Entwickler-Schnelleinstieg, ab Abschnitt 1 folgt die Spezifikation.
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt      # = kochbuch/requirements.txt + pytest
-pytest -q                                # aus dem Hauptordner, ca. 20 s, 243 Tests
+pytest -q                                # aus dem Hauptordner, ca. 20 s, 261 Tests
 pytest tests/test_youtube.py -k beschreibung   # einzelne Datei / einzelne Tests
 cd kochbuch && uvicorn app.main:app --reload --port 8099   # App lokal, Daten in kochbuch/daten/
 uvicorn tests.fake_ha:app --port 8123    # HA-Simulator, Token "test-token"

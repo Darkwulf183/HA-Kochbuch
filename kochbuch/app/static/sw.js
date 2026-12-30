@@ -14,7 +14,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/timer") || url.pathname.includes("/api/ha/")) return;
+  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.includes("/api/timer") || url.pathname.includes("/api/ha/") || url.pathname.includes("/api/ki/status")) return;
   // Netz zuerst, Cache als Rückfall. Dateien der Oberfläche immer beim Server
   // nachprüfen, sonst kommt nach einem Update die alte aus dem Browser-Speicher.
   e.respondWith(
