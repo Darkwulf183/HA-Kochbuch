@@ -1,6 +1,7 @@
 // Einstellungen: Home Assistant, Timer, Ansage, Push, Licht, Einkauf, Anzeige, KI.
 import { api, hinweis, esc, einstellungen, appInfo, ohneHA, hilfeKnopf, lokaleKiAnzeigen, fortschrittStarten, letzteKiAusgabe, textFenster } from "./hilfen.js";
 import { themaSetzen } from "./thema.js";
+import { ANLEITUNGEN, anleitungHtml } from "./kianbieter.js";
 
 const app = document.getElementById("app");
 const GEHEIM = "••••••••";
@@ -41,11 +42,13 @@ export async function zeigeEinstellungen() {
           <label>Modell <select data-a="modell-wahl" data-p="${praefix}">
             ${OLLAMA_MODELLE.map(([m, t]) => `<option value="${m}">${t}</option>`).join("")}
             <option value="eigenes">Eigenes Modell eintragen …</option></select></label>
+          <p class="feldhinweis">Für YouTube-Videos ist das mittlere Modell deutlich besser als das kleine.</p>
           <p class="feldhinweis">Ein neu gewähltes Modell muss einmal geladen werden: weiter unten bei „Lokale KI (Ollama)“.</p>
         </div>
         <label data-modell-text="${praefix}"><span>Modell</span> <input name="${praefix}modell" value="${esc(e[`${praefix}modell`])}" placeholder="${esc(anbieter[a]?.modell || "")}"></label>
         <label>API-Key <input name="${praefix}api_key" type="password" autocomplete="off" value="${esc(e[`${praefix}api_key`])}" placeholder="${anbieter[a]?.key === false ? "bei lokalen Modellen meist leer" : ""}"></label>
         <label>Server-Adresse (nur Ollama/eigener Server) <input name="${praefix}basis_url" value="${esc(e[`${praefix}basis_url`])}" placeholder="${esc(anbieter[a]?.url || "Standard des Dienstes")}"></label>
+        <details class="anleitung" data-key-anleitung="${praefix}" ${a && ANLEITUNGEN[a] && !ANLEITUNGEN[a].ohneKey && !e[`${praefix}api_key`] ? "open" : ""}><summary></summary><div></div></details>
       </div>`;
   };
 
@@ -253,6 +256,15 @@ export async function zeigeEinstellungen() {
       && (a.modell !== b.modell || a.url !== b.url));
   }
 
+  /** Anleitung zum API-Key passend zum gewählten Dienst (2.5). */
+  function anleitungAnzeigen(p) {
+    const dienst = f[`${p}anbieter`].value, el = f.querySelector(`[data-key-anleitung="${p}"]`);
+    el.querySelector("summary").textContent = !dienst ? "Welchen Dienst soll ich nehmen?"
+      : ANLEITUNGEN[dienst]?.ohneKey ? "Was muss ich hier eintragen?" : `So bekommst du den API-Key bei ${ANLEITUNGEN[dienst]?.name || dienst}`;
+    el.querySelector("div").innerHTML = dienst ? anleitungHtml(dienst, true)
+      : '<p>Wähle oben einen Dienst aus, dann steht hier Schritt für Schritt, wie du an den API-Key kommst. Was ein API-Key ist und welcher Dienst zu dir passt, liest du in der <a href="#/hilfe/ki">Hilfe zur KI</a>.</p>';
+  }
+
   /** Gespeicherten Dienst und Modell merken: Beim Hin- und Herwechseln des Dienstes kommt dieses Modell wieder. */
   function kiMerken(neu) {
     for (const p of ["ki_", "ki_ersatz_"]) for (const n of ["anbieter", "modell"]) e[`${p}${n}`] = neu[`${p}${n}`];
@@ -266,6 +278,7 @@ export async function zeigeEinstellungen() {
       if (neu?.[`${p}anbieter`] !== "ollama" || !["", "ollama"].includes(f[`${p}anbieter`].value)) continue;
       for (const n of ["anbieter", "modell", "basis_url"]) f[`${p}${n}`].value = neu[`${p}${n}`];
       modellAnzeigen(p);
+      anleitungAnzeigen(p);
     }
   }
   const ollamaStand = (gestartet = false) => lokaleKiAnzeigen(document.getElementById("lokale-ki-einst"), true, ollamaNachziehen, gestartet);
@@ -383,10 +396,15 @@ export async function zeigeEinstellungen() {
       // Modellnamen gehören zum Dienst: nicht vom vorigen übernehmen
       f[`${p}modell`].value = ev.target.value === e[`${p}anbieter`] ? e[`${p}modell`]
         : ev.target.value === "ollama" ? lokaleKi.setup_modell || "" : "";
+      // Schlüssel und Adresse ebenso: Ein API-Key darf nie an einen anderen Dienst gehen
+      for (const n of ["api_key", "basis_url"]) f[`${p}${n}`].value = ev.target.value === e[`${p}anbieter`] ? e[`${p}${n}`] : "";
       f[`${p}modell`].placeholder = anbieter[ev.target.value]?.modell || "";
+      f[`${p}api_key`].placeholder = anbieter[ev.target.value]?.key === false ? "bei lokalen Modellen meist leer" : "";
       f[`${p}basis_url`].placeholder = anbieter[ev.target.value]?.url || "Standard des Dienstes";
       if (ev.target.value === "ollama") document.getElementById("ollama-block").hidden = false;
       modellAnzeigen(p);
+      anleitungAnzeigen(p);
+      f.querySelector(`[data-key-anleitung="${p}"]`).open = !!ev.target.value && !ANLEITUNGEN[ev.target.value]?.ohneKey;
     }
     if (ev.target.dataset.a === "modell-wahl") {
       const p = ev.target.dataset.p, eigenes = ev.target.value === "eigenes";
@@ -398,5 +416,7 @@ export async function zeigeEinstellungen() {
   };
   modellAnzeigen("ki_");
   modellAnzeigen("ki_ersatz_");
+  anleitungAnzeigen("ki_");
+  anleitungAnzeigen("ki_ersatz_");
   ollamaStand();
 }

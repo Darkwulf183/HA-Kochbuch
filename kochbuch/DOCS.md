@@ -19,7 +19,8 @@ der Rezeptliste). An den Rezepten selbst ändert sich nichts.
    - Sprachansage: TTS-Entität und Lautsprecher wählen.
    - Push: Benachrichtigungsdienst wählen (z. B. `notify.mobile_app_iphone`).
    - Optional: Licht zum Blinken, Einkaufsliste (To-do-Entität).
-   - KI-Import: Dienst und API-Key eintragen, „Verbindung testen“.
+   - KI-Import: Dienst und API-Key eintragen, „Verbindung testen“. Wie du an den
+     API-Key kommst, steht direkt darunter. KI-Dienste sind meist kostenpflichtig.
 3. Fürs Küchen-Tablet ohne HA-App: Port 8099 freigeben und
    `http://<homeassistant>:8099` als App auf den Home-Bildschirm legen.
 

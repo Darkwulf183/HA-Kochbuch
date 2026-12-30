@@ -1,6 +1,6 @@
 // HA-Kochbuch – Frontend. Einfacher Hash-Router, kein Build-Schritt.
 import { esc, zutatText, textAufloesen, dauerText, dauerWort, zahlDe } from "./mengen.js";
-import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten, kopierenOderZeigen, rezeptTeilenFenster, lebensmittelDaten, hilfeKnopf, appInfo, fortschrittStarten, lokaleKiAnzeigen } from "./hilfen.js";
+import { api, hinweis, ICON, einstellungen, einheitText, dauerKurz, timerAbonnieren, timerAbfragen, timerAktion, timerStarten, kopierenOderZeigen, rezeptTeilenFenster, lebensmittelDaten, hilfeKnopf, appInfo, fortschrittStarten, lokaleKiAnzeigen, kiLampe, kostenInfoZeigen, imKochbuch } from "./hilfen.js";
 import { naehrwertBlock, ampelBlock, ampelPunkt, nutriBadge, zutatMarke } from "./naehrwerte.js";
 import { oeffneErsatz, oeffneMealPrep } from "./anpassen.js";
 import { zeigeProfil } from "./profil.js";
@@ -38,7 +38,10 @@ async function route() {
   app.onclick = null; app.onchange = null; app.onsubmit = null; app.oninput = null;
   try {
     await einstellungen();
-    if (["", "rezept", "bearbeiten", "neu", "entwurf", "fremd"].includes(teile[0])) await kochbuecherLaden();
+    if (["", "rezept", "bearbeiten", "neu", "entwurf", "fremd", "kochbuch"].includes(teile[0])) await kochbuecherLaden();
+    // Nicht beim Kochen dazwischenplatzen; dann kommt die Info auf der nächsten Seite
+    if (teile[0] !== "kochen") kostenInfoZeigen().catch(() => {});
+    if (teile[0] === "kochbuch" && teile[1]) return await zeigeListe(+teile[1]);
     if (teile[0] === "plan") return await zeigeWochenplan(teile[1]);
     if (teile[0] === "rezept" && teile[1]) return await zeigeRezept(+teile[1]);
     if (teile[0] === "kochen" && teile[1]) return await zeigeKochmodus(+teile[1], teile[2] !== undefined ? +teile[2] : undefined);
@@ -85,37 +88,71 @@ leiste.addEventListener("click", (ev) => {
   if (b) timerAktion(+b.dataset.tid, b.dataset.ta).catch((e) => hinweis(e.message));
 });
 
-// ---------- Liste (mit Suche, Kochbüchern und Tags – Stufe 4/5) ----------
-async function zeigeListe() {
+// ---------- Startseite und Kochbuch: Suche, Filter, Kochbücher (Stufe 4/5, neu geordnet in 2.5) ----------
+/** Zurück dorthin, wo man das Rezept geöffnet hat: Startseite oder Kochbuch. */
+function zurueckZurListe() {
+  const k = KOCHBUECHER.find((x) => x.id === +sessionStorage.getItem("offenes-kochbuch"));
+  return k ? `<a class="zurueck" href="#/kochbuch/${k.id}">‹ ${esc(k.name)}</a>` : '<a class="zurueck" href="#/">‹ Alle Rezepte</a>';
+}
+
+/** Startseite; mit buchId die Rezepte eines Kochbuchs. */
+async function zeigeListe(buchId = null) {
+  const buch = buchId === null ? null : KOCHBUECHER.find((k) => k.id === buchId);
+  if (buchId !== null && !buch) { location.hash = "#/"; return; }
+  sessionStorage.setItem("offenes-kochbuch", buch ? buch.id : "");
   app.innerHTML = '<p class="laedt">Lade Rezepte …</p>';
-  const [rezepte, migration, e, papierkorb] = await Promise.all([api("rezepte"), api("migration").catch(() => ({})), einstellungen(), api("papierkorb").catch(() => [])]);
-  const filter = JSON.parse(sessionStorage.getItem("listenfilter") || "{}");
-  const z = { q: filter.q || "", kochbuch: filter.kochbuch ?? null, tag: filter.tag ?? null, sort: filter.sort || "name", verwalten: false, extra: filter.extra ?? null };
+  const [rezepte, migration, e, papierkorb] = await Promise.all([
+    api("rezepte").then((l) => (buch ? l.filter((r) => imKochbuch(r, buch, KOCHBUECHER)) : l)),
+    api("migration").catch(() => ({})), einstellungen(), api("papierkorb").catch(() => [])]);
+  const merkName = `rezeptfilter:${buch ? buch.id : ""}`;
+  const filter = JSON.parse(sessionStorage.getItem(merkName) || "{}");
+  const z = { q: filter.q || "", kochbuch: filter.kochbuch ?? null, tags: new Set(filter.tags), extra: new Set(filter.extra),
+    sort: filter.sort || "name", offen: false, verwalten: false, nachBuch: e.startseite_kochbuecher };
   const profilAktiv = rezepte.some((r) => r.analyse?.profil?.ampel);
-  // Release 2.0: Filter nach Profil, Fitness und Art
+  // [Schlüssel, Beschriftung, Symbol, Prüfung] – angeboten wird nur, was es bei den Rezepten gibt
   const EXTRA = [
-    ...(profilAktiv ? [["profil", "Passt zu meinem Profil", (r) => r.analyse?.profil?.ampel === "gruen" && !r.analyse.profil.mag_nicht.length]] : []),
-    ["High Protein", "High Protein", (r) => r.analyse?.auto_tags.includes("High Protein")],
-    ["Low Carb", "Low Carb", (r) => r.analyse?.auto_tags.includes("Low Carb")],
-    ["unter 500 kcal", "unter 500 kcal", (r) => r.analyse?.auto_tags.includes("unter 500 kcal")],
-    ["mischung", "Rubs & Mischungen", (r) => r.art === "mischung"],
-    ["pruefen", "Zutaten prüfen", (r) => r.zutaten.some((x) => x.pruefen)],
-  ].filter(([k, , f]) => k === "profil" || rezepte.some(f));
+    ...(profilAktiv ? [["profil", "Passt zu meinem Profil", "profil", (r) => r.analyse?.profil?.ampel === "gruen" && !r.analyse.profil.mag_nicht.length]] : []),
+    ["High Protein", "Viel Eiweiß (High Protein)", "hantel", (r) => r.analyse?.auto_tags.includes("High Protein")],
+    ["Low Carb", "Wenig Kohlenhydrate (Low Carb)", "aehre", (r) => r.analyse?.auto_tags.includes("Low Carb")],
+    ["unter 500 kcal", "Unter 500 kcal", "flamme", (r) => r.analyse?.auto_tags.includes("unter 500 kcal")],
+    ["mischung", "Rubs & Gewürzmischungen", "streuer", (r) => r.art === "mischung"],
+    ["pruefen", "Zutaten prüfen", "pruefen", (r) => r.zutaten.some((x) => x.pruefen)],
+  ].filter(([k, , , f]) => k === "profil" || rezepte.some(f));
   const alleTags = [...new Set(rezepte.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b, "de"));
+  // Gemerkte Filter, die es inzwischen nicht mehr gibt, würden sonst unsichtbar alles ausblenden
+  for (const k of z.extra) if (!EXTRA.some(([x]) => x === k)) z.extra.delete(k);
+  for (const t of z.tags) if (!alleTags.includes(t)) z.tags.delete(t);
   const suchtext = (r) => [r.titel, r.beschreibung, ...r.tags, ...r.zutaten.map((x) => x.name)].join(" ").toLowerCase();
+  const mitBuchFilter = () => !buch && !z.nachBuch && KOCHBUECHER.length > 1;
+  const buchFilter = () => (mitBuchFilter() && KOCHBUECHER.find((k) => k.id === z.kochbuch)) || null;
+  const anzahlFilter = () => z.extra.size + z.tags.size + (buchFilter() ? 1 : 0);
+  const buecherZeigen = () => !buch && z.nachBuch && !z.q.trim() && !anzahlFilter();
 
   function treffer() {
     const woerter = z.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const extra = EXTRA.find(([k]) => k === z.extra);
-    let liste = rezepte.filter((r) => (z.kochbuch === null || r.kochbuch_ids.includes(z.kochbuch))
-      && (z.tag === null || r.tags.includes(z.tag)) && woerter.every((w) => suchtext(r).includes(w)) && (!extra || extra[2](r)));
+    const extra = EXTRA.filter(([k]) => z.extra.has(k)), kb = buchFilter();
+    let liste = rezepte.filter((r) => (!kb || imKochbuch(r, kb, KOCHBUECHER))
+      && [...z.tags].every((t) => r.tags.includes(t)) && woerter.every((w) => suchtext(r).includes(w)) && extra.every(([, , , f]) => f(r)));
     if (z.sort === "neu") liste = [...liste].sort((a, b) => b.erstellt.localeCompare(a.erstellt));
     return liste;
   }
 
+  function buchKacheln() {
+    return KOCHBUECHER.map((k) => {
+      const drin = rezepte.filter((r) => imKochbuch(r, k, KOCHBUECHER));
+      const bilder = drin.filter((r) => r.bild).slice(0, 4);
+      return `
+      <a class="kachel buch" href="#/kochbuch/${k.id}">
+        <div class="buch-bilder n${bilder.length}">${bilder.map((r) => `<img src="${esc(r.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join("") || ICON.buch}</div>
+        <div class="inhalt"><h2>${esc(k.name)}</h2><p>${drin.length} ${drin.length === 1 ? "Rezept" : "Rezepte"}</p></div>
+      </a>`;
+    }).join("");
+  }
+
   function kacheln() {
+    if (buecherZeigen()) return buchKacheln();
     const liste = treffer();
-    if (!liste.length) return '<p class="leer">Nichts gefunden.</p>';
+    if (!liste.length) return `<p class="leer">${rezepte.length ? "Nichts gefunden." : "In diesem Kochbuch ist noch kein Rezept. Beim Bearbeiten eines Rezepts kannst du es unter „Einordnen“ hier ankreuzen."}</p>`;
     return liste.map((r) => `
       <a class="kachel" href="#/rezept/${r.id}">
         ${r.bild ? `<img src="${esc(r.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="kachel-leer"></div>'}
@@ -127,28 +164,50 @@ async function zeigeListe() {
       </a>`).join("");
   }
 
-  function merken() { sessionStorage.setItem("listenfilter", JSON.stringify({ q: z.q, kochbuch: z.kochbuch, tag: z.tag, sort: z.sort, extra: z.extra })); }
+  function merken() {
+    sessionStorage.setItem(merkName, JSON.stringify({ q: z.q, kochbuch: z.kochbuch, tags: [...z.tags], extra: [...z.extra], sort: z.sort }));
+  }
+
+  const chip = (a, wert, an, symbol, text) => `<button type="button" data-a="${a}" data-w="${esc(wert)}" aria-pressed="${an}" class="${an ? "aktiv" : ""}">${ICON[symbol]}<span>${esc(text)}</span></button>`;
+
+  function filterKasten() {
+    return `<div class="block filter-kasten" id="filter-kasten">
+        ${EXTRA.length ? `<h2>Eigenschaften</h2><div class="filter-chips">${EXTRA.map(([k, n, s]) => chip("extra", k, z.extra.has(k), s, n)).join("")}</div>` : ""}
+        ${mitBuchFilter() ? `<h2>Kochbuch</h2><div class="filter-chips">${KOCHBUECHER.map((k) => chip("kb", k.id, z.kochbuch === k.id, "buch", k.name)).join("")}</div>` : ""}
+        ${alleTags.length ? `<h2>Schlagwörter</h2><div class="filter-chips">${alleTags.map((t) => chip("tag", t, z.tags.has(t), "schlagwort", t)).join("")}</div>` : ""}
+        ${EXTRA.length || mitBuchFilter() || alleTags.length ? "" : '<p class="feldhinweis">Noch gibt es nichts zu filtern. Schlagwörter vergibst du beim Bearbeiten eines Rezepts.</p>'}
+        <div class="knopfzeile"><button type="button" class="haupt klein" data-a="filter">Fertig</button>${anzahlFilter() ? '<button type="button" class="klein" data-a="filter-leer">Alle Filter löschen</button>' : ""}</div>
+      </div>`;
+  }
+
+  /** Bei geschlossenem Filter: was gerade eingestellt ist, einzeln zum Wegtippen. */
+  function aktiveFilter() {
+    if (z.offen || !anzahlFilter()) return "";
+    const weg = (a, wert, symbol, text) => `<button type="button" class="aktiv" data-a="${a}" data-w="${esc(wert)}" aria-label="Filter ${esc(text)} entfernen">${ICON[symbol]}<span>${esc(text)}</span>${ICON.x}</button>`;
+    const kb = buchFilter();
+    return `<div class="filter-chips">${EXTRA.filter(([k]) => z.extra.has(k)).map(([k, n, s]) => weg("extra", k, s, n)).join("")}${kb ? weg("kb", kb.id, "buch", kb.name) : ""}${[...z.tags].map((t) => weg("tag", t, "schlagwort", t)).join("")}</div>`;
+  }
 
   function filterLeiste() {
-    if (!rezepte.length) return "";
+    if (!rezepte.length && buch) return "";
+    const n = anzahlFilter();
     return `
       <div class="filter">
-        <input class="suche" id="suche" type="search" placeholder="Suchen: Titel, Zutat, Tag …" aria-label="Rezepte durchsuchen" value="${esc(z.q)}">
+        <input class="suche" id="suche" type="search" placeholder="${buch ? "In diesem Kochbuch suchen" : "Alle Rezepte durchsuchen: Titel, Zutat, Schlagwort"}" aria-label="${buch ? "In diesem Kochbuch suchen" : "Alle Rezepte durchsuchen"}" value="${esc(z.q)}">
+        <button type="button" data-a="filter" class="filter-knopf ${n ? "aktiv" : ""}" aria-expanded="${z.offen}" aria-controls="filter-kasten">${ICON.filter}<span>Filter${n ? ` (${n})` : ""}</span></button>
         <select id="sort" aria-label="Sortierung"><option value="name">A–Z</option><option value="neu" ${z.sort === "neu" ? "selected" : ""}>Neueste zuerst</option></select>
       </div>
-      <div class="filter-chips">
-        <button data-a="kb" data-id="" class="${z.kochbuch === null ? "aktiv" : ""}">Alle Rezepte</button>
-        ${KOCHBUECHER.map((k) => `<button data-a="kb" data-id="${k.id}" class="${z.kochbuch === k.id ? "aktiv" : ""}">${esc(k.name)} <small>${k.anzahl}</small></button>`).join("")}
-        <button data-a="verwalten" class="leise">${KOCHBUECHER.length ? "Kochbücher bearbeiten" : "+ Kochbuch anlegen"}</button>
-      </div>
-      ${EXTRA.length ? `<div class="filter-chips extra">${EXTRA.map(([k, n]) => `<button data-a="extra" data-k="${esc(k)}" class="${z.extra === k ? "aktiv" : ""}">${esc(n)}</button>`).join("")}</div>` : ""}
-      ${alleTags.length ? `<div class="filter-chips tags">${alleTags.map((t) => `<button data-a="tag" data-tag="${esc(t)}" class="${z.tag === t ? "aktiv" : ""}">#${esc(t)}</button>`).join("")}</div>` : ""}
+      ${z.offen ? filterKasten() : aktiveFilter()}
+      ${buch ? "" : `<div class="buch-zeile">
+        <label class="check"><input type="checkbox" id="nach-buch" ${z.nachBuch ? "checked" : ""}> Kochbücher anzeigen</label>
+        <button type="button" data-a="verwalten" class="textknopf" aria-expanded="${z.verwalten}">Kochbücher bearbeiten</button>
+      </div>`}
       ${z.verwalten ? `<div class="block kb-verwalten">
         <h2>Kochbücher</h2>
-        ${KOCHBUECHER.map((k) => `<div class="zeile"><input data-kb="${k.id}" value="${esc(k.name)}" aria-label="Name"><button data-a="kb-weg" data-id="${k.id}" class="gefahr klein">Löschen</button></div>`).join("")}
-        <div class="zeile"><input id="kb-neu" placeholder="Neues Kochbuch, z. B. Omas Rezepte"><button data-a="kb-neu" class="haupt klein">Anlegen</button></div>
-        <p class="feldhinweis">Rezepte ordnest du im Editor einem oder mehreren Kochbüchern zu. Löschen entfernt nur das Kochbuch, nicht die Rezepte.</p>
-        <button data-a="verwalten" class="klein">Fertig</button>
+        ${KOCHBUECHER.map((k) => `<div class="zeile"><input data-kb="${k.id}" value="${esc(k.name)}" maxlength="80" aria-label="Name des Kochbuchs">${k.standard ? '<span class="feldhinweis">immer da</span>' : `<button type="button" data-a="kb-weg" data-id="${k.id}" class="gefahr klein">Löschen</button>`}</div>`).join("")}
+        <div class="zeile"><input id="kb-neu" maxlength="80" placeholder="Neues Kochbuch, z. B. Omas Rezepte" aria-label="Name des neuen Kochbuchs"><button type="button" data-a="kb-neu" class="haupt klein">Anlegen</button></div>
+        <p class="feldhinweis">Zum Umbenennen einfach den Namen ändern. In „${esc(KOCHBUECHER.find((k) => k.standard)?.name)}“ liegen alle Rezepte, die in keinem anderen Kochbuch sind. Beim Bearbeiten eines Rezepts wählst du unter „Einordnen“ ein oder mehrere Kochbücher. Löschst du ein Kochbuch, bleiben die Rezepte erhalten.</p>
+        <button type="button" data-a="verwalten" class="klein">Fertig</button>
       </div>` : ""}`;
   }
 
@@ -165,8 +224,12 @@ async function zeigeListe() {
     </div>`;
   }
 
-  function zeichnen() {
-    app.innerHTML = `
+
+  function kopf() {
+    if (buch) return `
+      <a class="zurueck" href="#/">‹ Startseite</a>
+      <div class="kopf"><h1>${esc(buch.name)}</h1><div class="aktionen">${hilfeKnopf("kochbuecher")}</div></div>`;
+    return `
       <div class="kopf">
         <h1>Granny's Kitchen Box</h1>
         <div class="aktionen">
@@ -178,30 +241,53 @@ async function zeigeListe() {
           <a class="knopf haupt" href="#/neu">+ Neues Rezept</a>
         </div>
       </div>
-      <nav class="unternav"><a href="#/profil">Mein Profil${e.profil && (e.profil.allergien.length || e.profil.gluten || e.profil.laktose || e.profil.histamin || e.profil.mag_nicht.length || e.profil.ziel_kcal) ? " ✓" : ""}</a><a href="#/gewuerze">Gewürzschrank & Rubs</a><a href="#/lebensmittel">Lebensmittel</a><a href="#/papierkorb">Papierkorb${papierkorb.length ? ` (${papierkorb.length})` : ""}</a></nav>
-      ${migrationsHinweis()}
-      ${rezepte.length ? filterLeiste() : '<p class="leer">Noch keine Rezepte. Leg eins an oder importiere es aus einem Link oder Foto.</p>'}
-      <div class="liste" id="liste">${rezepte.length ? kacheln() : ""}</div>`;
+      <nav class="unternav"><a href="#/profil">Mein Profil${e.profil && (e.profil.allergien.length || e.profil.gluten || e.profil.laktose || e.profil.histamin || e.profil.mag_nicht.length || e.profil.ziel_kcal) ? " ✓" : ""}</a><a href="#/gewuerze">Gewürzschrank & Rubs</a><a href="#/lebensmittel">Lebensmittel</a><a href="#/papierkorb">${ICON.papierkorb}Papierkorb${papierkorb.length ? ` (${papierkorb.length})` : ""}</a></nav>
+      ${migrationsHinweis()}`;
   }
 
-  app.oninput = (ev) => {
-    if (ev.target.id === "suche") { z.q = ev.target.value; merken(); document.getElementById("liste").innerHTML = kacheln(); }
-  };
+  function zeichnen() {
+    app.innerHTML = `
+      ${kopf()}
+      ${rezepte.length || buch || KOCHBUECHER.length > 1 ? "" : '<p class="leer">Noch keine Rezepte. Leg eins an oder importiere es aus einem Link oder Foto.</p>'}
+      ${filterLeiste()}
+      <div class="liste" id="liste">${rezepte.length || buch || buecherZeigen() ? kacheln() : ""}</div>`;
+  }
+  const listeNeu = () => { merken(); document.getElementById("liste").innerHTML = kacheln(); };
+
+  app.oninput = (ev) => { if (ev.target.id === "suche") { z.q = ev.target.value; listeNeu(); } };
   app.onchange = async (ev) => {
-    if (ev.target.id === "sort") { z.sort = ev.target.value; merken(); document.getElementById("liste").innerHTML = kacheln(); }
+    if (ev.target.id === "sort") { z.sort = ev.target.value; listeNeu(); }
+    if (ev.target.id === "nach-buch") {
+      z.nachBuch = ev.target.checked;
+      zeichnen();
+      document.getElementById("nach-buch").focus();
+      try { await api("einstellungen", { method: "PUT", body: { startseite_kochbuecher: z.nachBuch } }); await einstellungen(true); }
+      catch (err) { hinweis(err.message); }
+    }
     if (ev.target.dataset.kb) {
-      const name = ev.target.value.trim();
-      if (name) { await api(`kochbuecher/${ev.target.dataset.kb}`, { method: "PUT", body: { name } }); await kochbuecherLaden(); hinweis("Umbenannt"); }
+      const k = KOCHBUECHER.find((x) => x.id === +ev.target.dataset.kb), name = ev.target.value.trim();
+      if (!name) { ev.target.value = k.name; return hinweis("Ein Kochbuch braucht einen Namen"); }
+      try {
+        await api(`kochbuecher/${k.id}`, { method: "PUT", body: { name, beschreibung: k.beschreibung } });
+        await kochbuecherLaden();
+        hinweis("Umbenannt");
+        // nur die Kacheln: Ein Neuzeichnen würde den Klick auf „Anlegen“ oder „Fertig“ verschlucken
+        if (document.getElementById("liste")) document.getElementById("liste").innerHTML = kacheln();
+      } catch (err) { ev.target.value = k.name; hinweis(err.message); }
     }
   };
   app.onclick = async (ev) => {
     const b = ev.target.closest("button[data-a]");
     if (!b) return;
+    const w = b.dataset.w;
+    const umschalten = (menge) => { if (!menge.delete(w)) menge.add(w); };
     try {
       switch (b.dataset.a) {
-        case "kb": z.kochbuch = b.dataset.id ? +b.dataset.id : null; break;
-        case "tag": z.tag = z.tag === b.dataset.tag ? null : b.dataset.tag; break;
-        case "extra": z.extra = z.extra === b.dataset.k ? null : b.dataset.k; break;
+        case "filter": z.offen = !z.offen; break;
+        case "filter-leer": z.extra.clear(); z.tags.clear(); z.kochbuch = null; break;
+        case "kb": z.kochbuch = z.kochbuch === +w ? null : +w; break;
+        case "tag": umschalten(z.tags); break;
+        case "extra": umschalten(z.extra); break;
         case "migration-ok": await api("migration/gesehen", { method: "POST" }); migration.gesehen = true; break;
         case "verwalten": z.verwalten = !z.verwalten; break;
         case "kb-neu": {
@@ -213,8 +299,10 @@ async function zeigeListe() {
         }
         case "kb-weg": {
           if (b.dataset.sicher !== "1") { b.dataset.sicher = "1"; b.textContent = "Wirklich löschen?"; return; }
-          await api(`kochbuecher/${b.dataset.id}`, { method: "DELETE" });
-          if (z.kochbuch === +b.dataset.id) z.kochbuch = null;
+          const id = +b.dataset.id;
+          await api(`kochbuecher/${id}`, { method: "DELETE" });
+          for (const r of rezepte) r.kochbuch_ids = r.kochbuch_ids.filter((i) => i !== id);
+          if (z.kochbuch === id) z.kochbuch = null;
           await kochbuecherLaden();
           break;
         }
@@ -223,6 +311,8 @@ async function zeigeListe() {
     } catch (err) { return hinweis(err.message); }
     merken();
     zeichnen();
+    // Tastatur: nach dem Neuzeichnen auf demselben Knopf bleiben
+    [...app.querySelectorAll(`button[data-a="${b.dataset.a}"]`)].find((x) => x.dataset.w === w)?.focus({ preventScroll: true });
   };
   zeichnen();
 }
@@ -257,7 +347,7 @@ async function zeigeRezept(id) {
     const warten = wartezeit(r);
     const bildNachweis = r.bild ? (istEigenesBild(r) ? "Foto: eigenes Bild" : bildDomain(r) ? `Bild: ${bildDomain(r)}` : "") : "";
     app.innerHTML = `
-      <a class="zurueck" href="#/">‹ Alle Rezepte</a>
+      ${zurueckZurListe()}
       ${laufend ? `<a class="weiterkochen" href="#/kochen/${r.id}">Du kochst das gerade – zurück zum Kochmodus ›</a>` : ""}
       <article class="karte druck-rezept">
         ${r.bild ? `<div class="titelbild"><img src="${esc(r.bild)}" alt="${esc(r.titel)}" referrerpolicy="no-referrer">${bildNachweis && !istEigenesBild(r) ? `<div class="domain">${esc(bildNachweis.replace(/^Bild: |^Foto: /, ""))}</div>` : ""}</div>` : ""}
@@ -268,7 +358,7 @@ async function zeigeRezept(id) {
           ${statistikZeile()}
           ${original ? `<p class="feldhinweis variante">Variante von <a href="#/rezept/${original.id}">${esc(original.titel)}</a></p>` : ""}
           ${ampelBlock(r.analyse)}
-          ${r.kochbuch_ids.length || r.tags.length ? `<div class="einordnung nicht-drucken">${KOCHBUECHER.filter((k) => r.kochbuch_ids.includes(k.id)).map((k) => `<span class="kb">${esc(k.name)}</span>`).join("")}${r.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</div>` : ""}
+          ${KOCHBUECHER.length || r.tags.length ? `<div class="einordnung nicht-drucken">${KOCHBUECHER.filter((k) => imKochbuch(r, k, KOCHBUECHER)).map((k) => `<a class="kb" href="#/kochbuch/${k.id}">${esc(k.name)}</a>`).join("")}${r.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</div>` : ""}
           ${zustand.planen ? `<form class="plan-form nicht-drucken" id="planen">
               <div class="zeile"><input type="date" name="datum" required value="${new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)}">
               <select name="mahlzeit"><option>Frühstück</option><option>Mittagessen</option><option selected>Abendessen</option></select>
@@ -437,6 +527,7 @@ function zeigeImport() {
   app.innerHTML = `
     <a class="zurueck" href="#/">‹ Alle Rezepte</a>
     <div class="kopf"><h1>Importieren</h1><div class="aktionen">${hilfeKnopf("import")}</div></div>
+    <div id="ki-lampe"></div>
     <div class="import-raster">
       <form id="ki" class="block">
         <h2>Foto, Handschrift oder PDF</h2>
@@ -468,7 +559,9 @@ function zeigeImport() {
         <p class="feldhinweis">Geteilte Rezept-Datei (<b>.granny</b>) oder Export aus <b>Mealie</b>, <b>Paprika</b>, <b>Tandoor</b>, <b>Nextcloud Cookbook</b>, <b>Copy Me That</b> oder <b>Plan to Eat</b>. Die App erkennt selbst, was es ist. <a href="#/hilfe/fremd">So bekommst du die Export-Datei</a></p>
         <p id="datei-status"></p>
       </div>
-    </div>`;
+    </div>
+    <p class="ohne-ki" id="ohne-ki" hidden></p>`;
+  kiLampe(document.getElementById("ki-lampe"), document.getElementById("ohne-ki"));
 
   const vorschau = () => {
     document.getElementById("vorschau").innerHTML = dateien.map((d, i) => `
@@ -841,7 +934,8 @@ async function zeigeEditor(vorlage, ausImport = false) {
         ${bildBlock()}
         <div class="block">
           <h2>Einordnen</h2>
-          <div class="checkliste">${KOCHBUECHER.map((k) => `<label class="check"><input type="checkbox" name="kochbuch" value="${k.id}" ${(r.kochbuch_ids || []).includes(k.id) ? "checked" : ""}> ${esc(k.name)}</label>`).join("") || '<p class="feldhinweis">Noch keine Kochbücher – lege eins in der Rezeptliste an.</p>'}</div>
+          <div class="checkliste">${KOCHBUECHER.map((k) => `<label class="check"><input type="checkbox" name="kochbuch" value="${k.id}" ${(r.kochbuch_ids || []).includes(k.id) ? "checked" : ""}> ${esc(k.name)}</label>`).join("")}</div>
+          <p class="feldhinweis">Ohne Haken kommt das Rezept in „${esc(KOCHBUECHER.find((k) => k.standard)?.name || "Meine Rezepte")}“. Weitere Kochbücher legst du auf der Startseite an.</p>
           <label>Tags (durch Komma getrennt) <input name="tags" value="${esc((r.tags || []).join(", "))}" placeholder="z. B. schnell, vegetarisch, Oma"></label>
           <label>Art <select name="art"><option value="gericht" ${r.art !== "mischung" ? "selected" : ""}>Gericht</option><option value="mischung" ${r.art === "mischung" ? "selected" : ""}>Gewürzmischung / Rub</option></select></label>
           <p class="feldhinweis">Mischungen erscheinen im Gewürzschrank und lassen sich in anderen Rezepten als Zutat verlinken (Feld „Lebensmittel“: „Mischung: …“).</p>

@@ -35,7 +35,7 @@ export async function zeigeFremdVorschau(kochbuecher) {
           </div>`).join("")}
       </div>
       <div class="block">
-        <label>In Kochbuch einordnen (optional) <select id="kb"><option value="">– keins –</option>${kochbuecher.map((k) => `<option value="${k.id}" ${String(k.id) === kochbuch ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></label>
+        <label>In welches Kochbuch? <select id="kb"><option value="">${esc(kochbuecher.find((k) => k.standard)?.name || "Meine Rezepte")}</option>${kochbuecher.filter((k) => !k.standard).map((k) => `<option value="${k.id}" ${String(k.id) === kochbuch ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></label>
         ${pruefen ? `<p class="feldhinweis">${pruefen} Zutaten konnte die App keinem Lebensmittel sicher zuordnen – sie werden übernommen und im Editor gelb markiert.</p>` : ""}
         ${fehlen ? `<p class="warnungen">Bei ${fehlen} ${fehlen === 1 ? "Rezept fehlt" : "Rezepten fehlt"} die Personenzahl (rot). Bitte eintragen oder abwählen.</p>` : ""}
         ${meldung ? `<p class="warnungen">${meldung}</p>` : ""}

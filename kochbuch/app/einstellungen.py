@@ -81,6 +81,9 @@ class Einstellungen(BaseModel):
     brueche: bool = False
     thema: Literal["auto", "hell", "dunkel"] = "auto"                       # auto | hell | dunkel (auto: HA-Design bzw. System)
 
+    startseite_kochbuecher: bool = True       # Startseite zeigt Kochbücher statt aller Rezepte (2.5)
+    kosten_hinweis_gesehen: bool = False      # Info „KI-Dienste können Geld kosten“ beim ersten Öffnen (2.5)
+
     # --- Release 2.0: Profil, Gewürze, Kochstart, Tagesbilanz ---
     profil: Profil = Field(default_factory=Profil)
     gewuerzschrank: list[str] = []            # Lebensmittel-Schlüssel „habe ich im Schrank“

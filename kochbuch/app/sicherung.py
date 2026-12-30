@@ -20,6 +20,7 @@ from typing import Optional
 from .dateien import NAME_RE, bild_normalisieren
 from .db import Datenbank
 from .einstellungen import GEHEIM
+from .organisation import STANDARD_NAME
 from .models import RezeptBasis
 
 FORMAT = "grannys-kitchen-box-sicherung"
@@ -104,7 +105,15 @@ def wiederherstellen(db: Datenbank, dateiordner: Path, inhalt: bytes) -> dict:
     # Kochbücher: gleiche Namen zusammenlegen
     kb_map: dict[int, int] = {}
     vorhanden_kb = {r["name"].lower(): r["id"] for r in con.execute("SELECT id, name FROM kochbuecher")}
+    standard = con.execute("SELECT id, name FROM kochbuecher WHERE standard=1").fetchone()
     for k in daten.get("kochbuecher", []):
+        if k.get("standard") and standard:  # Standard-Kochbuch auf das hiesige legen (2.5)
+            kb_map[k["id"]] = standard["id"]
+            # Hier noch nicht umbenannt: den Namen aus der Sicherung übernehmen
+            if standard["name"] == STANDARD_NAME and k["name"].lower() not in vorhanden_kb:
+                con.execute("UPDATE kochbuecher SET name=? WHERE id=?", (k["name"], standard["id"]))
+                vorhanden_kb[k["name"].lower()] = standard["id"]
+            continue
         if k["name"].lower() in vorhanden_kb:
             kb_map[k["id"]] = vorhanden_kb[k["name"].lower()]
         else:

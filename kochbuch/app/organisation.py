@@ -7,7 +7,7 @@ import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .importer import zutat_zerlegen
 from .mengen import zahl_de
@@ -41,7 +41,11 @@ CREATE INDEX IF NOT EXISTS plan_datum ON plan(datum);
 MAHLZEITEN = {"Frühstück": ("08:00", 30), "Mittagessen": ("12:30", 60), "Abendessen": ("18:30", 60)}
 
 
+STANDARD_NAME = "Meine Rezepte"
+
+
 class Kochbuch(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=80)
     beschreibung: str = ""
 
@@ -62,8 +66,22 @@ class Organisation:
         con.executescript(SCHEMA)
         if "uhrzeit" not in {r[1] for r in con.execute("PRAGMA table_info(plan)")}:  # Release 2.0
             con.execute("ALTER TABLE plan ADD COLUMN uhrzeit TEXT")
+        if "standard" not in {r[1] for r in con.execute("PRAGMA table_info(kochbuecher)")}:  # Version 2.5
+            con.execute("ALTER TABLE kochbuecher ADD COLUMN standard INTEGER NOT NULL DEFAULT 0")
+        self._standard_sicherstellen()
         con.commit()
         self.essenszeiten = essenszeiten or (lambda: {})
+
+    def _standard_sicherstellen(self) -> None:
+        """Genau ein Standard-Kochbuch (2.5): umbenennbar, nicht löschbar. Rezepte ohne Kochbuch gehören
+        dazu, ohne dass das am Rezept gespeichert wird (siehe kochbuecher())."""
+        if self.con.execute("SELECT 1 FROM kochbuecher WHERE standard=1").fetchone():
+            return
+        for kid, name in self.con.execute("SELECT id, name FROM kochbuecher ORDER BY id").fetchall():
+            if name.strip().casefold() == STANDARD_NAME.casefold():  # gab es schon: kein zweites anlegen
+                self.con.execute("UPDATE kochbuecher SET standard=1 WHERE id=?", (kid,))
+                return
+        self.con.execute("INSERT INTO kochbuecher (name, standard) VALUES (?, 1)", (STANDARD_NAME,))
 
     def essenszeit(self, e: dict) -> str:
         """Uhrzeit eines Plan-Eintrags: eigene Uhrzeit, sonst die der Mahlzeit aus den Einstellungen."""
@@ -71,10 +89,14 @@ class Organisation:
 
     # ---------- Kochbücher ----------
     def kochbuecher(self) -> list[dict]:
-        buecher = [dict(r) for r in self.con.execute("SELECT * FROM kochbuecher ORDER BY name COLLATE NOCASE")]
+        """Standard-Kochbuch zuerst, dann nach Name. Rezepte ohne Kochbuch zählen zum Standard-Kochbuch."""
+        buecher = [{**dict(r), "standard": bool(r["standard"])}
+                   for r in self.con.execute("SELECT * FROM kochbuecher ORDER BY standard DESC, name COLLATE NOCASE")]
+        bekannt = {b["id"] for b in buecher}
+        standard = next(b["id"] for b in buecher if b["standard"])
         anzahl: dict[int, int] = {}
         for (ids,) in self.con.execute("SELECT kochbuch_ids FROM rezepte WHERE geloescht IS NULL"):
-            for i in _json_ids(ids):
+            for i in (set(_json_ids(ids)) & bekannt) or {standard}:
                 anzahl[i] = anzahl.get(i, 0) + 1
         for b in buecher:
             b["anzahl"] = anzahl.get(b["id"], 0)
@@ -83,15 +105,20 @@ class Organisation:
     def kochbuch_anlegen(self, k: Kochbuch) -> dict:
         cur = self.con.execute("INSERT INTO kochbuecher (name, beschreibung) VALUES (?, ?)", (k.name.strip(), k.beschreibung))
         self.con.commit()
-        return {"id": cur.lastrowid, "name": k.name.strip(), "beschreibung": k.beschreibung, "anzahl": 0}
+        return {"id": cur.lastrowid, "name": k.name.strip(), "beschreibung": k.beschreibung, "standard": False, "anzahl": 0}
 
     def kochbuch_aendern(self, kid: int, k: Kochbuch) -> bool:
         cur = self.con.execute("UPDATE kochbuecher SET name=?, beschreibung=? WHERE id=?", (k.name.strip(), k.beschreibung, kid))
         self.con.commit()
         return cur.rowcount > 0
 
+    def ist_standard(self, kid: int) -> bool:
+        return bool(self.con.execute("SELECT 1 FROM kochbuecher WHERE id=? AND standard=1", (kid,)).fetchone())
+
     def kochbuch_loeschen(self, kid: int) -> bool:
-        """Löscht nur das Kochbuch, nie die Rezepte darin."""
+        """Löscht nur das Kochbuch, nie die Rezepte darin. Das Standard-Kochbuch bleibt immer."""
+        if self.ist_standard(kid):
+            return False
         cur = self.con.execute("DELETE FROM kochbuecher WHERE id=?", (kid,))
         for rid, ids in self.con.execute("SELECT id, kochbuch_ids FROM rezepte").fetchall():
             liste = _json_ids(ids)

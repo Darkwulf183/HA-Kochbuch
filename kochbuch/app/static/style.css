@@ -364,16 +364,47 @@ button.breit { width: 100%; justify-content: center; padding: 14px; font-size: 1
 .knopfzeile { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* ---------- Stufe 4/5: Filter, Kochbücher, Tags, Wochenplan ---------- */
-.filter { display: flex; gap: 10px; margin-bottom: 10px; }
-.filter .suche { flex: 1; margin: 0; }
+.filter { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.filter .suche { flex: 1 1 240px; margin: 0; }
 .filter select { width: auto; }
+.kb-verwalten > button { justify-self: start; width: auto; }
+@media (max-width: 560px) { .filter .suche { flex-basis: 100%; } .filter select { flex: 1; } }
+.filter-knopf svg { width: 18px; height: 18px; }
+.filter-knopf.aktiv { background: var(--haupt-bg); color: var(--haupt-fg); }
+.filter-kasten { margin-bottom: 14px; }
+.filter-kasten h2 { font-size: 15px; margin: 0 0 8px; }
+.filter-kasten .filter-chips { margin-bottom: 18px; }
+.filter-kasten .filter-chips button { background: var(--flaeche-hell); }
 .filter-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-.filter-chips button { padding: 6px 14px; font-size: 14px; border-radius: 999px; }
-.filter-chips button small { color: var(--grau-dunkel); margin-left: 4px; }
-.filter-chips button.aktiv { background: var(--haupt-bg); color: var(--haupt-fg); }
-.filter-chips button.aktiv small { color: var(--haupt-klein); }
-.filter-chips button.leise { background: none; color: var(--grau); text-decoration: underline; }
-.filter-chips.tags button { font-size: 13px; padding: 4px 11px; }
+.filter-chips button { padding: 8px 14px; font-size: 14px; border-radius: 999px; }
+.filter-chips svg { width: 18px; height: 18px; flex: none; }
+.filter-chips button.aktiv, .filter-kasten .filter-chips button.aktiv { background: var(--haupt-bg); color: var(--haupt-fg); }
+.buch-zeile { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 14px; }
+.buch-zeile .check { min-height: 44px; cursor: pointer; }
+.textknopf { background: none; color: var(--grau); padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; }
+.textknopf:hover { background: none; color: var(--text); }
+.buch-bilder { aspect-ratio: 16/10; display: grid; gap: 2px; background: var(--kachel-b); overflow: hidden; }
+.buch-bilder img { height: 100%; min-height: 0; aspect-ratio: auto; }
+.buch-bilder.n0 { place-items: center; background: linear-gradient(135deg, var(--kachel-a), var(--kachel-b)); color: var(--grau); }
+.buch-bilder.n0 svg { width: 44px; height: 44px; stroke-width: 1.5; }
+.buch-bilder.n2, .buch-bilder.n3, .buch-bilder.n4 { grid-template-columns: 1fr 1fr; }
+.buch-bilder.n3, .buch-bilder.n4 { grid-template-rows: 1fr 1fr; }
+.buch-bilder.n3 img:first-child { grid-row: span 2; }
+.kachel.buch h2 { font-family: var(--serif); font-size: 21px; font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------- KI-Lampe und Kosten-Info (2.5) ---------- */
+.ki-lampe { display: inline-flex; align-items: center; gap: 10px; background: var(--flaeche); border-radius: 18px; padding: 8px 16px; font-size: 14px; margin: -8px 0 16px; }
+.ki-lampe i { width: 12px; height: 12px; border-radius: 50%; background: var(--grau-dunkel); flex: none; }
+.ki-lampe.an i { background: var(--ok); }
+.ki-lampe.aus i { background: var(--rot); }
+.ohne-ki { color: var(--rot); font-size: 14px; margin: 18px 0 0; }
+.ohne-ki a { color: inherit; }
+.kosten-info { width: min(560px, 92vw); padding: 28px; }
+.kosten-info h2 { font-size: 28px; line-height: 1.2; margin-bottom: 12px; }
+.kosten-info p { margin: 0 0 12px; }
+.kosten-info .feldhinweis { color: var(--grau); }
+.kosten-info .knoepfe { flex-wrap: wrap; }
+
 .kachel-leer { aspect-ratio: 16/10; background: linear-gradient(135deg, var(--kachel-a), var(--kachel-b)); }
 .kachel .tags { font-size: 12px; color: var(--grau-dunkel); }
 .kb-verwalten { margin-bottom: 16px; }
@@ -381,7 +412,8 @@ button.breit { width: 100%; justify-content: center; padding: 14px; font-size: 1
 .kb-verwalten .zeile input { flex: 1; min-width: 160px; }
 .einordnung { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: var(--grau); }
 .einordnung span { background: var(--flaeche); border-radius: 999px; padding: 3px 10px; }
-.einordnung .kb { color: var(--text); }
+.einordnung .kb { color: var(--text); background: var(--flaeche); border-radius: 999px; padding: 3px 10px; text-decoration: none; }
+.einordnung a.kb:hover { background: var(--flaeche-hell); }
 .plan-form { display: grid; gap: 8px; background: var(--flaeche); border-radius: var(--r-kasten); padding: 12px; margin-top: 10px; }
 .plan-form select, .plan-form input { width: auto; }
 .plan-form select[name=rezept], .plan-form input[name=titel] { width: 100%; }
@@ -497,10 +529,10 @@ html[data-thema="hell"] { --makro-eiweiss: #3d7cc9; --makro-kh: #d9a520; --makro
 @media (max-width: 560px) { .empfehlungen > * { grid-template-columns: 1fr; gap: 2px; } }
 
 .unternav { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
-.unternav a { color: var(--grau); text-decoration: none; font-size: 14px; padding: 6px 14px; border-radius: 999px; background: var(--flaeche); }
+.unternav a { display: inline-flex; align-items: center; gap: 6px; color: var(--grau); text-decoration: none; font-size: 14px; padding: 6px 14px; border-radius: 999px; background: var(--flaeche); }
+.unternav svg { width: 16px; height: 16px; }
 .unternav a:hover { color: var(--text); }
 .block.migration { border: 1px solid var(--gelb-rand); background: var(--gelb-bg); }
-.filter-chips button.extra { border-style: dashed; }
 
 .lm-zeile { grid-column: 2 / -1; display: flex; gap: 8px; align-items: center; margin: -4px 0 8px; }
 .lm-zeile > span { flex: none; }
@@ -568,7 +600,12 @@ ul.schlicht { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4
 .hilfe-tabelle th, .hilfe-tabelle td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--linie); vertical-align: top; }
 .hilfe-liste { list-style: none; padding: 0; display: grid; gap: 8px; max-width: 560px; }
 .hilfe-liste a { display: block; padding: 14px 18px; background: var(--flaeche); border-radius: var(--r-kasten); color: var(--text); text-decoration: none; font-weight: 600; }
-.hilfe-weiter { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0; }
+.hilfe h3 { margin: 26px 0 6px; font-size: 18px; }
+.hilfe-gruppe { margin-bottom: 26px; }
+.hilfe-gruppe h2, .hilfe-weiter h2 { font-size: 18px; margin-bottom: 8px; }
+.hilfe-weiter { margin: 36px 0 28px; }
+.hilfe-begriffe dt { font-weight: 700; margin-top: 14px; }
+.hilfe-begriffe dd { margin: 2px 0 0; }
 .warnhinweis { background: var(--gelb-bg); border: 1px solid var(--gelb-rand); border-radius: 14px; padding: 10px 14px; }
 
 @media print {

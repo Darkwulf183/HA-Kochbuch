@@ -49,7 +49,7 @@ def test_wiederherstellen_in_leere_app(client, tmp_path, monkeypatch):
     erg = client.post("/api/sicherung", files={"datei": ("s.zip", inhalt, "application/zip")}).json()
     assert erg["rezepte"] == 1 and erg["kochbuecher"] == 1 and erg["sitzungen"] == 1
     r = client.get("/api/rezepte").json()[0]
-    kb = client.get("/api/kochbuecher").json()[0]
+    kb = client.get("/api/kochbuecher").json()[1]
     assert r["kochbuch_ids"] == [kb["id"]] and r["tags"] == ["Ofen"]
     assert client.get("/" + r["bild"]).status_code == 200
     assert client.get(f"/api/rezepte/{r['id']}/statistik").json()["anzahl"] == 1

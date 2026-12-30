@@ -11,9 +11,11 @@ def test_kochbuecher(client):
     r = client.get("/api/rezepte/1").json()
     r["kochbuch_ids"] = [k["id"]]
     assert client.put("/api/rezepte/1", json=r).json()["kochbuch_ids"] == [k["id"]]
-    assert client.get("/api/kochbuecher").json() == [{"id": k["id"], "name": "Omas Rezepte", "beschreibung": "", "anzahl": 1}]
+    standard, oma = client.get("/api/kochbuecher").json()
+    assert oma == {"id": k["id"], "name": "Omas Rezepte", "beschreibung": "", "standard": False, "anzahl": 1}
+    assert standard["name"] == "Meine Rezepte" and standard["standard"] and standard["anzahl"] == 0
     client.put(f"/api/kochbuecher/{k['id']}", json={"name": "Von Oma"})
-    assert client.get("/api/kochbuecher").json()[0]["name"] == "Von Oma"
+    assert client.get("/api/kochbuecher").json()[1]["name"] == "Von Oma"
     # Kochbuch löschen lässt die Rezepte stehen
     assert client.delete(f"/api/kochbuecher/{k['id']}").status_code == 204
     r = client.get("/api/rezepte/1").json()

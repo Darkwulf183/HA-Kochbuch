@@ -614,6 +614,67 @@ def eingerichtet(e: Einstellungen) -> bool:
     return bool(e.ki_anbieter)
 
 
+async def _dienst_pruefen(name: str, modell: str, key: str, url: str, transport=None) -> None:
+    """Antwortet der Dienst, stimmt der Key, gibt es das Modell? Fragt nur die Modell-Liste ab,
+    das kostet nichts. Ob beim Anbieter noch Guthaben da ist, sieht man so nicht. Fehler: KIFehler."""
+    a = anbieter_erzeugen(name, modell, key, url, transport)
+    kopf: dict[str, str] = {}
+    if name == "claude":
+        pfad, kopf = f"{a.basis_url or 'https://api.anthropic.com'}/v1/models/{a.modell}", {"x-api-key": key, "anthropic-version": "2023-06-01"}
+    elif name == "gemini":
+        pfad, kopf = f"{a.basis_url or 'https://generativelanguage.googleapis.com/v1beta'}/models/{a.modell}", {"x-goog-api-key": key}
+    elif name == "ollama":
+        pfad = f"{a.basis_url or ANBIETER['ollama']['url']}/api/tags"
+    else:
+        pfad = f"{a.basis_url or ('https://api.openai.com/v1' if name == 'openai' else ANBIETER[name]['url'])}/models"
+        kopf = {"Authorization": f"Bearer {key}"} if key else {}
+    try:
+        async with httpx.AsyncClient(timeout=8, transport=transport) as c:
+            r = await c.get(pfad, headers=kopf)
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError) as f:
+        raise KIFehler("Ollama antwortet nicht. Läuft Ollama?" if name == "ollama"
+                       else "Der Dienst ist gerade nicht erreichbar.") from f
+    if r.status_code == 401 or (name == "gemini" and r.status_code in (400, 403) and "api key" in r.text.lower()):
+        raise KIFehler("Der API-Key ist ungültig.")
+    if r.status_code == 404 and name in ("claude", "gemini"):
+        raise KIFehler(f"Das Modell {a.modell} gibt es bei diesem Dienst nicht.")
+    if r.status_code >= 500 or (name == "ollama" and r.status_code >= 400):
+        raise KIFehler(f"Der Dienst meldet gerade eine Störung (Fehler {r.status_code}).")
+    if name == "ollama":
+        try:
+            da = {m.get("name") for m in r.json().get("models") or []}
+        except (ValueError, AttributeError) as f:
+            raise KIFehler("Unter dieser Adresse antwortet kein Ollama.") from f
+        moeglich = {a.modell, f"{a.modell}:latest"}
+        if a.modell == OLLAMA_OHNE_DENKEN:  # siehe Ollama.anfragen: das alte „qwen3-vl“ geht dann auch
+            moeglich |= {"qwen3-vl", "qwen3-vl:latest"}
+        if not da & moeglich:
+            raise KIFehler(f"Das Modell {a.modell} ist in Ollama noch nicht geladen.")
+    # Andere Antworten (403, 404 bei eigenen Servern, 429): Der Dienst ist da, erlaubt nur diese Abfrage nicht
+
+
+async def status(e: Einstellungen, transport=None) -> dict:
+    """Stand für die KI-Lampe: „aus“ (nichts eingerichtet), „ok“ oder „fehler“ mit verständlicher Meldung.
+    Klappt nur der Ersatz-Dienst, ist die KI trotzdem verbunden."""
+    if not eingerichtet(e):
+        return {"status": "aus", "dienst": "", "meldung": ""}
+
+    async def einer(d: tuple) -> str:
+        try:
+            await _dienst_pruefen(*d, transport=transport)
+            return ""
+        except KIFehler as f:
+            return str(f)
+
+    dienste = _dienste(e)
+    meldungen = await asyncio.gather(*(einer(d) for d in dienste))
+    for nr, (d, meldung) in enumerate(zip(dienste, meldungen)):
+        if not meldung:
+            return {"status": "ok", "dienst": ANBIETER[d[0]]["name"], "ersatz": nr > 0, "meldung": meldungen[0] if nr else ""}
+    erster = dienste[0][0]
+    return {"status": "fehler", "dienst": ANBIETER.get(erster, {}).get("name", erster), "meldung": meldungen[0]}
+
+
 async def json_anfrage(e: Einstellungen, system: str, prompt: str, schema: dict, dateien: list[Datei] | None = None,
                        pruefer=None, transport=None) -> dict:
     """Eine Frage an den eingestellten KI-Dienst mit JSON-Antwort nach Schema.

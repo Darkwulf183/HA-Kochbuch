@@ -1,5 +1,24 @@
 # Änderungen
 
+## 2.5.0 (30.12.2026)
+
+- **Kochbücher auf der Startseite:** Statt aller Rezepte siehst du zuerst deine Kochbücher
+  und öffnest eins, um die Rezepte darin zu sehen. Mit dem Haken „Kochbücher anzeigen“
+  schaltest du zurück auf alle Rezepte. Die Suche findet immer alle Rezepte.
+- **Ein Kochbuch, das immer da ist:** Rezepte ohne Kochbuch liegen in „Meine Rezepte“, auch
+  die aus einem gelöschten Kochbuch. Umbenennen geht, löschen nicht.
+- **Alle Filter hinter einem Knopf,** mit Symbol und Beschriftung. Mehrere lassen sich kombinieren.
+- **KI-Lampe beim Import:** Du siehst sofort, ob eine KI verbunden ist. Ohne KI steht unten,
+  was nur eingeschränkt geht. Ob noch Guthaben da ist, kann die Lampe nicht sehen.
+- **Hinweis zu Kosten** beim ersten Öffnen: KI-Dienste musst du selbst beim Anbieter buchen,
+  meist kostet das Geld. Ohne KI und mit Ollama entstehen dafür keine Gebühren.
+- **Anleitung zum API-Key** für jeden Anbieter, direkt in den Einstellungen.
+- **Neue Hilfe:** ausführlich und in einfachen Worten, mit neuen Bildern, einer Liste der
+  Fachbegriffe und Tipps, wenn etwas nicht klappt.
+- **Papierkorb** auf der Startseite jetzt mit Symbol und Anzahl.
+- **Dienst wechseln:** Wählst du in den Einstellungen einen anderen KI-Dienst, leert die App
+  Schlüssel und Adresse des vorigen. So geht kein Schlüssel an den falschen Anbieter.
+
 ## 2.4.9 (26.12.2026)
 
 - **YouTube-Import, geschätzte Mengen:** Nennt das Video zu einer Zutat keine Menge und

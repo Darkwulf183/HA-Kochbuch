@@ -103,7 +103,7 @@ def _analyse(app: FastAPI, r: dict) -> dict:
                               lambda i: (lambda x: x.model_dump() if x else None)(db.holen(i)))
 
 
-app = FastAPI(title="Granny's Kitchen Box", version="2.4.9", lifespan=lebenszyklus)
+app = FastAPI(title="Granny's Kitchen Box", version="2.5.0", lifespan=lebenszyklus)
 
 LOKALE_NAMEN = {"127.0.0.1", "localhost", "::1"}
 
@@ -366,6 +366,8 @@ async def kochbuch_aendern(kid: int, k: Kochbuch, request: Request):
 
 @app.delete("/api/kochbuecher/{kid}", status_code=204)
 async def kochbuch_loeschen(kid: int, request: Request):
+    if _org(request).ist_standard(kid):
+        raise HTTPException(409, "Dieses Kochbuch ist immer da und lässt sich nicht löschen. Umbenennen geht.")
     if not _org(request).kochbuch_loeschen(kid):
         raise HTTPException(404, "Kochbuch nicht gefunden")
 
@@ -602,6 +604,12 @@ async def lokale_ki_test(a: OllamaTest, request: Request):
 @app.get("/api/ki/anbieter")
 async def ki_anbieter():
     return ki.ANBIETER
+
+
+@app.get("/api/ki/status")
+async def ki_status(request: Request):
+    """Für die KI-Lampe beim Import (2.5): Ist ein Dienst eingerichtet und erreichbar? Kostet nichts."""
+    return await ki.status(_einst(request), transport=request.app.state.ki_transport)
 
 
 @app.post("/api/ki/test")

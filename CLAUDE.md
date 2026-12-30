@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Entwickler-Schnelleinstieg, ab Abschnitt 1 folgt die Spezifikation.
 
 > Name: **Granny's Kitchen Box** (festgelegt 13.12.2026; Repo und Add-on-Slug heißen weiter HA-Kochbuch / ha_kochbuch)
-> Stand: 19.12.2026 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), dazu
+> Stand: 30.12.2026, Version 2.5.0 – Ausbaustufen 1–7 umgesetzt (Stufe 7 = Release 2.0), dazu
 > YouTube-Import (Version 2.1.0, 4.17) und Fortschritt/Texterkennung/lokale KI
 > (Version 2.2.0, 4.18; Korrekturen 2.2.1), siehe Abschnitt 11. Add-on- und Windows-Versionsnummern
 > laufen seit 19.12.2026 auseinander (Ralf: „nicht schlimm“).
@@ -21,7 +21,7 @@ Entwickler-Schnelleinstieg, ab Abschnitt 1 folgt die Spezifikation.
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt      # = kochbuch/requirements.txt + pytest
-pytest -q                                # aus dem Hauptordner, ca. 20 s, 155 Tests
+pytest -q                                # aus dem Hauptordner, ca. 20 s, 243 Tests
 pytest tests/test_youtube.py -k beschreibung   # einzelne Datei / einzelne Tests
 cd kochbuch && uvicorn app.main:app --reload --port 8099   # App lokal, Daten in kochbuch/daten/
 uvicorn tests.fake_ha:app --port 8123    # HA-Simulator, Token "test-token"
@@ -940,7 +940,24 @@ Drei Stufen, Einstellungen → Mein Profil:
 - Die Sicherungs-ZIP enthält den Papierkorb nicht. Liegt ein Rezept aus der
   Sicherung im Papierkorb, holt das Einspielen es von dort zurück.
 
-### 4.20 Geplant: Kopplung Add-on ↔ Windows-Version (Version 2.5) – noch nicht umgesetzt
+### 4.20 Startseite, Filter, KI-Lampe, Hilfe (Nutzerwunsch 29./30.12.2026, Version 2.5.0)
+- **Startseite:** Haken „Kochbücher anzeigen“ (`startseite_kochbuecher`, Standard **an**): zeigt
+  die Kochbücher **anstatt** der Rezepte, Kochbuch öffnen = `#/kochbuch/<id>`. Ohne Haken alle
+  Rezepte. Suche und Filter auf der Startseite gehen immer über alle Rezepte.
+- **Standard-Kochbuch:** immer da, umbenennbar, nicht löschbar (`kochbuecher.standard`, Startname
+  „Meine Rezepte“). Rezepte ohne (vorhandenes) Kochbuch gehören automatisch dazu; das wird
+  berechnet (`imKochbuch` in `hilfen.js`) und **nicht** in `kochbuch_ids` gespeichert.
+- **Filter** alle hinter einem Knopf, je mit Symbol und Beschriftung; mehrere = UND.
+- **KI-Lampe** auf der Import-Seite über `GET /api/ki/status` (`ki.status`): fragt nur die
+  Modell-Liste ab, kostenlos. Ein leeres Guthaben erkennt sie nicht. Ohne KI unten kleine rote Info.
+- **Kosten-Info** groß beim ersten Öffnen (`kosten_hinweis_gesehen`), nicht im Kochmodus.
+- **API-Key-Anleitungen** in `static/kianbieter.js`, benutzt in Einstellungen und Hilfe. Links und
+  Schritte werden **einmal im Monat geprüft** (geplante Aufgabe im Projekt; gemeldet wird nur, wenn
+  etwas nicht mehr passt), danach `GEPRUEFT` anpassen.
+- **Hilfe** für Leute ohne PC-Erfahrung: kurze Sätze, Fachwörter erklären. Ton (Ralf bestätigt): „Ein
+  API-Key ist wie ein persönlicher Schlüssel. …“. Themen-Kürzel nicht umbenennen (werden verlinkt).
+
+### 4.21 Geplant: Kopplung Add-on ↔ Windows-Version (Version 2.6) – noch nicht umgesetzt
 > Planung vom 25.12.2026. **Erst bauen, wenn Ralf es ausdrücklich sagt.**
 
 **Von Ralf festgelegt**
@@ -996,6 +1013,7 @@ Lebensmittel (2.0, Tabelle lebensmittel; Seed app/seed/lebensmittel.tsv)
   allergene[], histamin (0 verträglich, 1 kleine Mengen, 2 meiden),
   stueck_g, dichte, merkmale (gewuerz, ogh, laktose), gruppe, eigen
 
+Kochbuch: id, name, beschreibung, standard (genau eins, 2.5)
 Plan-Eintrag: zusätzlich uhrzeit (HH:MM, 2.0)
 Meta (2.0): schema_version, migration_2_0 (Bericht der Umstellung)
 
@@ -1008,6 +1026,7 @@ Einstellungen
   profil (2.0): allergien[], allergien_eigene[], gluten, laktose, histamin,
          histamin_liste {schluessel: 0|1|2}, ausloeser[], diabetes, diabetes_einheit,
          mag_nicht[], ziel_kcal/eiweiss/kh/fett, mahlzeiten_pro_tag
+  startseite_kochbuecher, kosten_hinweis_gesehen (2.5)
   gewuerzschrank[], essenszeiten {Mahlzeit: HH:MM}, kochstart_erinnerung,
   kochstart_vorlauf_min, kochstart_letzter_aufruf, kochstart_ansage,
   tagesbilanz_sensor, wetter_entitaet, einkauf_nach_abteilung (alle 2.0)
@@ -1079,7 +1098,8 @@ und Foto muss **genau dieses Format** erzeugen, inklusive Platzhalter im Text.
    Gewürze/Rubs, „Was koche ich heute?“, Kochstart-Benachrichtigung,
    REST für HA, Import aus anderen Apps, Hilfe
 8. **Version 2.4.7** (4.19) – Papierkorb für gelöschte Rezepte
-9. **Version 2.5** (4.20, geplant) – Kopplung Add-on ↔ Windows-Version
+9. **Version 2.5** (4.20) – Startseite mit Kochbüchern, Filter, KI-Lampe, API-Key-Anleitungen, neue Hilfe
+10. **Version 2.6** (4.21, geplant) – Kopplung Add-on ↔ Windows-Version
 
 Nach Stufe 2 soll die App bereits im Alltag nutzbar sein.
 **Abnahme Stufe 2:** Das Köfte-Rezept lässt sich für 2, 4 und 8 Portionen
@@ -1360,3 +1380,8 @@ Mengen, die in Beschreibung und Transkript nicht vorkommen, unter „unsicher“
 Messung auf Ralfs Notebook mit EUpyPU_v1-E: `de-orig` war immer da und deutsch, „de“ ohne `lang` ist dagegen
 eine Rückübersetzung (HTTP 429). Die Auswahl aus 2.4.7 nimmt mit diesen Daten Deutsch; holprige Stellen im
 Rezept kommen dann aus den automatischen Untertiteln oder vom Modell. Die gewählte Spur steht im Protokoll.
+
+**Startseite, Filter, KI-Lampe, Hilfe (30.12.2026, Version 2.5.0):** nach 4.20. Tests in
+`tests/test_2_5.py`, Oberfläche im Browser geprüft (hell/dunkel, Handy/PC). Symbole teils nach Lucide
+(ISC-Lizenz, Hinweis in `hilfen.js`). Beim Wechsel des KI-Dienstes leert die Einstellungsseite Schlüssel
+und Adresse. **Noch nicht mit echten KI-Keys getestet** (Lampe).

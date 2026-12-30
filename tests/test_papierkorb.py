@@ -29,6 +29,10 @@ def _altern(client, rid, tage):
     con.commit()
 
 
+def _suppen(client):
+    return next(k for k in client.get("/api/kochbuecher").json() if k["name"] == "Suppen")
+
+
 def _kochen(client, rid):
     s = client.post("/api/sitzungen", json={"rezept_id": rid, "portionen": 2, "schritt_id": "s1"}).json()
     client.post(f"/api/sitzungen/{s['id']}/abschluss", json={"speichern": True})
@@ -51,7 +55,7 @@ def test_loeschen_und_zurueckholen(client):
     assert client.delete(f"/api/rezepte/{rid}").status_code == 404
     assert rid not in [x["id"] for x in client.get("/api/rezepte").json()]
     assert client.get("/api/ha/rezepte?q=linsensuppe").json() == []
-    assert client.get("/api/kochbuecher").json()[0]["anzahl"] == 0
+    assert _suppen(client)["anzahl"] == 0
     assert plan()["anzeige"] == "(gelöschtes Rezept)" and plan()["rezept_titel"] is None
     korb = client.get("/api/papierkorb").json()
     assert [(x["id"], x["titel"], x["resttage"]) for x in korb] == [(rid, "Linsensuppe", 30)]
@@ -60,7 +64,7 @@ def test_loeschen_und_zurueckholen(client):
     assert {k: v for k, v in zurueck.items() if k != "analyse"} == {k: v for k, v in r.items() if k != "analyse"}
     assert client.get("/api/papierkorb").json() == []
     assert client.get(f"/api/rezepte/{rid}/statistik").json()["anzahl"] == 1
-    assert client.get("/api/kochbuecher").json()[0]["anzahl"] == 1
+    assert _suppen(client)["anzahl"] == 1
     assert plan()["anzeige"] == "Linsensuppe"
 
 
@@ -112,7 +116,7 @@ def test_sicherung_ohne_papierkorb_holt_von_dort_zurueck(client):
     assert erg["rezepte"] == 1 and erg["sitzungen"] == 0
     assert client.get("/api/papierkorb").json() == []
     assert [x["id"] for x in client.get("/api/rezepte").json() if x["titel"] == "Linsensuppe"] == [rid]
-    assert client.get("/api/kochbuecher").json()[0]["anzahl"] == 1
+    assert _suppen(client)["anzahl"] == 1
 
 
 def test_sicherung_laesst_hiesige_verknuepfung(client):

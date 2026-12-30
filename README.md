@@ -4,7 +4,7 @@ Eigene Rezept- und Kochmodus-App für Home Assistant. Die vollständige
 Spezifikation steht in [CLAUDE.md](CLAUDE.md), Beispiel-Screenshots des
 Vorbilds in [`docs/vorbild/`](docs/vorbild).
 
-**Stand: Version 2.0** – Ausbaustufen 1–5 und Release 2.0 umgesetzt (Grundgerüst,
+**Stand: Version 2.5** – Ausbaustufen 1–5 und Release 2.0 umgesetzt (Grundgerüst,
 Kochmodus, KI-Import, Organisation, Feinschliff, dazu Nährwerte, Profil-Ampel,
 Gewürze, Vorschläge und Import aus anderen Apps). Die Windows-Version wird
 seit 15.12.2026 getrennt gepflegt.
@@ -106,7 +106,7 @@ seit 15.12.2026 getrennt gepflegt.
   Pausen). Anzeige „Bei dir: ø 1 h 35 min (3× gekocht)“, Vorschläge für Timer
 
 **Organisation** (Stufe 4)
-- Kochbücher/Sammlungen, Tags, Suche nach Titel, Zutat oder Tag
+- Kochbücher auf der Startseite (abschaltbar), Tags, Suche nach Titel, Zutat oder Tag, alle Filter hinter einem Knopf
 - Wochenplan, auch als Kalender in Home Assistant (Integration „Remote Calendar“,
   Adresse steht im Wochenplan unter „Im Home-Assistant-Kalender anzeigen“)
 - Einkauf für die ganze Woche: Mengen gleicher Zutaten werden zusammengerechnet,

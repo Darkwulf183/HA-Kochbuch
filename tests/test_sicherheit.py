@@ -5,7 +5,7 @@ FREMD = {"Sec-Fetch-Site": "cross-site", "Origin": "https://boese.example"}
 
 def test_fremde_webseite_darf_nichts_aendern(client):
     assert client.post("/api/kochbuecher", json={"name": "X"}, headers=FREMD).status_code == 403
-    assert client.get("/api/kochbuecher").json() == []
+    assert [k["name"] for k in client.get("/api/kochbuecher").json()] == ["Meine Rezepte"]
 
 
 def test_eigene_oberflaeche_und_automationen_gehen(client):
@@ -32,7 +32,7 @@ def test_http_im_heimnetz_ohne_sec_fetch(client):
     lan = {"Host": "192.168.1.5:8099"}
     for herkunft in ("https://boese.example", "null"):
         assert client.post("/api/kochbuecher", json={"name": "X"}, headers={**lan, "Origin": herkunft}).status_code == 403
-    assert client.get("/api/kochbuecher").json() == []
+    assert [k["name"] for k in client.get("/api/kochbuecher").json()] == ["Meine Rezepte"]
     erlaubt = [
         {**lan, "Origin": "http://192.168.1.5:8099"},                                     # Tablet direkt
         {"Host": "app:8099", "X-Forwarded-Host": "kochen.lan", "Origin": "http://kochen.lan"},      # Reverse-Proxy

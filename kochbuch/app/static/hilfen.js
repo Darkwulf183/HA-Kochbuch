@@ -48,6 +48,8 @@ export function dauerKurz(sek) {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
+// Papierkorb, Filter, Buch, Schlagwort, Profil und Flamme nach Lucide
+// (https://lucide.dev, ISC-Lizenz, Copyright (c) Lucide Contributors)
 export const ICON = {
   stift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
   teilen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>',
@@ -58,6 +60,16 @@ export const ICON = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
   stopp: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>',
+  papierkorb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/></svg>',
+  filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 3H2l8 9.5V19l4 2v-8.5z"/></svg>',
+  buch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>',
+  schlagwort: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><path d="M7.5 7.5h.01"/></svg>',
+  profil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="m16 11 2 2 4-4"/></svg>',
+  hantel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg>',
+  aehre: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V3M12 9 7.500 5M12 9l4.500-4M12 15l-5.500-4.500M12 15l5.500-4.500"/><path d="M3 20 21 4"/></svg>',
+  flamme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.400-.5-2-1-3-1.100-2.100-.2-4.100 2-6 .5 2.500 2 4.900 4 6.500s3 3.500 3 5.500a7 7 0 1 1-14 0c0-1.200.400-2.300 1-3a2.500 2.500 0 0 0 2.500 2.500z"/></svg>',
+  streuer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.500 9h9l1.200 10a2 2 0 0 1-2 2.200H8.300a2 2 0 0 1-2-2.200z"/><path d="M8 9a4 4 0 0 1 8 0"/><path d="M10.500 6.500h.01M13.500 6.500h.01"/></svg>',
+  pruefen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500"/><path d="M12 16.500h.01"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
 };
 
@@ -179,6 +191,61 @@ export function sheetOeffnen(label) {
   window.addEventListener("hashchange", schliessen);
   huelle.addEventListener("click", (ev) => { if (ev.target === huelle || ev.target.closest("[data-a=zu]")) schliessen(); });
   return { huelle, sheet: huelle.firstChild, schliessen };
+}
+
+// ---------- KI-Lampe und Kosten-Info (2.5) ----------
+/** Lampe „KI verbunden ja/nein“ in el; unten (optional) der rote Hinweis, wenn keine KI da ist. */
+export async function kiLampe(el, unten = null) {
+  const malen = (art, text) => { el.innerHTML = `<span class="ki-lampe ${art}" role="status"><i></i><span>${text}</span></span>`; };
+  malen("prueft", "KI-Verbindung wird geprüft …");
+  const s = await api("ki/status").catch(() => null);
+  if (!el.isConnected) return;
+  if (!s) return malen("prueft", "KI-Verbindung lässt sich gerade nicht prüfen");
+  if (s.status === "ok") return malen("an", `KI verbunden: ${esc(s.dienst)}${s.ersatz ? ` (Ersatz-Dienst, denn beim ersten gilt: ${esc(s.meldung)})` : ""}`);
+  malen("aus", s.status === "aus" ? "Keine KI verbunden" : `Keine KI verbunden. ${esc(s.dienst)}: ${esc(s.meldung)}`);
+  if (unten) {
+    unten.hidden = false;
+    unten.innerHTML = `Ohne KI geht der Import nur eingeschränkt: Handschrift kann die App nicht lesen, bei Fotos und YouTube-Videos fehlt oft etwas.
+      <a href="${s.status === "aus" ? "#/hilfe/ki" : "#/einstellungen"}">${s.status === "aus" ? "So verbindest du eine KI" : "Einstellungen öffnen"}</a>`;
+  }
+}
+
+/** Große Info beim allerersten Öffnen: KI-Dienste können Geld kosten. Danach nie wieder. */
+let kostenInfoOffen = false;
+export async function kostenInfoZeigen() {
+  if (kostenInfoOffen || (await einstellungen()).kosten_hinweis_gesehen) return;
+  kostenInfoOffen = true;
+  const dlg = document.createElement("dialog");
+  dlg.className = "kosten-info";
+  dlg.setAttribute("aria-labelledby", "kosten-titel");
+  dlg.innerHTML = `
+    <h2 id="kosten-titel">Gut zu wissen: KI-Dienste können Geld kosten</h2>
+    <p>Granny's Kitchen Box läuft auch ganz ohne KI. Mit einer KI kann die App zusätzlich Rezepte von Fotos, aus Handschrift und aus YouTube-Videos ablesen.</p>
+    <p><b>Dienste wie Claude, OpenAI oder Google Gemini musst du dafür selbst beim Anbieter buchen, und das ist meist kostenpflichtig.</b> Abgerechnet wird direkt mit dem Anbieter, nach Verbrauch.</p>
+    <p>Kostenlos geht es mit Ollama. Diese KI läuft auf deinem eigenen Rechner.</p>
+    <p class="feldhinweis">Solange du keinen Dienst einträgst, entstehen durch die KI keine Kosten.</p>
+    <div class="knoepfe"><button type="button" data-a="hilfe">Mehr dazu in der Hilfe</button><button type="button" class="haupt" data-a="ok" autofocus>Verstanden</button></div>`;
+  document.body.appendChild(dlg);
+  let ziel = "";
+  dlg.onclick = (ev) => {
+    const a = ev.target.closest("button")?.dataset.a;
+    if (!a) return;
+    if (a === "hilfe") ziel = "#/hilfe/ki";
+    dlg.close();
+  };
+  dlg.onclose = async () => {
+    dlg.remove();
+    if (ziel) location.hash = ziel;
+    try { await api("einstellungen", { method: "PUT", body: { kosten_hinweis_gesehen: true } }); await einstellungen(true); }
+    catch { /* dann erscheint die Info beim nächsten Öffnen noch einmal */ }
+  };
+  dlg.showModal();
+}
+
+// ---------- Kochbücher (2.5) ----------
+/** Gehört das Rezept in dieses Kochbuch? Rezepte ohne Kochbuch gehören zum Standard-Kochbuch. */
+export function imKochbuch(r, buch, buecher) {
+  return r.kochbuch_ids.includes(buch.id) || (buch.standard && !r.kochbuch_ids.some((id) => buecher.some((b) => b.id === id)));
 }
 
 export const hilfeKnopf = (thema = "") => `<a class="knopf symbol hilfe-knopf" href="#/hilfe${thema ? "/" + thema : ""}" title="Hilfe" aria-label="Hilfe">?</a>`;
